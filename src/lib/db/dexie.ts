@@ -1,0 +1,110 @@
+import Dexie, { type EntityTable } from 'dexie';
+import type {
+  AttemptRecord,
+  DocumentRecord,
+  MistakeRecord,
+  PdfBlobRecord,
+  QuestionRecord,
+  StudySessionRecord,
+  TopicRecord,
+  UserStatsRecord,
+} from '@/types/arena';
+
+export class ExamForgeArenaDatabase extends Dexie {
+  documents!: EntityTable<DocumentRecord, 'id'>;
+  topics!: EntityTable<TopicRecord, 'id'>;
+  questions!: EntityTable<QuestionRecord, 'id'>;
+  attempts!: EntityTable<AttemptRecord, 'id'>;
+  mistakes!: EntityTable<MistakeRecord, 'id'>;
+  studySessions!: EntityTable<StudySessionRecord, 'id'>;
+  userStats!: EntityTable<UserStatsRecord, 'id'>;
+  pdfBlobs!: EntityTable<PdfBlobRecord, 'id'>;
+
+  constructor() {
+    super('ExamForgeArenaDB');
+
+    this.version(1).stores({
+      documents: 'id, fileType, status, createdAt',
+      topics: 'id, documentId, priorityTag, masteryScore, orderIndex',
+      questions:
+        'id, documentId, topicId, type, difficulty, isFeynmanCheck, updatedAt',
+      attempts:
+        'id, sessionId, questionId, topicId, mode, isCorrect, createdAt',
+      mistakes:
+        'id, &questionId, topicId, documentId, status, nextReviewAt, wrongCount',
+      studySessions: 'id, mode, startedAt',
+      userStats: 'id',
+    });
+
+    this.version(2).stores({
+      documents: 'id, fileType, status, createdAt',
+      topics: 'id, documentId, priorityTag, masteryScore, orderIndex',
+      questions:
+        'id, documentId, topicId, type, difficulty, isFeynmanCheck, updatedAt',
+      attempts:
+        'id, sessionId, questionId, topicId, mode, isCorrect, createdAt',
+      mistakes:
+        'id, &questionId, topicId, documentId, status, nextReviewAt, wrongCount',
+      studySessions: 'id, mode, startedAt',
+      userStats: 'id',
+      pdfBlobs: 'id, &documentId, updatedAt',
+    });
+  }
+}
+
+export const db = new ExamForgeArenaDatabase();
+
+export function isIndexedDbAvailable(): boolean {
+  return typeof window !== 'undefined' && typeof indexedDB !== 'undefined';
+}
+
+export function getTodayIsoDate(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export async function ensureUserStats(): Promise<UserStatsRecord> {
+  if (!isIndexedDbAvailable()) {
+    return {
+      id: 'singleton',
+      totalXp: 0,
+      bestCombo: 0,
+      bossesDefeated: 0,
+      currentDailyStreak: 1,
+      lastStudyDate: getTodayIsoDate(),
+      pomodorosCompleted: 0,
+    };
+  }
+  const existing = await db.userStats.get('singleton');
+  if (existing) {
+    return existing;
+  }
+  const initial: UserStatsRecord = {
+    id: 'singleton',
+    totalXp: 0,
+    bestCombo: 0,
+    bossesDefeated: 0,
+    currentDailyStreak: 1,
+    lastStudyDate: getTodayIsoDate(),
+    pomodorosCompleted: 0,
+    updatedAt: Date.now(),
+  };
+  await db.userStats.put(initial);
+  return initial;
+}
+
+export async function incrementPomodoroCount(): Promise<void> {
+  if (!isIndexedDbAvailable()) return;
+  await ensureUserStats();
+  await db.userStats
+    .where('id')
+    .equals('singleton')
+    .modify((stats) => {
+      stats.pomodorosCompleted += 1;
+      stats.totalXp += 50;
+      stats.updatedAt = Date.now();
+    });
+}

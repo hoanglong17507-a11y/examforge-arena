@@ -1,0 +1,758 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useSafeLiveQuery } from '@/lib/db/hooks';
+import { createId } from '@/lib/utils/id';
+import confetti from 'canvas-confetti';
+import {
+  ArrowRight,
+  Award,
+  CheckSquare,
+  Pencil,
+  RotateCcw,
+  ShieldAlert,
+  Skull,
+  Square,
+  Swords,
+} from 'lucide-react';
+import { db, ensureUserStats } from '@/lib/db/dexie';
+import { evaluateAnswer } from '@/lib/math/answerEvaluator';
+import {
+  getComboMultiplier,
+  recordAttemptAndUpdateStats,
+} from '@/lib/engine/masteryCalculator';
+import { loadArenaLaunchConfig } from '@/lib/engine/sessionConfig';
+import { soundEngine } from '@/lib/audio/soundEngine';
+import {
+  BossHealthBar,
+  type BossDamagePopup,
+} from '@/components/boss/BossHealthBar';
+import { PlayerShieldHud } from '@/components/boss/PlayerShieldHud';
+import { QuizCard } from '@/components/arena/QuizCard';
+import { PowerUpDock, type PowerUpCharges } from '@/components/arena/PowerUpDock';
+import { DiagnosticDrawer } from '@/components/arena/DiagnosticDrawer';
+import { InlineQuestionEditor } from '@/components/academic/InlineQuestionEditor';
+import { PdfSourceDrawer } from '@/components/academic/PdfSourceDrawer';
+import type {
+  OptionId,
+  PowerUpType,
+  QuestionRecord,
+  StudySessionRecord,
+} from '@/types/arena';
+
+const OPTION_KEYS: OptionId[] = ['A', 'B', 'C', 'D'];
+const MAX_SHIELDS = 3;
+
+export default function BossPage() {
+  const allQuestionsRaw = useSafeLiveQuery(() => db.questions.toArray(), [], []);
+  const allQuestions = useMemo(
+    () => allQuestionsRaw.filter((q) => !q.parentQuestionId),
+    [allQuestionsRaw]
+  );
+  const topics = useSafeLiveQuery(
+    () => db.topics.orderBy('orderIndex').toArray(),
+    [],
+    []
+  );
+
+  const topicMap = useMemo(
+    () => new Map(topics.map((t) => [t.id, t.title])),
+    [topics]
+  );
+
+  const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>([]);
+  const [initializedTopics, setInitializedTopics] = useState(false);
+
+  const [phase, setPhase] = useState<'setup' | 'battle' | 'victory' | 'defeat'>(
+    'setup'
+  );
+  const [sessionId, setSessionId] = useState('');
+  const [sessionStart, setSessionStart] = useState(0);
+  const [deckIds, setDeckIds] = useState<string[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  const [bossMaxHp, setBossMaxHp] = useState(800);
+  const [bossHp, setBossHp] = useState(800);
+  const [hitKey, setHitKey] = useState(0);
+  const [lastPopup, setLastPopup] = useState<BossDamagePopup | null>(null);
+  const [shields, setShields] = useState(MAX_SHIELDS);
+
+  const [selectedIds, setSelectedIds] = useState<OptionId[]>([]);
+  const [shortAnswerText, setShortAnswerText] = useState('');
+  const [eliminatedIds, setEliminatedIds] = useState<OptionId[]>([]);
+  const [activePowerUps, setActivePowerUps] = useState<PowerUpType[]>([]);
+  const [charges, setCharges] = useState<PowerUpCharges>({
+    fifty_fifty: 2,
+    hint: 3,
+    freeze: 0,
+    double: 2,
+  });
+
+  const [submitted, setSubmitted] = useState(false);
+  const [lastIsCorrect, setLastIsCorrect] = useState<boolean | null>(null);
+  const [lastPoints, setLastPoints] = useState(0);
+  const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [isSourceOpen, setIsSourceOpen] = useState(false);
+
+  const [combo, setCombo] = useState(0);
+  const [maxCombo, setMaxCombo] = useState(0);
+  const [score, setScore] = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [answeredCount, setAnsweredCount] = useState(0);
+
+  const questionStartRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (initializedTopics || topics.length === 0) return;
+    const saved = loadArenaLaunchConfig();
+    if (saved && saved.mode === 'boss' && saved.topicIds.length > 0) {
+      const validIds = saved.topicIds.filter((id) =>
+        topics.some((t) => t.id === id)
+      );
+      setSelectedTopicIds(
+        validIds.length > 0 ? validIds : topics.map((t) => t.id)
+      );
+    } else {
+      setSelectedTopicIds(topics.map((t) => t.id));
+    }
+    setInitializedTopics(true);
+  }, [topics, initializedTopics]);
+
+  const bossPool = useMemo(() => {
+    const tIds =
+      selectedTopicIds.length > 0
+        ? selectedTopicIds
+        : topics.map((t) => t.id);
+    const highTier = allQuestions.filter(
+      (q) => tIds.includes(q.topicId) && q.difficulty >= 2
+    );
+    return highTier.length > 0
+      ? highTier
+      : allQuestions.filter((q) => tIds.includes(q.topicId));
+  }, [allQuestions, selectedTopicIds, topics]);
+
+  const deckQuestions = useMemo(() => {
+    const map = new Map(allQuestions.map((q) => [q.id, q]));
+    return deckIds
+      .map((id) => map.get(id))
+      .filter((q): q is QuestionRecord => Boolean(q));
+  }, [deckIds, allQuestions]);
+
+  const currentQuestion =
+    deckQuestions.length > 0
+      ? deckQuestions[currentIndex % deckQuestions.length]
+      : null;
+
+  const startBossBattle = () => {
+    if (bossPool.length === 0) return;
+    soundEngine.playPowerUp();
+    // Ưu tiên câu Mức 3 lên trước để tăng độ kịch tính, sau đó Mức 2
+    const ordered = [...bossPool].sort((a, b) => b.difficulty - a.difficulty);
+    const computedMaxHp = Math.min(900, Math.max(420, ordered.length * 95));
+
+    setSessionId(createId('boss'));
+    setSessionStart(Date.now());
+    setDeckIds(ordered.map((q) => q.id));
+    setCurrentIndex(0);
+    setBossMaxHp(computedMaxHp);
+    setBossHp(computedMaxHp);
+    setHitKey(0);
+    setLastPopup(null);
+    setShields(MAX_SHIELDS);
+    setSelectedIds([]);
+    setShortAnswerText('');
+    setEliminatedIds([]);
+    setActivePowerUps([]);
+    setCharges({ fifty_fifty: 2, hint: 3, freeze: 0, double: 2 });
+    setSubmitted(false);
+    setLastIsCorrect(null);
+    setLastPoints(0);
+    setIsDiagnosticOpen(false);
+    setCombo(0);
+    setMaxCombo(0);
+    setScore(0);
+    setCorrectCount(0);
+    setAnsweredCount(0);
+    questionStartRef.current = Date.now();
+    setPhase('battle');
+  };
+
+  const finishBossSession = useCallback(
+    async (
+      outcome: 'victory' | 'defeat',
+      finalCorrect: number,
+      finalAnswered: number,
+      finalMaxCombo: number,
+      finalScore: number
+    ) => {
+      const record: StudySessionRecord = {
+        id: sessionId,
+        mode: 'boss',
+        topicIds: selectedTopicIds,
+        totalQuestions: finalAnswered,
+        correctCount: finalCorrect,
+        maxCombo: finalMaxCombo,
+        score: finalScore,
+        bossDefeated: outcome === 'victory',
+        durationMs: Math.max(1000, Date.now() - sessionStart),
+        startedAt: sessionStart,
+        completedAt: Date.now(),
+      };
+      await db.studySessions.put(record);
+
+      if (outcome === 'victory') {
+        await ensureUserStats();
+        await db.userStats
+          .where('id')
+          .equals('singleton')
+          .modify((stats) => {
+            stats.bossesDefeated += 1;
+            stats.totalXp += 150;
+          });
+        void confetti({
+          particleCount: 120,
+          spread: 85,
+          origin: { y: 0.6 },
+        });
+      }
+      setPhase(outcome);
+    },
+    [sessionId, selectedTopicIds, sessionStart]
+  );
+
+  const submitAnswer = useCallback(
+    async (overrideOptionIds?: OptionId[]) => {
+      if (!currentQuestion || submitted || phase !== 'battle') return;
+
+      const chosen = overrideOptionIds ?? selectedIds;
+      const timeSpentMs = Math.max(400, Date.now() - questionStartRef.current);
+      const evalRes = evaluateAnswer(currentQuestion, {
+        selectedOptionIds: chosen,
+        shortAnswerText,
+      });
+
+      const nextCombo = evalRes.isCorrect ? combo + 1 : 0;
+      const nextMaxCombo = Math.max(maxCombo, nextCombo);
+
+      const { pointsEarned } = await recordAttemptAndUpdateStats({
+        sessionId,
+        question: currentQuestion,
+        mode: 'boss',
+        submittedOptionIds:
+          currentQuestion.type === 'short_answer' ? undefined : chosen,
+        submittedText:
+          currentQuestion.type === 'short_answer' ? shortAnswerText : undefined,
+        isCorrect: evalRes.isCorrect,
+        timeSpentMs,
+        comboAfterAnswer: nextCombo,
+        powerUpsUsed: activePowerUps,
+      });
+
+      setSubmitted(true);
+      setLastIsCorrect(evalRes.isCorrect);
+      setLastPoints(pointsEarned);
+      const nextAnswered = answeredCount + 1;
+      setAnsweredCount(nextAnswered);
+      const nextScore = Math.max(0, score + pointsEarned);
+      setScore(nextScore);
+      setCombo(nextCombo);
+      setMaxCombo(nextMaxCombo);
+
+      if (evalRes.isCorrect) {
+        const nextCorrect = correctCount + 1;
+        setCorrectCount(nextCorrect);
+
+        const baseDmg = currentQuestion.difficulty === 3 ? 160 : 120;
+        const mult = getComboMultiplier(nextCombo);
+        const doubleMult = activePowerUps.includes('double') ? 2 : 1;
+        const dmg = Math.round(baseDmg * mult * doubleMult);
+        const isCrit = mult >= 1.5 || doubleMult === 2;
+
+        const nextHp = Math.max(0, bossHp - dmg);
+        setBossHp(nextHp);
+        setHitKey((k) => k + 1);
+        setLastPopup({ id: Date.now(), amount: dmg, isCrit });
+        soundEngine.playBossHit(isCrit);
+
+        if (nextHp <= 0) {
+          window.setTimeout(() => {
+            void finishBossSession(
+              'victory',
+              nextCorrect,
+              nextAnswered,
+              nextMaxCombo,
+              nextScore + 150
+            );
+          }, 700);
+        }
+      } else {
+        soundEngine.playWrong();
+        const nextShields = Math.max(0, shields - 1);
+        setShields(nextShields);
+        setIsDiagnosticOpen(true);
+
+        if (nextShields <= 0) {
+          // Vẫn mở DiagnosticDrawer để người học đọc lý do sai, rồi bấm Xem Tổng Kết
+        }
+      }
+    },
+    [
+      currentQuestion,
+      submitted,
+      phase,
+      selectedIds,
+      shortAnswerText,
+      combo,
+      maxCombo,
+      sessionId,
+      activePowerUps,
+      answeredCount,
+      score,
+      correctCount,
+      bossHp,
+      shields,
+      finishBossSession,
+    ]
+  );
+
+  const handleToggleOption = useCallback(
+    (id: OptionId) => {
+      if (!currentQuestion || submitted) return;
+      soundEngine.playClick();
+      if (
+        currentQuestion.type === 'single_choice' ||
+        currentQuestion.type === 'spot_the_error'
+      ) {
+        setSelectedIds([id]);
+        void submitAnswer([id]);
+        return;
+      }
+      if (currentQuestion.type === 'multi_choice') {
+        setSelectedIds((prev) =>
+          prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+        );
+      }
+    },
+    [currentQuestion, submitted, submitAnswer]
+  );
+
+  const handleNext = useCallback(() => {
+    if (phase !== 'battle') return;
+    if (shields <= 0) {
+      void finishBossSession(
+        'defeat',
+        correctCount,
+        answeredCount,
+        maxCombo,
+        score
+      );
+      return;
+    }
+    if (bossHp <= 0) {
+      void finishBossSession(
+        'victory',
+        correctCount,
+        answeredCount,
+        maxCombo,
+        score
+      );
+      return;
+    }
+    soundEngine.playClick();
+    setCurrentIndex((i) => i + 1);
+    setSelectedIds([]);
+    setShortAnswerText('');
+    setEliminatedIds([]);
+    setActivePowerUps([]);
+    setSubmitted(false);
+    setLastIsCorrect(null);
+    setLastPoints(0);
+    setIsDiagnosticOpen(false);
+    setIsSourceOpen(false);
+    questionStartRef.current = Date.now();
+  }, [
+    phase,
+    shields,
+    bossHp,
+    finishBossSession,
+    correctCount,
+    answeredCount,
+    maxCombo,
+    score,
+  ]);
+
+  const handleUsePowerUp = useCallback(
+    (type: PowerUpType) => {
+      if (!currentQuestion || submitted || activePowerUps.includes(type)) return;
+      if (charges[type] <= 0) return;
+
+      soundEngine.playPowerUp();
+      setCharges((prev) => ({ ...prev, [type]: prev[type] - 1 }));
+      setActivePowerUps((prev) => [...prev, type]);
+
+      if (type === 'fifty_fifty') {
+        const wrong = currentQuestion.options
+          .filter((o) => !currentQuestion.correctOptionIds.includes(o.id))
+          .map((o) => o.id);
+        setEliminatedIds(wrong.slice(0, 2));
+      }
+    },
+    [currentQuestion, submitted, activePowerUps, charges]
+  );
+
+  // Phím tắt trong Boss Battle
+  useEffect(() => {
+    if (phase !== 'battle') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName ?? '';
+      const isTyping =
+        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if (e.key === 'Enter') {
+        if (isEditorOpen) return;
+        if (submitted) {
+          e.preventDefault();
+          handleNext();
+        } else if (
+          currentQuestion?.type === 'short_answer' ||
+          (currentQuestion?.type === 'multi_choice' && selectedIds.length > 0)
+        ) {
+          e.preventDefault();
+          void submitAnswer();
+        }
+        return;
+      }
+
+      if (isTyping || isEditorOpen || !currentQuestion) return;
+
+      const upper = e.key.toUpperCase();
+      if (upper === 'E') {
+        e.preventDefault();
+        setIsEditorOpen(true);
+      } else if (['1', '2', '3', '4'].includes(e.key)) {
+        const optId = OPTION_KEYS[Number(e.key) - 1];
+        if (
+          optId &&
+          currentQuestion.type !== 'short_answer' &&
+          !eliminatedIds.includes(optId)
+        ) {
+          e.preventDefault();
+          handleToggleOption(optId);
+        }
+      } else if (['A', 'B', 'C', 'D'].includes(upper)) {
+        const optId = upper as OptionId;
+        if (
+          currentQuestion.type !== 'short_answer' &&
+          !eliminatedIds.includes(optId)
+        ) {
+          e.preventDefault();
+          handleToggleOption(optId);
+        }
+      } else if (upper === 'H') {
+        e.preventDefault();
+        handleUsePowerUp('hint');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    phase,
+    isEditorOpen,
+    submitted,
+    currentQuestion,
+    selectedIds.length,
+    eliminatedIds,
+    handleNext,
+    submitAnswer,
+    handleToggleOption,
+    handleUsePowerUp,
+  ]);
+
+  if (phase === 'setup') {
+    return (
+      <div className="mx-auto max-w-3xl space-y-5">
+        <section className="rounded-2xl border border-arena-coral/45 bg-gradient-to-br from-arena-surface to-[#2A1527] p-6 shadow-arena-glow">
+          <div className="flex items-start gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-arena-coral/20 text-arena-coral">
+              <Skull className="h-7 w-7" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-extrabold text-white">
+                Đấu Trùm Cuối Kì (Final Boss Battle)
+              </h1>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                Tổng hợp toàn bộ câu hỏi Vận dụng &amp; Bẫy cuối kì (Mức 2 &amp; 3).
+                Bạn có <strong>3 Khiên bảo vệ</strong> — trả lời đúng để dồn
+                Combo sát thương hạ Boss trước khi hết khiên!
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-300">
+              <span>Chọn phạm vi chương tham chiến ({bossPool.length} câu):</span>
+              <button
+                type="button"
+                onClick={() => setSelectedTopicIds(topics.map((t) => t.id))}
+                className="text-sky-300 hover:underline"
+              >
+                Chọn tất cả
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {topics.map((t) => {
+                const checked = selectedTopicIds.includes(t.id);
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTopicIds((prev) =>
+                        prev.includes(t.id)
+                          ? prev.filter((id) => id !== t.id)
+                          : [...prev, t.id]
+                      )
+                    }
+                    className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs transition ${
+                      checked
+                        ? 'border-arena-coral bg-arena-coral/15 text-white'
+                        : 'border-arena-border bg-arena-canvas/60 text-slate-400'
+                    }`}
+                  >
+                    {checked ? (
+                      <CheckSquare className="h-4 w-4 shrink-0 text-arena-coral" />
+                    ) : (
+                      <Square className="h-4 w-4 shrink-0 text-slate-500" />
+                    )}
+                    <span className="line-clamp-1 font-semibold">{t.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-slate-300">
+              HP Trùm dự kiến:{' '}
+              <strong className="font-mono text-rose-300">
+                {Math.min(900, Math.max(420, bossPool.length * 95))} HP
+              </strong>
+            </span>
+            <button
+              type="button"
+              disabled={bossPool.length === 0}
+              onClick={startBossBattle}
+              data-testid="start-boss-btn"
+              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-coralDark bg-arena-coral px-6 py-3 text-sm font-extrabold text-white transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-50"
+            >
+              <Swords className="h-4 w-4" />
+              Vào Trận Đấu Trùm ({bossPool.length} câu)
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (phase === 'victory' || phase === 'defeat') {
+    const isVictory = phase === 'victory';
+    return (
+      <div
+        data-testid="boss-result-screen"
+        className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-arena-border bg-arena-surface p-6 text-center shadow-arena-glow"
+      >
+        <div
+          className={`mx-auto flex h-16 w-16 items-center justify-center rounded-2xl ${
+            isVictory
+              ? 'bg-arena-emerald/20 text-arena-emerald'
+              : 'bg-arena-coral/20 text-arena-coral'
+          }`}
+        >
+          {isVictory ? (
+            <Award className="h-9 w-9" />
+          ) : (
+            <ShieldAlert className="h-9 w-9" />
+          )}
+        </div>
+
+        <h1 className="text-2xl font-extrabold text-white">
+          {isVictory
+            ? 'CHIẾN THẮNG! Đã Hạ Gục Trùm Cuối Kì!'
+            : 'Vỡ Hết 3 Khiên — Cần Vá Lỗ Hổng Ngay!'}
+        </h1>
+        <p className="text-xs text-slate-300">
+          {isVictory
+            ? 'Thưởng thêm +150 XP hạ Boss! Dữ liệu thành thạo đã cập nhật lên Bản đồ Nhiệt.'
+            : 'Các câu bạn làm sai đã được lưu tự động vào Kho Lỗi Sai để ôn tập lại.'}
+        </p>
+
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-xl border border-arena-border bg-arena-canvas p-3">
+            <div className="text-[11px] text-slate-400">Chính xác</div>
+            <div className="mt-1 font-mono text-lg font-extrabold text-emerald-300">
+              {correctCount}/{answeredCount}
+            </div>
+          </div>
+          <div className="rounded-xl border border-arena-border bg-arena-canvas p-3">
+            <div className="text-[11px] text-slate-400">Max Combo</div>
+            <div className="mt-1 font-mono text-lg font-extrabold text-arena-fire">
+              {maxCombo}
+            </div>
+          </div>
+          <div className="rounded-xl border border-arena-border bg-arena-canvas p-3">
+            <div className="text-[11px] text-slate-400">Điểm XP</div>
+            <div className="mt-1 font-mono text-lg font-extrabold text-amber-300">
+              {score}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap justify-center gap-3 pt-2">
+          {!isVictory ? (
+            <Link
+              href="/vault"
+              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-coralDark bg-arena-coral px-5 py-2.5 text-xs font-extrabold text-white"
+            >
+              <ShieldAlert className="h-4 w-4" />
+              Mở Kho Lỗi Sai &amp; Phục Thù
+            </Link>
+          ) : null}
+          <button
+            type="button"
+            onClick={startBossBattle}
+            className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-5 py-2.5 text-xs font-extrabold text-white"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Đánh Lại Trùm
+          </button>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 rounded-xl border border-arena-border bg-arena-elevated px-4 py-2.5 text-xs font-bold text-white"
+          >
+            Về Dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      <BossHealthBar
+        bossName="Đại Đế Bẫy Đề Thi Cuối Kì"
+        currentHp={bossHp}
+        maxHp={bossMaxHp}
+        hitKey={hitKey}
+        lastPopup={lastPopup}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex-1">
+          <PlayerShieldHud
+            shields={shields}
+            maxShields={MAX_SHIELDS}
+            combo={combo}
+            score={score}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsEditorOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-arena-border bg-arena-surface px-3 py-3 text-xs font-bold text-slate-200 hover:border-arena-electric"
+        >
+          <Pencil className="h-3.5 w-3.5 text-sky-300" />
+          <span>Sửa (E)</span>
+        </button>
+      </div>
+
+      {currentQuestion ? (
+        <QuizCard
+          question={currentQuestion}
+          topicTitle={topicMap.get(currentQuestion.topicId)}
+          selectedIds={selectedIds}
+          shortAnswerText={shortAnswerText}
+          eliminatedIds={eliminatedIds}
+          showHint={activePowerUps.includes('hint')}
+          submitted={submitted}
+          isCorrect={lastIsCorrect}
+          pointsAwarded={lastPoints}
+          doubleActive={activePowerUps.includes('double')}
+          onToggleOption={handleToggleOption}
+          onShortAnswerChange={setShortAnswerText}
+          onSubmitAnswer={() => void submitAnswer()}
+          onOpenEditor={() => setIsEditorOpen(true)}
+          onOpenSource={() => setIsSourceOpen(true)}
+        />
+      ) : null}
+
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="flex-1">
+          {currentQuestion ? (
+            <PowerUpDock
+              charges={charges}
+              activeThisQuestion={activePowerUps}
+              questionType={currentQuestion.type}
+              hasTimer={false}
+              submitted={submitted}
+              onUsePowerUp={handleUsePowerUp}
+            />
+          ) : null}
+        </div>
+
+        {submitted ? (
+          <button
+            type="button"
+            onClick={handleNext}
+            data-testid="boss-next-btn"
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-arena-electricDark bg-arena-electric px-6 py-3 text-sm font-extrabold text-white transition active:translate-y-0.5 sm:w-auto"
+          >
+            <span>
+              {shields <= 0
+                ? 'Hết Khiên — Xem Kết Quả'
+                : bossHp <= 0
+                  ? 'Kết Liễu Boss'
+                  : 'Đòn Tiếp Theo (Enter)'}
+            </span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        ) : null}
+      </div>
+
+      {currentQuestion ? (
+        <DiagnosticDrawer
+          isOpen={isDiagnosticOpen}
+          question={currentQuestion}
+          topicTitle={topicMap.get(currentQuestion.topicId) ?? 'Chủ đề chung'}
+          chosenOptionIds={selectedIds}
+          chosenText={shortAnswerText}
+          isCorrect={Boolean(lastIsCorrect)}
+          onClose={() => setIsDiagnosticOpen(false)}
+          onOpenEditor={() => setIsEditorOpen(true)}
+          onOpenSource={() => setIsSourceOpen(true)}
+          onRedemptionCleared={(xp) => setScore((s) => s + xp)}
+        />
+      ) : null}
+
+      <InlineQuestionEditor
+        question={currentQuestion}
+        isOpen={isEditorOpen}
+        onClose={() => setIsEditorOpen(false)}
+      />
+
+      {currentQuestion ? (
+        <PdfSourceDrawer
+          isOpen={isSourceOpen}
+          documentId={currentQuestion.documentId}
+          topicId={currentQuestion.topicId}
+          initialPage={currentQuestion.sourcePage ?? 1}
+          sectionTitle={currentQuestion.sourceSection}
+          onClose={() => setIsSourceOpen(false)}
+        />
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: #0B1020;
+  --bg-surface: #131B2E;
+  --bg-elevated: #1C2742;
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --opt-a: #FF4D6D;
+  --opt-a-dark: #C9184A;
+  --opt-b: #3A86FF;
+  --opt-b-dark: #1D4ED8;
+  --opt-c: #FFBE0B;
+  --opt-c-dark: #D97706;
+  --opt-d: #06D6A0;
+  --opt-d-dark: #059669;
+  --aura-combo-start: #FF6B35;
+  --aura-combo-end: #F72585;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: #F8FAFC;
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbar styling for Night-Owl study sessions */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B1020;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #263457;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3A86FF;
+}
+
+/* Ensure KaTeX display blocks scroll horizontally on narrow viewports instead of overflowing cards */
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.35rem 0;
+  margin: 0.65rem 0 !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+.katex {
+  font-size: 1.06em;
+}
+
+/* Printable A4 2-column Academic Cheat Sheet */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    min-height: auto !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .a4-print-columns {
+    columns: 2;
+    column-gap: 14px;
+  }
+
+  .cheat-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    margin-bottom: 10px;
+  }
+
+  .cheat-card *,
+  .cheat-card .katex {
+    color: #000000 !important;
+  }
+
+  .katex-display {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    overflow: visible !important;
+  }
+}

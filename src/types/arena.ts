@@ -1,0 +1,195 @@
+export type DocumentFileType = 'pdf' | 'image' | 'markdown' | 'text' | 'demo';
+export type DocumentStatus = 'processing' | 'ready' | 'error';
+
+export interface DocumentChunkRange {
+  startPage: number;
+  endPage: number;
+  completed: boolean;
+}
+
+export interface DocumentRecord {
+  id: string;
+  title: string;
+  fileName: string;
+  fileType: DocumentFileType;
+  fileSizeBytes: number;
+  pageCount: number;
+  status: DocumentStatus;
+  processedChunks: number;
+  totalChunks: number;
+  summary: string;
+  storagePath?: string;
+  chunkRanges?: DocumentChunkRange[];
+  updatedAt?: number;
+  createdAt: number;
+}
+
+export interface PdfBlobRecord {
+  id: string;
+  documentId: string;
+  fileName: string;
+  mimeType: string;
+  data: ArrayBuffer;
+  updatedAt: number;
+}
+
+export type TopicPriorityTag = 'core' | 'high_yield' | 'trap_heavy';
+
+export interface TopicRecord {
+  id: string;
+  documentId: string;
+  title: string;
+  orderIndex: number;
+  priorityTag: TopicPriorityTag;
+  keyFormulasLatex: string[];
+  summary: string;
+  masteryScore: number; // 0..100
+  totalAttempts: number;
+  avgResponseMs: number;
+  updatedAt?: number;
+}
+
+export type QuestionType =
+  | 'single_choice'
+  | 'multi_choice'
+  | 'short_answer'
+  | 'spot_the_error';
+
+export type DifficultyTier = 1 | 2 | 3; // 1: Bản chất, 2: Giải nhanh, 3: Bẫy đề thi cuối kì
+export type OptionId = 'A' | 'B' | 'C' | 'D';
+
+export interface QuestionOption {
+  id: OptionId;
+  contentLatex: string;
+  trapDiagnosis: string;
+}
+
+export interface ShortAnswerSpec {
+  numericValue?: number;
+  tolerance?: number;
+  unit?: string;
+  acceptedTexts: string[];
+}
+
+export interface QuestionRecord {
+  id: string;
+  documentId: string;
+  topicId: string;
+  type: QuestionType;
+  difficulty: DifficultyTier;
+  isFeynmanCheck: boolean;
+  trapCategory: string;
+  stemLatex: string;
+  intuitionHintLatex: string;
+  options: QuestionOption[];
+  correctOptionIds: OptionId[];
+  shortAnswerSpec?: ShortAnswerSpec;
+  stepByStepSolutionLatex: string;
+  socraticPrompts: string[];
+  sourcePage?: number;
+  sourceSection?: string;
+  manuallyEdited?: boolean;
+  parentQuestionId?: string;
+  updatedAt: number;
+}
+
+export type ArenaMode = 'standard' | 'sudden_death' | 'boss' | 'redemption';
+export type PowerUpType = 'fifty_fifty' | 'hint' | 'freeze' | 'double';
+
+export interface AttemptRecord {
+  id: string;
+  sessionId: string;
+  questionId: string;
+  topicId: string;
+  mode: ArenaMode;
+  submittedOptionIds?: OptionId[];
+  submittedText?: string;
+  isCorrect: boolean;
+  timeSpentMs: number;
+  comboAtAttempt: number;
+  powerUpsUsed: PowerUpType[];
+  pointsEarned: number;
+  createdAt: number;
+}
+
+export type MistakeStatus = 'active' | 'reviewing' | 'cleared';
+
+export interface MistakeRecord {
+  id: string;
+  questionId: string;
+  topicId: string;
+  documentId: string;
+  wrongCount: number;
+  consecutiveCorrectToClear: number;
+  status: MistakeStatus;
+  lastWrongOptionIds?: OptionId[];
+  lastWrongText?: string;
+  avgResponseMs?: number;
+  nextReviewAt: number;
+  lastMistakeAt: number;
+  updatedAt?: number;
+}
+
+export interface StudySessionRecord {
+  id: string;
+  mode: ArenaMode;
+  topicIds: string[];
+  totalQuestions: number;
+  correctCount: number;
+  maxCombo: number;
+  score: number;
+  bossDefeated?: boolean;
+  durationMs: number;
+  startedAt: number;
+  completedAt?: number;
+}
+
+export interface UserStatsRecord {
+  id: 'singleton';
+  totalXp: number;
+  bestCombo: number;
+  bossesDefeated: number;
+  currentDailyStreak: number;
+  lastStudyDate: string; // YYYY-MM-DD
+  pomodorosCompleted: number;
+  examDate?: string; // YYYY-MM-DD
+  updatedAt?: number;
+}
+
+export type GeminiModelOption = string;
+
+export interface ByokSettings {
+  apiKey: string;
+  defaultModel: GeminiModelOption;
+  highDifficultyModel: GeminiModelOption;
+}
+
+export type AiProviderKind = 'gemini_native' | 'openai_compatible';
+
+export interface AiProviderProfile {
+  id: string;
+  label: string;
+  kind: AiProviderKind;
+  apiKey: string;
+  baseUrl?: string;
+  model: string;
+  highDifficultyModel?: string;
+  supportsVision?: boolean;
+}
+
+export interface AiProviderStore {
+  activeProfileId: string;
+  profiles: AiProviderProfile[];
+}
+
+export interface ArenaBackupPayload {
+  schemaVersion: 1;
+  exportedAt: string;
+  documents: DocumentRecord[];
+  topics: TopicRecord[];
+  questions: QuestionRecord[];
+  attempts: AttemptRecord[];
+  mistakes: MistakeRecord[];
+  studySessions: StudySessionRecord[];
+  userStats: UserStatsRecord[];
+}
