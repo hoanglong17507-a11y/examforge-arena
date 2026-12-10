@@ -123,7 +123,7 @@ export function PdfSourceDrawer({
     <AnimatePresence>
       {isOpen ? (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm no-print"
+          className="fixed inset-0 z-50 flex justify-end bg-[#18181B]/60 backdrop-blur-sm no-print"
           role="dialog"
           aria-modal="true"
           aria-label="Xem trang tài liệu gốc"
@@ -140,18 +140,18 @@ export function PdfSourceDrawer({
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}
             data-testid="pdf-source-drawer"
-            className="flex h-full w-full flex-col border-l border-arena-border bg-arena-surface shadow-2xl sm:max-w-xl"
+            className="flex h-full w-full flex-col border-l-2 border-[#18181B] bg-white shadow-2xl sm:max-w-xl"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-arena-border px-4 py-3.5">
+            <div className="flex items-center justify-between border-b-2 border-[#18181B] bg-[#FFFDF7] px-4 py-3.5">
               <div className="min-w-0 flex-1 pr-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-sky-300">
+                <div className="flex items-center gap-2 text-xs font-black text-[#2563EB]">
                   <FileText className="h-4 w-4 shrink-0" />
                   <span className="truncate">
                     {docRecord?.fileName ?? 'Tài liệu tham chiếu'}
                   </span>
                 </div>
-                <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                <p className="mt-0.5 truncate text-[11px] font-semibold text-[#52525B]">
                   Trang {pageNumber}
                   {sectionTitle ? ` · ${sectionTitle}` : ''}
                 </p>
@@ -160,7 +160,7 @@ export function PdfSourceDrawer({
                 type="button"
                 onClick={onClose}
                 aria-label="Đóng xem nguồn PDF"
-                className="rounded-xl p-2 text-slate-300 hover:bg-arena-elevated hover:text-white"
+                className="rounded-xl border-2 border-[#18181B] bg-white p-1.5 text-[#18181B] hover:bg-[#F4F4F5]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -168,18 +168,18 @@ export function PdfSourceDrawer({
 
             {/* Controls if real PDF binary exists */}
             {pdfData ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-arena-border bg-arena-canvas/60 px-4 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#18181B] bg-white px-4 py-2">
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     disabled={pageNumber <= 1}
                     onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
                     aria-label="Trang trước"
-                    className="rounded-lg border border-arena-border bg-arena-surface p-1.5 text-slate-200 disabled:opacity-40"
+                    className="rounded-lg border-2 border-[#18181B] bg-[#FFFDF7] p-1.5 text-[#18181B] disabled:opacity-40"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <span className="font-mono text-xs font-bold text-white">
+                  <span className="font-mono text-xs font-black text-[#18181B]">
                     Trang {pageNumber} / {totalPages}
                   </span>
                   <button
@@ -189,7 +189,7 @@ export function PdfSourceDrawer({
                       setPageNumber((p) => Math.min(totalPages, p + 1))
                     }
                     aria-label="Trang sau"
-                    className="rounded-lg border border-arena-border bg-arena-surface p-1.5 text-slate-200 disabled:opacity-40"
+                    className="rounded-lg border-2 border-[#18181B] bg-[#FFFDF7] p-1.5 text-[#18181B] disabled:opacity-40"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -200,18 +200,18 @@ export function PdfSourceDrawer({
                     type="button"
                     onClick={() => setScale((s) => Math.max(0.75, s - 0.2))}
                     aria-label="Thu nhỏ"
-                    className="rounded-lg border border-arena-border bg-arena-surface p-1.5 text-slate-200"
+                    className="rounded-lg border-2 border-[#18181B] bg-[#FFFDF7] p-1.5 text-[#18181B]"
                   >
                     <ZoomOut className="h-4 w-4" />
                   </button>
-                  <span className="font-mono text-[11px] text-slate-300">
+                  <span className="font-mono text-[11px] font-bold text-[#18181B]">
                     {Math.round(scale * 100)}%
                   </span>
                   <button
                     type="button"
                     onClick={() => setScale((s) => Math.min(2.2, s + 0.2))}
                     aria-label="Phóng to"
-                    className="rounded-lg border border-arena-border bg-arena-surface p-1.5 text-slate-200"
+                    className="rounded-lg border-2 border-[#18181B] bg-[#FFFDF7] p-1.5 text-[#18181B]"
                   >
                     <ZoomIn className="h-4 w-4" />
                   </button>
@@ -220,29 +220,29 @@ export function PdfSourceDrawer({
             ) : null}
 
             {/* Body */}
-            <div className="flex-1 overflow-auto bg-arena-canvas/70 p-4">
+            <div className="flex-1 overflow-auto bg-[#FFFDF7] p-4">
               {loading ? (
-                <div className="flex h-48 items-center justify-center gap-2 text-xs text-slate-300">
-                  <Loader2 className="h-4 w-4 animate-spin text-arena-electric" />
+                <div className="flex h-48 items-center justify-center gap-2 text-xs font-bold text-[#52525B]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />
                   Đang tải trang nguồn...
                 </div>
               ) : pdfData ? (
                 <div className="flex flex-col items-center">
                   {renderError ? (
-                    <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 p-3 text-xs text-rose-200">
+                    <div className="rounded-xl border-2 border-[#18181B] bg-[#FFE4E6] p-3 text-xs font-bold text-[#9F1239]">
                       {renderError}
                     </div>
                   ) : (
                     <canvas
                       ref={canvasRef}
-                      className="max-w-full rounded-lg border border-arena-border bg-white shadow-lg"
+                      className="max-w-full rounded-xl border-2 border-[#18181B] bg-white shadow-tactile"
                     />
                   )}
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="rounded-xl border border-sky-500/35 bg-sky-950/25 p-4 text-xs leading-relaxed text-sky-100">
-                    <div className="mb-1.5 flex items-center gap-2 font-bold text-sky-300">
+                  <div className="rounded-2xl border-2 border-[#18181B] bg-[#EFF6FF] p-4 text-xs leading-relaxed text-[#18181B]">
+                    <div className="mb-1.5 flex items-center gap-2 font-black text-[#1D4ED8]">
                       <BookOpen className="h-4 w-4" />
                       Trích Dẫn Nguồn Học Thuật ({docRecord?.fileType === 'demo' ? 'Bộ Đề Demo' : 'Tài liệu Text/Markdown'})
                     </div>
@@ -253,7 +253,7 @@ export function PdfSourceDrawer({
                       <strong>Vị trí:</strong> Trang {pageNumber}
                       {sectionTitle ? ` · ${sectionTitle}` : ''}
                     </p>
-                    <p className="mt-2 text-slate-300">
+                    <p className="mt-2 font-medium text-[#3F3F46]">
                       {docRecord?.fileType === 'demo'
                         ? 'Với các file PDF do bạn tự tải lên ở Thư viện, khung này sẽ render trực tiếp ảnh trang PDF gốc bằng PDF.js và nhảy thẳng tới đúng trang.'
                         : 'Tài liệu dạng văn bản/ảnh lưu tóm tắt chương mục dưới đây.'}
@@ -261,16 +261,16 @@ export function PdfSourceDrawer({
                   </div>
 
                   {topicRecord ? (
-                    <div className="space-y-3 rounded-xl border border-arena-border bg-arena-surface p-4">
-                      <h3 className="text-sm font-bold text-white">
+                    <div className="space-y-3 rounded-2xl border-2 border-[#18181B] bg-white p-4 shadow-tactile-sm">
+                      <h3 className="text-sm font-black text-[#18181B]">
                         {topicRecord.title}
                       </h3>
-                      <p className="text-xs text-slate-300">
+                      <p className="text-xs font-medium text-[#52525B]">
                         {topicRecord.summary}
                       </p>
                       {topicRecord.keyFormulasLatex.length > 0 ? (
-                        <div className="space-y-2 rounded-xl border border-arena-border bg-arena-canvas/80 p-3">
-                          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                        <div className="space-y-2 rounded-xl border-2 border-[#18181B] bg-[#FFFDF7] p-3">
+                          <div className="text-[11px] font-black uppercase tracking-wider text-[#059669]">
                             Hệ thống công thức nền tảng của chương
                           </div>
                           {topicRecord.keyFormulasLatex.map((f, idx) => (

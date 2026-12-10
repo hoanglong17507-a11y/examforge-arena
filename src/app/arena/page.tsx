@@ -23,6 +23,10 @@ import {
   Swords,
 } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
+import {
+  interleaveQuestionsByType,
+  matchesSelectedTopic,
+} from '@/lib/engine/deckBuilder';
 import { evaluateAnswer } from '@/lib/math/answerEvaluator';
 import { recordAttemptAndUpdateStats } from '@/lib/engine/masteryCalculator';
 import {
@@ -39,23 +43,47 @@ import { InlineQuestionEditor } from '@/components/academic/InlineQuestionEditor
 import { PdfSourceDrawer } from '@/components/academic/PdfSourceDrawer';
 import type {
   ArenaMode,
+  MistakeRecord,
   OptionId,
   PowerUpType,
   QuestionRecord,
   StudySessionRecord,
+  TopicRecord,
 } from '@/types/arena';
+
+interface ArenaDbSnapshot {
+  allQuestions: QuestionRecord[];
+  topics: TopicRecord[];
+  activeMistakes: MistakeRecord[];
+}
 
 const OPTION_KEYS: OptionId[] = ['A', 'B', 'C', 'D'];
 
 function ArenaContent() {
   const searchParams = useSearchParams();
+  const searchKey = searchParams.toString();
 
-  const allQuestions = useSafeLiveQuery(() => db.questions.toArray(), [], []);
-  const topics = useSafeLiveQuery(() => db.topics.toArray(), [], []);
-  const activeMistakes = useSafeLiveQuery(
-    () => db.mistakes.where('status').notEqual('cleared').toArray(),
+  const arenaData = useSafeLiveQuery<ArenaDbSnapshot | null>(
+    async () => {
+      const [allQuestions, topics, activeMistakes] = await Promise.all([
+        db.questions.toArray(),
+        db.topics.toArray(),
+        db.mistakes.where('status').notEqual('cleared').toArray(),
+      ]);
+      return { allQuestions, topics, activeMistakes };
+    },
     [],
-    []
+    null
+  );
+
+  const allQuestions = useMemo(
+    () => arenaData?.allQuestions ?? [],
+    [arenaData]
+  );
+  const topics = useMemo(() => arenaData?.topics ?? [], [arenaData]);
+  const activeMistakes = useMemo(
+    () => arenaData?.activeMistakes ?? [],
+    [arenaData]
   );
 
   const topicMap = useMemo(() => {
@@ -102,10 +130,13 @@ function ArenaContent() {
   const [isFrozen, setIsFrozen] = useState(false);
   const questionStartRef = useRef<number>(0);
   const sessionSavedRef = useRef(false);
+  const initializedSearchRef = useRef<string | null>(null);
 
-  // Khởi tạo bộ câu hỏi cho trận đấu khi Dexie sẵn sàng
+  // Khởi tạo bộ câu hỏi cho trận đấu khi đồng thời cả questions, topics và mistakes sẵn sàng
   useEffect(() => {
-    if (deckIds !== null || allQuestions.length === 0) return;
+    if (!arenaData) return;
+    if (initializedSearchRef.current === searchKey && deckIds !== null) return;
+    initializedSearchRef.current = searchKey;
 
     const queryMode = searchParams.get('mode') as ArenaMode | null;
     const queryTopic = searchParams.get('topic');
@@ -113,12 +144,14 @@ function ArenaContent() {
 
     const effectiveMode: ArenaMode =
       queryMode ?? saved?.mode ?? 'standard';
+    const usableSaved =
+      saved && (!queryMode || saved.mode === queryMode) ? saved : null;
 
-    const config: ArenaLaunchConfig = saved ?? {
+    const config: ArenaLaunchConfig = usableSaved ?? {
       mode: effectiveMode,
-      pace: effectiveMode === 'sudden_death' ? 'exam_pressure' : 'exam_pressure',
+      pace: 'exam_pressure',
       secondsPerQuestion: 45,
-      topicIds: queryTopic ? [queryTopic] : topics.map((t) => t.id),
+      topicIds: queryTopic ? [queryTopic] : [],
       difficulties: [1, 2, 3],
       questionTypes: [
         'single_choice',
@@ -139,32 +172,51 @@ function ArenaContent() {
 
     setLaunchConfig(config);
 
+    const validTopicIds = new Set(topics.map((t) => t.id));
     let pool: QuestionRecord[] = [];
     if (config.mode === 'redemption') {
       const targetIds =
         config.questionIds && config.questionIds.length > 0
           ? config.questionIds
           : activeMistakes.map((m) => m.questionId);
-      pool = allQuestions.filter((q) => targetIds.includes(q.id));
+      pool = interleaveQuestionsByType(
+        allQuestions.filter((q) => targetIds.includes(q.id))
+      );
     } else {
-      pool = allQuestions.filter((q) => {
+      const filtered = allQuestions.filter((q) => {
         if (q.parentQuestionId) return false;
-        const topicOk =
-          config.topicIds.length === 0 || config.topicIds.includes(q.topicId);
+        const topicOk = matchesSelectedTopic(q, config.topicIds, validTopicIds);
         const diffOk = config.difficulties.includes(q.difficulty);
         const typeOk = config.questionTypes.includes(q.type);
         const feynmanOk = !config.feynmanOnly || q.isFeynmanCheck;
         return topicOk && diffOk && typeOk && feynmanOk;
       });
+      pool = interleaveQuestionsByType(filtered);
     }
 
-    if (pool.length === 0 && config.mode !== 'redemption') {
-      pool = allQuestions.filter((q) => !q.parentQuestionId);
-    }
-
-    setSessionId((prev) => prev || createId('sess'));
-    setSessionStartedAt((prev) => prev || Date.now());
+    sessionSavedRef.current = false;
+    setSessionId(createId('sess'));
+    setSessionStartedAt(Date.now());
     setDeckIds(pool.map((q) => q.id));
+    setCurrentIndex(0);
+    setSelectedIds([]);
+    setShortAnswerText('');
+    setEliminatedIds([]);
+    setActivePowerUps([]);
+    setSubmitted(false);
+    setLastIsCorrect(null);
+    setLastPoints(0);
+    setIsDiagnosticOpen(false);
+    setIsEditorOpen(false);
+    setIsSourceOpen(false);
+    setScore(0);
+    setCombo(0);
+    setMaxCombo(0);
+    setCorrectCount(0);
+    setAnsweredCount(0);
+    setMissedQuestionIds([]);
+    setSessionFinished(false);
+    setIsFrozen(false);
     questionStartRef.current = Date.now();
 
     if (config.mode === 'sudden_death') {
@@ -174,7 +226,15 @@ function ArenaContent() {
     } else {
       setSecondsLeft(null);
     }
-  }, [deckIds, allQuestions, topics, activeMistakes, searchParams]);
+  }, [
+    arenaData,
+    deckIds,
+    allQuestions,
+    topics,
+    activeMistakes,
+    searchParams,
+    searchKey,
+  ]);
 
   const deckQuestions = useMemo(() => {
     if (!deckIds) return [];
@@ -550,29 +610,36 @@ function ArenaContent() {
     questionStartRef.current = Date.now();
   };
 
-  if (deckIds === null) {
+  if (arenaData === null || deckIds === null) {
     return (
-      <div className="rounded-2xl border border-arena-border bg-arena-surface p-8 text-center text-sm text-slate-300">
+      <div className="rounded-3xl border-2 border-[#18181B] bg-white p-8 text-center text-sm font-bold text-[#18181B] shadow-tactile">
         Đang chuẩn bị đấu trường từ IndexedDB...
       </div>
     );
   }
 
   if (deckQuestions.length === 0) {
+    const backHref =
+      launchConfig?.mode === 'sudden_death'
+        ? '/lobby?focus=sudden_death'
+        : '/lobby';
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-arena-border bg-arena-surface p-6 text-center">
-        <h1 className="text-lg font-bold text-white">
-          Không có câu hỏi nào khớp bộ lọc hiện tại
+      <div className="mx-auto max-w-xl rounded-3xl border-2 border-[#18181B] bg-white p-6 text-center shadow-tactile">
+        <h1 className="text-lg font-black text-[#18181B]">
+          {launchConfig?.topicIds.length === 0
+            ? 'Bạn chưa chọn chương hoặc tài liệu nào để luyện'
+            : 'Không có câu hỏi nào khớp bộ lọc hiện tại'}
         </h1>
-        <p className="mt-2 text-xs text-slate-400">
-          Hãy quay lại Sảnh Đấu để chọn lại chương mục hoặc nới lỏng bộ lọc.
+        <p className="mt-2 text-xs font-medium text-[#52525B]">
+          Hãy mở Sảnh Đấu để tick chọn từng tài liệu/chương và các định dạng
+          câu hỏi muốn làm trước khi bắt đầu.
         </p>
         <Link
-          href="/lobby"
-          className="mt-4 inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-4 py-2 text-xs font-bold text-white"
+          href={backHref}
+          className="mt-4 inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2 text-xs font-black text-white shadow-tactile-sm"
         >
           <Swords className="h-4 w-4" />
-          Quay lại Sảnh Đấu
+          Chọn Chương &amp; Định Dạng Ngay
         </Link>
       </div>
     );
@@ -587,43 +654,43 @@ function ArenaContent() {
     return (
       <div
         data-testid="arena-summary"
-        className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-arena-border bg-arena-surface p-6 shadow-arena-glow"
+        className="mx-auto max-w-2xl space-y-5 rounded-3xl border-2 border-[#18181B] bg-white p-6 shadow-tactile-lg"
       >
         <div className="text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-arena-amber/20 text-arena-amber">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#18181B] bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm">
             <Award className="h-8 w-8" />
           </div>
-          <h1 className="text-2xl font-extrabold text-white">
+          <h1 className="text-2xl font-black text-[#18181B]">
             Tổng Kết Trận Đấu
           </h1>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs font-medium text-[#52525B]">
             Kết quả đã được ghi nhận vào IndexedDB &amp; Bản đồ Nhiệt độ Thành thạo.
           </p>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-arena-border bg-arena-canvas p-3 text-center">
-            <div className="text-[11px] text-slate-400">Điểm số</div>
-            <div className="mt-1 font-mono text-xl font-extrabold text-amber-300">
+          <div className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] p-3 text-center">
+            <div className="text-[11px] font-bold text-[#854D0E]">Điểm số</div>
+            <div className="mt-1 font-mono text-xl font-black text-[#18181B]">
               {score}
             </div>
           </div>
-          <div className="rounded-xl border border-arena-border bg-arena-canvas p-3 text-center">
-            <div className="text-[11px] text-slate-400">Chính xác</div>
-            <div className="mt-1 font-mono text-xl font-extrabold text-emerald-300">
+          <div className="rounded-2xl border-2 border-[#18181B] bg-[#ECFDF5] p-3 text-center">
+            <div className="text-[11px] font-bold text-[#065F46]">Chính xác</div>
+            <div className="mt-1 font-mono text-xl font-black text-[#059669]">
               {accuracy}% ({correctCount}/{answeredCount})
             </div>
           </div>
-          <div className="rounded-xl border border-arena-border bg-arena-canvas p-3 text-center">
-            <div className="text-[11px] text-slate-400">Combo Tối đa</div>
-            <div className="mt-1 font-mono text-xl font-extrabold text-arena-fire">
-              <Flame className="mr-1 inline h-4 w-4" />
+          <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFF0E6] p-3 text-center">
+            <div className="text-[11px] font-bold text-[#EA580C]">Combo Tối đa</div>
+            <div className="mt-1 font-mono text-xl font-black text-[#EA580C]">
+              <Flame className="mr-1 inline h-4 w-4 fill-current" />
               {maxCombo}
             </div>
           </div>
-          <div className="rounded-xl border border-arena-border bg-arena-canvas p-3 text-center">
-            <div className="text-[11px] text-slate-400">Tốc độ</div>
-            <div className="mt-1 font-mono text-xl font-extrabold text-sky-300">
+          <div className="rounded-2xl border-2 border-[#18181B] bg-[#EFF6FF] p-3 text-center">
+            <div className="text-[11px] font-bold text-[#1D4ED8]">Tốc độ</div>
+            <div className="mt-1 font-mono text-xl font-black text-[#2563EB]">
               {speedPerMin} câu/p
             </div>
           </div>
@@ -634,7 +701,7 @@ function ArenaContent() {
             <button
               type="button"
               onClick={startRedemptionWithMissed}
-              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-coralDark bg-arena-coral px-5 py-2.5 text-xs font-extrabold text-white"
+              className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#F43F5E] px-5 py-2.5 text-xs font-black text-white shadow-tactile-sm"
             >
               <ShieldAlert className="h-4 w-4" />
               Xóa Sổ {missedQuestionIds.length} Điểm Mù Vừa Sai
@@ -643,7 +710,7 @@ function ArenaContent() {
 
           <Link
             href="/lobby"
-            className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-5 py-2.5 text-xs font-extrabold text-white"
+            className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-5 py-2.5 text-xs font-black text-white shadow-tactile-sm"
           >
             <RotateCcw className="h-4 w-4" />
             Chơi Ván Mới
@@ -651,7 +718,7 @@ function ArenaContent() {
 
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-xl border border-arena-border bg-arena-elevated px-4 py-2.5 text-xs font-bold text-white"
+            className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile-sm"
           >
             Xem Bản Đồ Nhiệt
           </Link>
@@ -713,7 +780,7 @@ function ArenaContent() {
               <button
                 type="button"
                 onClick={() => setIsDiagnosticOpen(true)}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-arena-coral/50 bg-arena-coral/15 px-4 py-3 text-xs font-extrabold text-rose-200 hover:bg-arena-coral/25 sm:w-auto"
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFE4E6] px-4 py-3 text-xs font-black text-[#BE123C] shadow-tactile-sm hover:bg-[#FECDD3] sm:w-auto"
               >
                 Phân tích &amp; Sửa lỗi
               </button>
@@ -722,7 +789,7 @@ function ArenaContent() {
               type="button"
               onClick={handleNextQuestion}
               data-testid="next-question-btn"
-              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-arena-electricDark bg-arena-electric px-6 py-3 text-sm font-extrabold text-white transition hover:brightness-105 active:translate-y-0.5 sm:w-auto"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-6 py-3 text-sm font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:w-auto"
             >
               <span>
                 {currentIndex + 1 >= deckQuestions.length
@@ -767,13 +834,13 @@ function ArenaContent() {
         />
       ) : null}
 
-      <p className="text-center text-[11px] text-slate-400">
-        <Sparkles className="mr-1 inline h-3 w-3 text-arena-amber" />
-        Phím tắt: <kbd className="rounded bg-arena-surface px-1.5">1–4</kbd> hoặc{' '}
-        <kbd className="rounded bg-arena-surface px-1.5">A–D</kbd> chọn đáp án ·{' '}
-        <kbd className="rounded bg-arena-surface px-1.5">H</kbd> gợi ý bản chất ·{' '}
-        <kbd className="rounded bg-arena-surface px-1.5">E</kbd> sửa trực tiếp ·{' '}
-        <kbd className="rounded bg-arena-surface px-1.5">Enter</kbd> nộp / qua câu
+      <p className="text-center text-[11px] font-semibold text-[#52525B]">
+        <Sparkles className="mr-1 inline h-3 w-3 text-[#D97706]" />
+        Phím tắt: <kbd className="rounded border border-[#18181B] bg-white px-1.5 font-mono font-bold text-[#18181B]">1–4</kbd> hoặc{' '}
+        <kbd className="rounded border border-[#18181B] bg-white px-1.5 font-mono font-bold text-[#18181B]">A–D</kbd> chọn đáp án ·{' '}
+        <kbd className="rounded border border-[#18181B] bg-white px-1.5 font-mono font-bold text-[#18181B]">H</kbd> gợi ý bản chất ·{' '}
+        <kbd className="rounded border border-[#18181B] bg-white px-1.5 font-mono font-bold text-[#18181B]">E</kbd> sửa trực tiếp ·{' '}
+        <kbd className="rounded border border-[#18181B] bg-white px-1.5 font-mono font-bold text-[#18181B]">Enter</kbd> nộp / qua câu
       </p>
     </div>
   );
@@ -783,7 +850,7 @@ export default function ArenaPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-2xl border border-arena-border bg-arena-surface p-8 text-center text-sm text-slate-300">
+        <div className="rounded-3xl border-2 border-[#18181B] bg-white p-8 text-center text-sm font-bold text-[#18181B]">
           Đang tải Đấu Trường Quizizz...
         </div>
       }

@@ -44,9 +44,9 @@ export class MathErrorBoundary extends React.Component<
   override render() {
     if (this.state.hasError) {
       return (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-950/25 p-3 text-sm text-amber-100">
+        <div className="rounded-xl border-2 border-[#18181B] bg-[#FEF9C3] p-3 text-sm text-[#18181B]">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#92400E]">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               Chế độ hiển thị dự phòng (LaTeX/Markdown lỗi cú pháp)
             </span>
@@ -54,14 +54,14 @@ export class MathErrorBoundary extends React.Component<
               <button
                 type="button"
                 onClick={this.props.onQuickEdit}
-                className="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-200 hover:bg-amber-500/25"
+                className="inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] bg-white px-2.5 py-1 text-xs font-extrabold text-[#18181B] shadow-tactile-sm hover:bg-[#FFFDF7]"
               >
                 <Pencil className="h-3 w-3" />
                 Sửa nhanh công thức (E)
               </button>
             ) : null}
           </div>
-          <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-[#0B1020]/80 p-2.5 font-mono text-xs text-slate-200">
+          <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg border border-[#18181B]/30 bg-white p-2.5 font-mono text-xs text-[#18181B]">
             {this.props.rawSource}
           </pre>
         </div>

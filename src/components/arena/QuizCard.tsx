@@ -59,23 +59,23 @@ export function QuizCard({
   onOpenSource,
 }: QuizCardProps) {
   return (
-    <div className="space-y-4 rounded-2xl border border-arena-border bg-arena-surface p-5 shadow-arena-glow sm:p-6">
+    <div className="space-y-4 rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile-lg sm:p-7">
       {/* Meta Badges */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {topicTitle ? (
-            <span className="rounded-lg bg-arena-elevated px-2.5 py-1 text-[11px] font-semibold text-sky-200">
+            <span className="rounded-lg border border-[#18181B] bg-[#18181B] px-2.5 py-1 text-[11px] font-black text-white">
               {topicTitle}
             </span>
           ) : null}
-          <span className="rounded-lg border border-arena-border bg-arena-canvas px-2.5 py-1 text-[11px] font-bold text-slate-200">
+          <span className="rounded-lg border border-[#18181B] bg-[#F4F4F5] px-2.5 py-1 text-[11px] font-extrabold text-[#18181B]">
             {TYPE_LABEL[question.type]}
           </span>
-          <span className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-300">
+          <span className="rounded-lg border border-[#18181B] bg-[#FFE4E6] px-2.5 py-1 text-[11px] font-black text-[#BE123C]">
             Mức {question.difficulty}
           </span>
           {question.isFeynmanCheck ? (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-[#18181B] bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-black text-[#065F46]">
               <Brain className="h-3.5 w-3.5" />
               Feynman Intuition
             </span>
@@ -85,7 +85,7 @@ export function QuizCard({
               type="button"
               onClick={onOpenSource}
               data-testid="source-grounding-badge"
-              className="inline-flex items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-200 hover:border-sky-300 hover:bg-sky-500/20"
+              className="inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-black text-[#1D4ED8] hover:bg-[#DBEAFE]"
             >
               <FileText className="h-3.5 w-3.5" />
               Trang {question.sourcePage}
@@ -95,7 +95,7 @@ export function QuizCard({
         </div>
 
         {doubleActive ? (
-          <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-extrabold text-emerald-200">
+          <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#18181B] bg-[#D1FAE5] px-2.5 py-0.5 text-[11px] font-black text-[#065F46]">
             <Sparkles className="h-3.5 w-3.5" />
             Đang cược x2
           </span>
@@ -103,7 +103,7 @@ export function QuizCard({
       </div>
 
       {/* Question Stem */}
-      <div className="rounded-2xl border border-arena-border bg-arena-canvas/75 p-4 text-base leading-relaxed">
+      <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4 text-base leading-relaxed text-[#18181B]">
         <AcademicMarkdown
           content={question.stemLatex}
           onQuickEdit={onOpenEditor}
@@ -114,9 +114,9 @@ export function QuizCard({
       {showHint && question.intuitionHintLatex ? (
         <div
           data-testid="intuition-hint-box"
-          className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3.5 text-xs text-amber-100"
+          className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] p-4 text-xs text-[#18181B]"
         >
-          <div className="mb-1 flex items-center gap-1.5 font-bold text-amber-300">
+          <div className="mb-1 flex items-center gap-1.5 font-black text-[#854D0E]">
             <Lightbulb className="h-4 w-4" />
             Gợi ý bản chất (không lộ đáp án):
           </div>
@@ -129,15 +129,15 @@ export function QuizCard({
 
       {/* Answer Interaction Area */}
       {question.type === 'short_answer' ? (
-        <div className="space-y-3 rounded-2xl border border-arena-border bg-arena-canvas/60 p-4">
+        <div className="space-y-3 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="short-answer-input"
-              className="text-xs font-bold text-slate-300"
+              className="text-xs font-extrabold text-[#18181B]"
             >
               Nhập giá trị số hoặc biểu thức ngắn
               {question.shortAnswerSpec?.unit ? (
-                <span className="ml-1.5 rounded bg-arena-elevated px-2 py-0.5 font-mono text-sky-300">
+                <span className="ml-1.5 rounded border border-[#18181B] bg-[#EFF6FF] px-2 py-0.5 font-mono text-[#1D4ED8]">
                   Đơn vị SI: {question.shortAnswerSpec.unit}
                 </span>
               ) : null}
@@ -150,7 +150,7 @@ export function QuizCard({
                   type="button"
                   disabled={submitted}
                   onClick={() => onShortAnswerChange(`${shortAnswerText}${tok}`)}
-                  className="rounded-lg border border-arena-border bg-arena-surface px-2.5 py-1 font-mono text-xs font-bold text-slate-200 hover:border-arena-electric disabled:opacity-50"
+                  className="rounded-lg border-2 border-[#18181B] bg-white px-2.5 py-1 font-mono text-xs font-black text-[#18181B] hover:bg-[#EFF6FF] disabled:opacity-50"
                 >
                   {tok}
                 </button>
@@ -166,14 +166,14 @@ export function QuizCard({
               disabled={submitted}
               onChange={(e) => onShortAnswerChange(e.target.value)}
               placeholder="Ví dụ: 4 hoặc 1.8 hoặc 2/3..."
-              className="flex-1 rounded-xl border border-arena-border bg-arena-surface px-4 py-3 font-mono text-base font-bold text-white placeholder-slate-500 focus:border-arena-electric focus:outline-none disabled:opacity-75"
+              className="flex-1 rounded-xl border-2 border-[#18181B] bg-white px-4 py-3 font-mono text-base font-black text-[#18181B] placeholder-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] disabled:opacity-75"
             />
             {!submitted ? (
               <button
                 type="button"
                 disabled={!shortAnswerText.trim()}
                 onClick={onSubmitAnswer}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border-b-4 border-arena-emeraldDark bg-arena-emerald px-5 py-3 text-sm font-extrabold text-arena-canvas transition active:translate-y-0.5 disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#18181B] bg-[#10B981] px-5 py-3 text-sm font-black text-[#18181B] shadow-tactile-sm transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50"
               >
                 <Send className="h-4 w-4" />
                 Nộp Đáp Án (Enter)
@@ -182,9 +182,9 @@ export function QuizCard({
           </div>
 
           {submitted && question.shortAnswerSpec ? (
-            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+            <div className="rounded-xl border-2 border-[#18181B] bg-[#D1FAE5] p-3 text-xs font-bold text-[#065F46]">
               <strong>Đáp án chuẩn:</strong>{' '}
-              <span className="font-mono font-bold">
+              <span className="font-mono font-black">
                 {question.shortAnswerSpec.acceptedTexts[0] ??
                   question.shortAnswerSpec.numericValue}
               </span>
@@ -214,17 +214,17 @@ export function QuizCard({
       {submitted && isCorrect !== null ? (
         <div
           data-testid="answer-result-banner"
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-sm font-bold ${
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#18181B] px-4 py-3 text-sm font-black ${
             isCorrect
-              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
-              : 'border-rose-500/50 bg-rose-500/15 text-rose-200'
+              ? 'bg-[#D1FAE5] text-[#065F46]'
+              : 'bg-[#FFE4E6] text-[#9F1239]'
           }`}
         >
           <span className="inline-flex items-center gap-2">
             {isCorrect ? (
-              <CheckCircle2 className="h-5 w-5 text-emerald-300" />
+              <CheckCircle2 className="h-5 w-5 text-[#059669]" />
             ) : (
-              <XCircle className="h-5 w-5 text-rose-300" />
+              <XCircle className="h-5 w-5 text-[#E11D48]" />
             )}
             {isCorrect
               ? 'Chính xác tuyệt đối!'

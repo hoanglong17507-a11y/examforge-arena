@@ -386,22 +386,22 @@ export function ApiKeySettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/60 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Cấu hình Cổng AI đa nhà cung cấp, Cloud Sync và Sao lưu dữ liệu"
     >
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-arena-border bg-arena-surface shadow-2xl">
-        <div className="flex items-center justify-between border-b border-arena-border px-5 py-4">
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border-2 border-[#18181B] bg-white shadow-tactile-lg">
+        <div className="flex items-center justify-between border-b-2 border-[#18181B] bg-[#FFFDF7] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-arena-electric/15 text-arena-electric">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm">
               <KeyRound className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">
+              <h2 className="text-base font-black text-[#18181B]">
                 Cài Đặt Cổng AI, Cloud Sync &amp; Sao Lưu
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs font-medium text-[#52525B]">
                 API Key chỉ lưu cục bộ (localStorage) · Hỗ trợ Gemini &amp; OpenAI-Compatible
               </p>
             </div>
@@ -410,24 +410,24 @@ export function ApiKeySettingsModal({
             type="button"
             onClick={onClose}
             aria-label="Đóng cài đặt"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-arena-elevated hover:text-white"
+            className="rounded-xl border-2 border-[#18181B] bg-white p-1.5 text-[#18181B] hover:bg-[#F4F4F5]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex overflow-x-auto border-b border-arena-border px-5 pt-2">
+        <div className="flex overflow-x-auto border-b-2 border-[#18181B] bg-white px-5 pt-2.5">
           <button
             type="button"
             onClick={() => {
               setActiveTab('api');
               setStatusMessage(null);
             }}
-            className={`mr-4 shrink-0 border-b-2 pb-2.5 text-xs font-bold transition-colors sm:text-sm ${
+            className={`mr-4 shrink-0 border-b-[3px] pb-2.5 text-xs font-black transition-colors sm:text-sm ${
               activeTab === 'api'
-                ? 'border-arena-electric text-white'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#2563EB] text-[#2563EB]'
+                : 'border-transparent text-[#52525B] hover:text-[#18181B]'
             }`}
           >
             Cổng AI &amp; Key Pool ({localStore.profiles.length})
@@ -438,10 +438,10 @@ export function ApiKeySettingsModal({
               setActiveTab('cloud');
               setStatusMessage(null);
             }}
-            className={`mr-4 shrink-0 border-b-2 pb-2.5 text-xs font-bold transition-colors sm:text-sm ${
+            className={`mr-4 shrink-0 border-b-[3px] pb-2.5 text-xs font-black transition-colors sm:text-sm ${
               activeTab === 'cloud'
-                ? 'border-sky-400 text-white'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#2563EB] text-[#2563EB]'
+                : 'border-transparent text-[#52525B] hover:text-[#18181B]'
             }`}
           >
             Đồng bộ Cloud
@@ -452,10 +452,10 @@ export function ApiKeySettingsModal({
               setActiveTab('backup');
               setStatusMessage(null);
             }}
-            className={`shrink-0 border-b-2 pb-2.5 text-xs font-bold transition-colors sm:text-sm ${
+            className={`shrink-0 border-b-[3px] pb-2.5 text-xs font-black transition-colors sm:text-sm ${
               activeTab === 'backup'
-                ? 'border-arena-emerald text-white'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#10B981] text-[#059669]'
+                : 'border-transparent text-[#52525B] hover:text-[#18181B]'
             }`}
           >
             Sao lưu (.json)
@@ -465,8 +465,8 @@ export function ApiKeySettingsModal({
         <div className="p-5">
           {activeTab === 'api' ? (
             <form onSubmit={handleSavePool} className="space-y-4">
-              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs leading-relaxed text-emerald-200">
-                <div className="mb-1 flex items-center gap-1.5 font-semibold text-emerald-300">
+              <div className="rounded-2xl border-2 border-[#18181B] bg-[#ECFDF5] p-3 text-xs leading-relaxed text-[#065F46]">
+                <div className="mb-1 flex items-center gap-1.5 font-black text-[#065F46]">
                   <ShieldCheck className="h-4 w-4" />
                   Bảo mật cục bộ &amp; Key Pool chống đứt quãng
                 </div>
@@ -477,15 +477,15 @@ export function ApiKeySettingsModal({
 
               {/* Key Pool Pills */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-300">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black text-[#18181B]">
                     Danh sách API Profile (bấm để chọn &amp; chỉnh):
                   </span>
                   <button
                     type="button"
                     onClick={handleAddBackupProfile}
                     data-testid="add-provider-profile-btn"
-                    className="inline-flex items-center gap-1 rounded-lg border border-arena-electric/45 bg-arena-electric/15 px-2.5 py-1 text-xs font-bold text-sky-200 hover:bg-arena-electric/25"
+                    className="inline-flex items-center gap-1 rounded-xl border-2 border-[#18181B] bg-[#EFF6FF] px-2.5 py-1 text-xs font-black text-[#1D4ED8] shadow-tactile-sm hover:bg-[#DBEAFE]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Thêm API dự phòng
@@ -507,15 +507,15 @@ export function ApiKeySettingsModal({
                             activeProfileId: p.id,
                           }));
                         }}
-                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                        className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] px-3 py-1.5 text-xs font-extrabold transition ${
                           isSelected
-                            ? 'border-arena-electric bg-arena-electric text-white'
-                            : 'border-arena-border bg-arena-canvas text-slate-300 hover:border-slate-500'
+                            ? 'bg-[#2563EB] text-white shadow-tactile-sm'
+                            : 'bg-[#FFFDF7] text-[#18181B] hover:bg-[#F4F4F5]'
                         }`}
                       >
                         <span
-                          className={`h-2 w-2 rounded-full ${
-                            hasKey ? 'bg-arena-emerald' : 'bg-amber-400'
+                          className={`h-2.5 w-2.5 rounded-full border border-[#18181B] ${
+                            hasKey ? 'bg-[#10B981]' : 'bg-[#FFBE0B]'
                           }`}
                         />
                         <span>{p.label}</span>
@@ -527,7 +527,7 @@ export function ApiKeySettingsModal({
 
               {/* Quick Presets */}
               <div>
-                <div className="mb-1.5 text-[11px] font-semibold text-slate-400">
+                <div className="mb-1.5 text-[11px] font-bold text-[#52525B]">
                   Mẫu cấu hình nhanh:
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -536,7 +536,7 @@ export function ApiKeySettingsModal({
                       key={preset.id}
                       type="button"
                       onClick={() => applyPreset(preset.id)}
-                      className="rounded-lg border border-arena-border bg-arena-canvas px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:border-sky-400 hover:text-white"
+                      className="rounded-lg border-2 border-[#18181B] bg-[#FFFDF7] px-2.5 py-1 text-[11px] font-extrabold text-[#18181B] hover:bg-[#EFF6FF]"
                     >
                       {preset.label}
                     </button>
@@ -546,7 +546,7 @@ export function ApiKeySettingsModal({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-300">
+                  <label className="mb-1 block text-xs font-black text-[#18181B]">
                     Tên gợi nhớ Profile
                   </label>
                   <input
@@ -555,11 +555,11 @@ export function ApiKeySettingsModal({
                     onChange={(e) =>
                       updateEditingProfile({ label: e.target.value })
                     }
-                    className="w-full rounded-xl border border-arena-border bg-arena-canvas px-3 py-2 text-xs text-white focus:border-arena-electric focus:outline-none"
+                    className="w-full rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs font-semibold text-[#18181B] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-300">
+                  <label className="mb-1 block text-xs font-black text-[#18181B]">
                     Giao thức API
                   </label>
                   <select
@@ -579,7 +579,7 @@ export function ApiKeySettingsModal({
                             : 'gpt-4o-mini',
                       });
                     }}
-                    className="w-full rounded-xl border border-arena-border bg-arena-canvas px-3 py-2 text-xs text-white focus:border-arena-electric focus:outline-none"
+                    className="w-full rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs font-semibold text-[#18181B] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                   >
                     <option value="gemini_native">
                       Google Gemini Native (@google/genai)
@@ -594,7 +594,7 @@ export function ApiKeySettingsModal({
               {editingProfile.kind === 'openai_compatible' ? (
                 <div className="space-y-3">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-300">
+                    <label className="mb-1 block text-xs font-black text-[#18181B]">
                       Base URL (kết thúc bằng /v1)
                     </label>
                     <input
@@ -604,10 +604,10 @@ export function ApiKeySettingsModal({
                         updateEditingProfile({ baseUrl: e.target.value })
                       }
                       placeholder="https://openrouter.ai/api/v1"
-                      className="w-full rounded-xl border border-arena-border bg-arena-canvas px-3 py-2 font-mono text-xs text-white focus:border-arena-electric focus:outline-none"
+                      className="w-full rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 font-mono text-xs text-[#18181B] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                     />
                   </div>
-                  <label className="flex items-center gap-2 text-xs text-slate-300">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-[#18181B]">
                     <input
                       type="checkbox"
                       checked={editingProfile.supportsVision !== false}
@@ -616,7 +616,7 @@ export function ApiKeySettingsModal({
                           supportsVision: e.target.checked,
                         })
                       }
-                      className="h-4 w-4 accent-arena-emerald"
+                      className="h-4 w-4 accent-[#10B981]"
                     />
                     Model hỗ trợ Vision (gửi ảnh trang PDF 180 DPI kèm text đối chiếu)
                   </label>
@@ -627,7 +627,7 @@ export function ApiKeySettingsModal({
                 <div>
                   <label
                     htmlFor="gemini-api-key-input"
-                    className="mb-1 block text-xs font-semibold text-slate-300"
+                    className="mb-1 block text-xs font-black text-[#18181B]"
                   >
                     API Key
                   </label>
@@ -652,13 +652,13 @@ export function ApiKeySettingsModal({
                           : 'sk-...'
                       }
                       autoComplete="off"
-                      className="w-full rounded-xl border border-arena-border bg-arena-canvas px-3 py-2.5 pr-9 font-mono text-xs text-white placeholder-slate-500 focus:border-arena-electric focus:outline-none"
+                      className="w-full rounded-xl border-2 border-[#18181B] bg-white px-3 py-2.5 pr-9 font-mono text-xs text-[#18181B] placeholder-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowKey((prev) => !prev)}
                       aria-label={showKey ? 'Ẩn API key' : 'Hiện API key'}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-white"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[#52525B] hover:text-[#18181B]"
                     >
                       {showKey ? (
                         <EyeOff className="h-3.5 w-3.5" />
@@ -672,7 +672,7 @@ export function ApiKeySettingsModal({
                 {migrationToast ? (
                   <div
                     data-testid="model-migration-toast"
-                    className="rounded-xl border border-amber-500/45 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200"
+                    className="rounded-xl border-2 border-[#18181B] bg-[#FEF3C7] px-3 py-2 text-xs font-bold text-[#92400E]"
                   >
                     {migrationToast}
                   </div>
@@ -723,7 +723,7 @@ export function ApiKeySettingsModal({
                   <button
                     type="button"
                     onClick={handleClearKey}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+                    className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-[#FFE4E6] px-3 py-2 text-xs font-black text-[#BE123C] hover:brightness-95"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Xóa Key
@@ -732,7 +732,7 @@ export function ApiKeySettingsModal({
                     <button
                       type="button"
                       onClick={() => handleDeleteProfile(editingProfile.id)}
-                      className="rounded-xl border border-arena-border bg-arena-canvas px-3 py-2 text-xs font-semibold text-slate-300 hover:text-rose-300"
+                      className="rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs font-bold text-[#18181B] hover:bg-[#FFE4E6]"
                     >
                       Xóa Profile
                     </button>
@@ -740,7 +740,7 @@ export function ApiKeySettingsModal({
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-5 py-2 text-xs font-extrabold text-white transition active:translate-y-0.5 sm:text-sm"
+                  className="inline-flex items-center gap-2 rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-5 py-2 text-xs font-black text-white shadow-tactile transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:text-sm"
                 >
                   Lưu &amp; Kích Hoạt
                 </button>
@@ -751,48 +751,53 @@ export function ApiKeySettingsModal({
               {!supabaseReady ? (
                 <div
                   data-testid="cloud-local-fallback-card"
-                  className="space-y-3 rounded-xl border border-arena-border bg-arena-canvas/70 p-4 text-xs text-slate-300"
+                  className="space-y-3 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4 text-xs text-[#18181B]"
                 >
-                  <div className="flex items-center gap-2 text-sm font-bold text-white">
-                    <CloudOff className="h-4 w-4 text-amber-300" />
+                  <div className="flex items-center gap-2 text-sm font-black text-[#18181B]">
+                    <CloudOff className="h-4 w-4 text-[#D97706]" />
                     Chế độ Local-First (Chưa gắn biến môi trường Supabase)
                   </div>
-                  <p className="leading-relaxed">
+                  <p className="leading-relaxed text-[#3F3F46]">
                     Ứng dụng vẫn hoạt động 100% bình thường trên trình duyệt với{' '}
-                    <code className="font-mono text-sky-300">IndexedDB</code>.
-                    Để bật đồng bộ tự động giữa Laptop &amp; Điện thoại qua
+                    <code className="rounded bg-[#EFF6FF] px-1 font-mono font-bold text-[#1D4ED8]">
+                      IndexedDB
+                    </code>
+                    . Để bật đồng bộ tự động giữa Laptop &amp; Điện thoại qua
                     Supabase miễn phí:
                   </p>
-                  <ol className="list-decimal space-y-1 pl-4 text-slate-300">
+                  <ol className="list-decimal space-y-1 pl-4 text-[#3F3F46]">
                     <li>
                       Chạy tệp{' '}
-                      <code className="font-mono text-emerald-300">
+                      <code className="rounded bg-[#ECFDF5] px-1 font-mono font-bold text-[#065F46]">
                         supabase/schema.sql
                       </code>{' '}
                       trong Supabase SQL Editor.
                     </li>
                     <li>
                       Thêm{' '}
-                      <code className="font-mono text-sky-300">
+                      <code className="rounded bg-[#EFF6FF] px-1 font-mono font-bold text-[#1D4ED8]">
                         NEXT_PUBLIC_SUPABASE_URL
                       </code>{' '}
                       và{' '}
-                      <code className="font-mono text-sky-300">
+                      <code className="rounded bg-[#EFF6FF] px-1 font-mono font-bold text-[#1D4ED8]">
                         NEXT_PUBLIC_SUPABASE_ANON_KEY
                       </code>{' '}
-                      vào <code className="font-mono">.env.local</code> hoặc Vercel.
+                      vào <code className="font-mono font-bold">.env.local</code> hoặc Vercel.
                     </li>
                   </ol>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] font-medium text-[#52525B]">
                     Xem hướng dẫn chi tiết từng bước trong tệp{' '}
-                    <code className="font-mono text-white">DEPLOY_GUIDE.md</code>.
+                    <code className="font-mono font-bold text-[#18181B]">
+                      DEPLOY_GUIDE.md
+                    </code>
+                    .
                   </p>
                 </div>
               ) : connectedUserId ? (
-                <div className="space-y-3 rounded-xl border border-sky-500/35 bg-sky-950/20 p-4 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-sm font-bold text-white">
-                      <Cloud className="h-4 w-4 text-sky-300" />
+                <div className="space-y-3 rounded-2xl border-2 border-[#18181B] bg-[#EFF6FF] p-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm font-black text-[#18181B]">
+                      <Cloud className="h-4 w-4 text-[#2563EB]" />
                       Đã kết nối: {connectedUserEmail}
                     </div>
                     <button
@@ -806,18 +811,20 @@ export function ApiKeySettingsModal({
                           text: 'Đã đăng xuất khỏi tài khoản đồng bộ đám mây.',
                         });
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-xs font-bold text-rose-200"
+                      className="inline-flex items-center gap-1 rounded-xl border-2 border-[#18181B] bg-[#FFE4E6] px-2.5 py-1 text-xs font-black text-[#BE123C]"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       Đăng xuất
                     </button>
                   </div>
 
-                  <p className="text-slate-300">
+                  <p className="font-medium text-[#3F3F46]">
                     Mọi tài liệu PDF, câu hỏi sửa tay và lịch sử ôn tập sẽ tự
                     đồng bộ hai chiều theo mốc thời gian{' '}
-                    <code className="font-mono">updated_at</code> mới nhất. API
-                    Key AI luôn giữ riêng trên từng thiết bị.
+                    <code className="font-mono font-bold text-[#18181B]">
+                      updated_at
+                    </code>{' '}
+                    mới nhất. API Key AI luôn giữ riêng trên từng thiết bị.
                   </p>
 
                   <button
@@ -846,16 +853,16 @@ export function ApiKeySettingsModal({
                         setBusy(false);
                       }
                     }}
-                    className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2 text-xs font-black text-white shadow-tactile transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50"
                   >
                     <RefreshCw className="h-4 w-4" />
                     Đồng bộ ngay
                   </button>
                 </div>
               ) : (
-                <div className="space-y-3 rounded-xl border border-arena-border bg-arena-canvas/70 p-4 text-xs">
-                  <div className="flex items-center gap-2 text-sm font-bold text-white">
-                    <Cloud className="h-4 w-4 text-sky-400" />
+                <div className="space-y-3 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4 text-xs">
+                  <div className="flex items-center gap-2 text-sm font-black text-[#18181B]">
+                    <Cloud className="h-4 w-4 text-[#2563EB]" />
                     Đăng nhập để đồng bộ Laptop ↔ Điện thoại
                   </div>
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -864,14 +871,14 @@ export function ApiKeySettingsModal({
                       value={cloudEmail}
                       onChange={(e) => setCloudEmail(e.target.value)}
                       placeholder="Email của bạn..."
-                      className="rounded-xl border border-arena-border bg-arena-surface px-3 py-2 text-xs text-white"
+                      className="rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs text-[#18181B]"
                     />
                     <input
                       type="password"
                       value={cloudPassword}
                       onChange={(e) => setCloudPassword(e.target.value)}
                       placeholder="Mật khẩu (tối thiểu 6 ký tự)..."
-                      className="rounded-xl border border-arena-border bg-arena-surface px-3 py-2 text-xs text-white"
+                      className="rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs text-[#18181B]"
                     />
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -905,7 +912,7 @@ export function ApiKeySettingsModal({
                           setBusy(false);
                         }
                       }}
-                      className="rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-4 py-2 font-extrabold text-white disabled:opacity-50"
+                      className="rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2 font-black text-white shadow-tactile-sm disabled:opacity-50"
                     >
                       Đăng nhập
                     </button>
@@ -943,7 +950,7 @@ export function ApiKeySettingsModal({
                           setBusy(false);
                         }
                       }}
-                      className="rounded-xl border border-arena-border bg-arena-surface px-4 py-2 font-bold text-white disabled:opacity-50"
+                      className="rounded-xl border-2 border-[#18181B] bg-white px-4 py-2 font-black text-[#18181B] disabled:opacity-50"
                     >
                       Đăng ký mới
                     </button>
@@ -972,7 +979,7 @@ export function ApiKeySettingsModal({
                           setBusy(false);
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-2 font-bold text-sky-200 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-[#EFF6FF] px-3 py-2 font-black text-[#1D4ED8] disabled:opacity-50"
                     >
                       <Mail className="h-3.5 w-3.5" />
                       Gửi Magic Link
@@ -983,12 +990,12 @@ export function ApiKeySettingsModal({
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-xl border border-arena-border bg-arena-canvas/70 p-3.5">
-                <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
-                  <Database className="h-4 w-4 text-arena-emerald" />
+              <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4 shadow-tactile-sm">
+                <div className="mb-2 flex items-center gap-2 text-sm font-black text-[#18181B]">
+                  <Database className="h-4 w-4 text-[#059669]" />
                   Xuất toàn bộ cơ sở dữ liệu IndexedDB
                 </div>
-                <p className="mb-3 text-xs text-slate-400">
+                <p className="mb-3 text-xs font-medium text-[#52525B]">
                   Bao gồm toàn bộ tài liệu, chương mục, câu hỏi đã sửa, lịch sử
                   trả lời, kho lỗi sai, phiên học và điểm XP.
                 </p>
@@ -996,27 +1003,27 @@ export function ApiKeySettingsModal({
                   type="button"
                   disabled={busy}
                   onClick={handleExport}
-                  className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-emeraldDark bg-arena-emerald px-4 py-2 text-xs font-bold text-arena-canvas transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2 text-xs font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60"
                 >
                   <Download className="h-4 w-4" />
                   Tải xuống Backup (.json)
                 </button>
               </div>
 
-              <div className="rounded-xl border border-arena-border bg-arena-canvas/70 p-3.5">
+              <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4 shadow-tactile-sm">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 text-sm font-semibold text-white">
-                    <Upload className="h-4 w-4 text-arena-electric" />
+                  <span className="inline-flex items-center gap-2 text-sm font-black text-[#18181B]">
+                    <Upload className="h-4 w-4 text-[#2563EB]" />
                     Khôi phục từ tệp sao lưu (.json)
                   </span>
-                  <div className="flex items-center gap-1 rounded-lg bg-arena-elevated p-0.5 text-xs">
+                  <div className="flex items-center gap-1 rounded-xl border-2 border-[#18181B] bg-white p-0.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setImportStrategy('replace')}
-                      className={`rounded-md px-2.5 py-1 font-medium ${
+                      className={`rounded-lg px-2.5 py-1 font-bold ${
                         importStrategy === 'replace'
-                          ? 'bg-arena-electric text-white'
-                          : 'text-slate-400'
+                          ? 'bg-[#2563EB] text-white'
+                          : 'text-[#52525B]'
                       }`}
                     >
                       Ghi đè toàn bộ
@@ -1024,10 +1031,10 @@ export function ApiKeySettingsModal({
                     <button
                       type="button"
                       onClick={() => setImportStrategy('merge')}
-                      className={`rounded-md px-2.5 py-1 font-medium ${
+                      className={`rounded-lg px-2.5 py-1 font-bold ${
                         importStrategy === 'merge'
-                          ? 'bg-arena-electric text-white'
-                          : 'text-slate-400'
+                          ? 'bg-[#2563EB] text-white'
+                          : 'text-[#52525B]'
                       }`}
                     >
                       Gộp dữ liệu
@@ -1040,19 +1047,19 @@ export function ApiKeySettingsModal({
                   accept=".json,application/json"
                   disabled={busy}
                   onChange={handleImportFile}
-                  className="block w-full cursor-pointer text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-arena-elevated file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-arena-electric"
+                  className="block w-full cursor-pointer text-xs text-[#18181B] file:mr-3 file:rounded-lg file:border-2 file:border-[#18181B] file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-black file:text-[#18181B] hover:file:bg-[#EFF6FF]"
                 />
               </div>
 
-              <div className="flex items-center justify-between rounded-xl border border-arena-border bg-arena-canvas/50 px-3.5 py-2.5">
-                <span className="text-xs text-slate-300">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] px-4 py-3">
+                <span className="text-xs font-bold text-[#854D0E]">
                   Khôi phục lại 24 câu hỏi Demo gốc (giữ nguyên dữ liệu khác)
                 </span>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={handleResetDemo}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-white px-3 py-1.5 text-xs font-black text-[#18181B] hover:bg-[#FFFDF7] disabled:opacity-60"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Nạp lại Demo
@@ -1063,10 +1070,10 @@ export function ApiKeySettingsModal({
 
           {statusMessage ? (
             <div
-              className={`mt-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+              className={`mt-4 flex items-start gap-2 rounded-2xl border-2 border-[#18181B] px-3.5 py-2.5 text-xs font-bold ${
                 statusMessage.type === 'success'
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                  : 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+                  ? 'bg-[#D1FAE5] text-[#065F46]'
+                  : 'bg-[#FFE4E6] text-[#9F1239]'
               }`}
             >
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />

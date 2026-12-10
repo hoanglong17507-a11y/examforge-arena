@@ -74,8 +74,8 @@ export function DropzoneUploader({
         }}
         className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition ${
           isDragging
-            ? 'border-arena-electric bg-arena-electric/15'
-            : 'border-arena-border bg-arena-canvas/60 hover:border-arena-electric/70 hover:bg-arena-canvas/90'
+            ? 'border-[#2563EB] bg-[#EFF6FF]'
+            : 'border-[#18181B] bg-[#FFFDF7] hover:bg-[#EFF6FF]/60'
         } ${disabled ? 'pointer-events-none opacity-60' : ''}`}
       >
         <input
@@ -90,34 +90,34 @@ export function DropzoneUploader({
           className="hidden"
           aria-label="Chọn tệp tài liệu học tập"
         />
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-arena-electric/15 text-arena-electric">
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#18181B] bg-[#EFF6FF] text-[#2563EB] shadow-tactile-sm">
           <UploadCloud className="h-6 w-6" />
         </div>
-        <p className="text-sm font-bold text-white">
+        <p className="text-sm font-black text-[#18181B]">
           Kéo-thả hoặc bấm chọn nhiều tài liệu cùng lúc
         </p>
-        <p className="mt-1 text-xs text-slate-400">
-          Hỗ trợ <span className="font-semibold text-sky-300">.pdf</span>{' '}
+        <p className="mt-1 text-xs font-medium text-[#52525B]">
+          Hỗ trợ <span className="font-bold text-[#2563EB]">.pdf</span>{' '}
           (tự cắt cụm trang nếu &gt; 20MB),{' '}
-          <span className="font-semibold text-emerald-300">
+          <span className="font-bold text-[#059669]">
             .png / .jpg / .webp
           </span>{' '}
           (ảnh chụp vở, đồ thị, mạch điện),{' '}
-          <span className="font-semibold text-amber-300">.md / .txt</span>
+          <span className="font-bold text-[#D97706]">.md / .txt</span>
         </p>
       </div>
 
       {selectedFiles.length > 0 ? (
-        <div className="rounded-xl border border-arena-border bg-arena-canvas/70 p-3">
+        <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-3">
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-200">
+            <span className="text-xs font-black text-[#18181B]">
               Hàng đợi ({selectedFiles.length} tệp)
             </span>
             <button
               type="button"
               disabled={disabled}
               onClick={onClearFiles}
-              className="text-xs font-medium text-rose-300 hover:underline disabled:opacity-50"
+              className="text-xs font-bold text-[#E11D48] hover:underline disabled:opacity-50"
             >
               Xóa tất cả
             </button>
@@ -134,14 +134,14 @@ export function DropzoneUploader({
               return (
                 <li
                   key={`${file.name}-${file.size}-${idx}`}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-arena-border bg-arena-surface px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <Icon className="h-4 w-4 shrink-0 text-arena-electric" />
-                    <span className="truncate font-semibold text-white">
+                    <Icon className="h-4 w-4 shrink-0 text-[#2563EB]" />
+                    <span className="truncate font-bold text-[#18181B]">
                       {file.name}
                     </span>
-                    <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                    <span className="shrink-0 font-mono text-[11px] font-medium text-[#52525B]">
                       {formatFileSize(file.size)}
                     </span>
                   </div>
@@ -150,7 +150,7 @@ export function DropzoneUploader({
                     disabled={disabled}
                     onClick={() => onRemoveFile(idx)}
                     aria-label={`Xóa ${file.name}`}
-                    className="rounded p-1 text-slate-400 hover:bg-arena-elevated hover:text-rose-300 disabled:opacity-50"
+                    className="rounded-lg p-1 text-[#52525B] hover:bg-[#FFE4E6] hover:text-[#BE123C] disabled:opacity-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

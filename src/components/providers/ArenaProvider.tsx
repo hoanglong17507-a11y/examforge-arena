@@ -13,7 +13,6 @@ import { soundEngine } from '@/lib/audio/soundEngine';
 import {
   DEFAULT_PROVIDER_STORE,
   getActiveProviderProfile,
-  hasAnyConfiguredProvider,
   loadProviderStore,
   saveProviderStore,
 } from '@/lib/settings/aiProviders';
@@ -215,8 +214,13 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
     ) {
       return true;
     }
-    return hasAnyConfiguredProvider();
-  }, [activeProvider]);
+    return providerStore.profiles.some(
+      (profile) =>
+        profile.apiKey.trim().length > 0 ||
+        (profile.kind === 'openai_compatible' &&
+          Boolean(profile.baseUrl?.includes('localhost')))
+    );
+  }, [activeProvider, providerStore.profiles]);
 
   const value = useMemo<ArenaContextValue>(
     () => ({

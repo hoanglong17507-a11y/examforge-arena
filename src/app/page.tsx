@@ -19,7 +19,6 @@ import {
   Layers,
   ShieldAlert,
   Skull,
-  Sparkles,
   Swords,
   Volume2,
   Zap,
@@ -134,18 +133,18 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <section className="rounded-2xl border border-arena-border bg-gradient-to-br from-arena-surface via-arena-surface to-[#192340] p-5 shadow-arena-glow sm:p-6">
+      {/* Tactile Pop Hero Banner */}
+      <section className="rounded-3xl border-2 border-[#18181B] bg-[#EFF6FF] p-5 shadow-tactile-lg sm:p-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-arena-electric/40 bg-arena-electric/15 px-3 py-1 text-xs font-semibold text-sky-200">
-              <Sparkles className="h-3.5 w-3.5 text-arena-amber" />
-              <span>ExamForge Arena · Local-First High-Energy Study</span>
+            <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#18181B] bg-[#FFBE0B] px-3 py-0.5 text-xs font-black text-[#18181B]">
+              <Zap className="h-3.5 w-3.5" />
+              <span>ExamForge Arena · Tốc Độ Cao</span>
             </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            <h1 className="text-2xl font-black tracking-tight text-[#18181B] sm:text-3xl">
               Trung Tâm Chỉ Huy Ôn Thi Cuối Kì
             </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-slate-300">
+            <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3F3F46]">
               Theo dõi Bản Đồ Nhiệt độ thành thạo từng chương, phát hiện điểm
               mù tư duy và bứt tốc phản xạ phòng thi với Quizizz Arena &amp; Đấu
               Trùm Cuối Kì.
@@ -155,21 +154,21 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/lobby"
-              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-4 py-2.5 text-xs font-extrabold text-white transition hover:brightness-105 active:translate-y-0.5"
+              className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
             >
               <Swords className="h-4 w-4" />
               Vào Sảnh Đấu
             </Link>
             <Link
-              href="/arena?mode=sudden_death"
-              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-amberDark bg-arena-amber px-4 py-2.5 text-xs font-extrabold text-arena-canvas transition hover:brightness-105 active:translate-y-0.5"
+              href="/lobby?focus=sudden_death"
+              className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFBE0B] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
             >
               <Zap className="h-4 w-4" />
               Sinh Tồn 90s
             </Link>
             <Link
               href="/boss"
-              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-coralDark bg-arena-coral px-4 py-2.5 text-xs font-extrabold text-white transition hover:brightness-105 active:translate-y-0.5"
+              className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#F43F5E] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
             >
               <Skull className="h-4 w-4" />
               Đấu Trùm
@@ -180,82 +179,82 @@ export default function DashboardPage() {
 
       {/* Live Stats Strip */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="rounded-xl border border-arena-border bg-arena-surface p-3.5">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-2xl border-2 border-[#18181B] bg-white p-3.5 shadow-tactile-sm">
+          <div className="flex items-center justify-between text-xs font-bold text-[#52525B]">
             <span>Tài liệu</span>
-            <BookOpen className="h-4 w-4 text-arena-electric" />
+            <BookOpen className="h-4 w-4 text-[#2563EB]" />
           </div>
           <p
             data-testid="stat-documents"
-            className="mt-1.5 font-mono text-2xl font-extrabold text-white"
+            className="mt-1.5 font-mono text-2xl font-black text-[#18181B]"
           >
             {documents.length}
           </p>
         </div>
 
-        <div className="rounded-xl border border-arena-border bg-arena-surface p-3.5">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-2xl border-2 border-[#18181B] bg-white p-3.5 shadow-tactile-sm">
+          <div className="flex items-center justify-between text-xs font-bold text-[#52525B]">
             <span>Chương mục</span>
-            <Layers className="h-4 w-4 text-violet-400" />
+            <Layers className="h-4 w-4 text-[#7C3AED]" />
           </div>
           <p
             data-testid="stat-topics"
-            className="mt-1.5 font-mono text-2xl font-extrabold text-white"
+            className="mt-1.5 font-mono text-2xl font-black text-[#18181B]"
           >
             {topics.length}
           </p>
         </div>
 
-        <div className="rounded-xl border border-arena-border bg-arena-surface p-3.5">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-2xl border-2 border-[#18181B] bg-white p-3.5 shadow-tactile-sm">
+          <div className="flex items-center justify-between text-xs font-bold text-[#52525B]">
             <span>Ngân hàng câu</span>
-            <Database className="h-4 w-4 text-arena-emerald" />
+            <Database className="h-4 w-4 text-[#059669]" />
           </div>
           <p
             data-testid="stat-questions"
-            className="mt-1.5 font-mono text-2xl font-extrabold text-white"
+            className="mt-1.5 font-mono text-2xl font-black text-[#18181B]"
           >
             {questions.length}
           </p>
         </div>
 
-        <div className="rounded-xl border border-arena-border bg-arena-surface p-3.5">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-2xl border-2 border-[#18181B] bg-white p-3.5 shadow-tactile-sm">
+          <div className="flex items-center justify-between text-xs font-bold text-[#52525B]">
             <span>Lượt giải</span>
-            <CheckCircle2 className="h-4 w-4 text-sky-400" />
+            <CheckCircle2 className="h-4 w-4 text-[#2563EB]" />
           </div>
           <p
             data-testid="stat-attempts"
-            className="mt-1.5 font-mono text-2xl font-extrabold text-white"
+            className="mt-1.5 font-mono text-2xl font-black text-[#18181B]"
           >
             {attempts.length}
           </p>
         </div>
 
-        <div className="rounded-xl border border-arena-border bg-arena-surface p-3.5">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-2xl border-2 border-[#18181B] bg-white p-3.5 shadow-tactile-sm">
+          <div className="flex items-center justify-between text-xs font-bold text-[#52525B]">
             <span>Điểm mù</span>
-            <ShieldAlert className="h-4 w-4 text-arena-coral" />
+            <ShieldAlert className="h-4 w-4 text-[#F43F5E]" />
           </div>
           <p
             data-testid="stat-mistakes"
-            className="mt-1.5 font-mono text-2xl font-extrabold text-white"
+            className="mt-1.5 font-mono text-2xl font-black text-[#E11D48]"
           >
             {activeMistakes.length}
           </p>
         </div>
 
-        <div className="rounded-xl border border-arena-border bg-arena-surface p-3.5">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] p-3.5 shadow-tactile-sm">
+          <div className="flex items-center justify-between text-xs font-bold text-[#854D0E]">
             <span>XP / Boss hạ</span>
-            <Flame className="h-4 w-4 text-arena-fire" />
+            <Flame className="h-4 w-4 fill-current text-[#EA580C]" />
           </div>
           <p
             data-testid="stat-xp"
-            className="mt-1.5 font-mono text-2xl font-extrabold text-amber-300"
+            className="mt-1.5 font-mono text-2xl font-black text-[#18181B]"
           >
             {userStats?.totalXp ?? 0}
-            <span className="ml-1.5 text-xs font-normal text-slate-400">
+            <span className="ml-1.5 text-xs font-bold text-[#854D0E]">
               ({userStats?.bossesDefeated ?? 0}💀)
             </span>
           </p>
@@ -269,24 +268,24 @@ export default function DashboardPage() {
       />
 
       {/* Exam Countdown & SRS Rescue Mode */}
-      <section className="rounded-2xl border border-amber-500/40 bg-gradient-to-r from-arena-surface via-[#241B1A] to-arena-surface p-5">
+      <section className="rounded-3xl border-2 border-[#18181B] bg-[#FEF9C3] p-5 shadow-tactile">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500/20 text-amber-300">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-[#18181B] bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm">
               <CalendarClock className="h-6 w-6" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-extrabold text-white">
+                <h2 className="text-base font-black text-[#18181B]">
                   Đếm Ngược Ngày Thi &amp; Cứu Nguy Sát Giờ Thi (SRS)
                 </h2>
                 {daysUntilExam !== null ? (
                   <span
                     data-testid="exam-countdown-badge"
-                    className={`rounded-lg px-2.5 py-0.5 font-mono text-xs font-extrabold ${
+                    className={`rounded-full border-2 border-[#18181B] px-2.5 py-0.5 font-mono text-xs font-black ${
                       daysUntilExam <= 3
-                        ? 'bg-rose-500 text-white'
-                        : 'bg-amber-500/25 text-amber-200'
+                        ? 'bg-[#F43F5E] text-white'
+                        : 'bg-white text-[#18181B]'
                     }`}
                   >
                     {daysUntilExam > 0
@@ -297,7 +296,7 @@ export default function DashboardPage() {
                   </span>
                 ) : null}
               </div>
-              <p className="mt-1 text-xs text-slate-300">
+              <p className="mt-1 text-xs font-medium text-[#3F3F46]">
                 Tự động gom câu đến hạn SRS, câu từng sai nhiều lần và câu trả
                 lời đúng nhưng quá chậm (&gt;18s) để ôn gấp trước giờ G.
               </p>
@@ -305,7 +304,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <label className="flex items-center gap-2 rounded-xl border border-arena-border bg-arena-canvas px-3 py-2 text-xs text-slate-300">
+            <label className="flex items-center gap-2 rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs font-bold text-[#18181B]">
               <span>Ngày thi:</span>
               <input
                 type="date"
@@ -313,7 +312,7 @@ export default function DashboardPage() {
                 onChange={(e) => void setExamDateInStats(e.target.value)}
                 aria-label="Chọn ngày thi cuối kì"
                 data-testid="exam-date-input"
-                className="bg-transparent font-mono text-xs font-bold text-white focus:outline-none"
+                className="bg-transparent font-mono text-xs font-black text-[#18181B] focus:outline-none"
               />
             </label>
 
@@ -322,7 +321,7 @@ export default function DashboardPage() {
               disabled={srsRescueQueue.length === 0}
               onClick={handleLaunchExamRescue}
               data-testid="srs-rescue-btn"
-              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-amberDark bg-arena-amber px-4 py-2.5 text-xs font-extrabold text-arena-canvas transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile-sm transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50"
             >
               <Zap className="h-4 w-4" />
               Cứu nguy sát ngày thi ({srsRescueQueue.length} câu)
@@ -330,9 +329,9 @@ export default function DashboardPage() {
 
             <Link
               href="/cheatsheet"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-arena-emerald/45 bg-arena-emerald/15 px-3.5 py-2.5 text-xs font-extrabold text-emerald-200 hover:bg-arena-emerald/25"
+              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-white px-3.5 py-2.5 text-xs font-black text-[#18181B] shadow-tactile-sm transition hover:bg-[#FFFDF7] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
             >
-              <FileText className="h-4 w-4" />
+              <FileText className="h-4 w-4 text-[#059669]" />
               Tờ Tóm Tắt A4
             </Link>
           </div>
@@ -342,13 +341,13 @@ export default function DashboardPage() {
       {/* Quick Actions + Recent Study Sessions */}
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Recent Sessions */}
-        <div className="rounded-2xl border border-arena-border bg-arena-surface p-5 lg:col-span-7">
-          <h2 className="mb-3 text-base font-extrabold text-white">
+        <div className="rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-7">
+          <h2 className="mb-3 text-base font-black text-[#18181B]">
             Nhật Ký Các Trận Đấu Gần Đây
           </h2>
 
           {recentSessions.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-arena-border bg-arena-canvas/50 p-6 text-center text-xs text-slate-400">
+            <div className="rounded-2xl border-2 border-dashed border-[#D4D4D8] bg-[#FFFDF7] p-6 text-center text-xs font-medium text-[#52525B]">
               Chưa có phiên đấu nào được lưu. Hãy bắt đầu 1 trận tại Sảnh Đấu
               hoặc Đấu Trùm!
             </div>
@@ -362,24 +361,24 @@ export default function DashboardPage() {
                 return (
                   <div
                     key={s.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-arena-border bg-arena-canvas/70 px-3.5 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-3.5 py-2.5 text-xs"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="rounded-md bg-arena-elevated px-2 py-0.5 font-bold text-sky-300">
+                      <span className="rounded-lg border border-[#18181B] bg-[#EFF6FF] px-2 py-0.5 font-black text-[#1D4ED8]">
                         {MODE_LABEL[s.mode]}
                       </span>
-                      <span className="font-mono text-slate-200">
+                      <span className="font-mono font-bold text-[#18181B]">
                         {s.correctCount}/{s.totalQuestions} đúng ({acc}%)
                       </span>
                       {s.bossDefeated ? (
-                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                        <span className="rounded-lg border border-[#18181B] bg-[#D1FAE5] px-1.5 py-0.5 text-[10px] font-black text-[#065F46]">
                           Hạ Boss
                         </span>
                       ) : null}
                     </div>
-                    <div className="flex items-center gap-3 font-mono text-slate-400">
-                      <span>Combo {s.maxCombo}</span>
-                      <span className="font-bold text-amber-300">
+                    <div className="flex items-center gap-3 font-mono text-[#52525B]">
+                      <span className="font-bold">Combo {s.maxCombo}</span>
+                      <span className="font-black text-[#D97706]">
                         +{s.score} điểm
                       </span>
                     </div>
@@ -391,66 +390,66 @@ export default function DashboardPage() {
         </div>
 
         {/* System Shortcuts */}
-        <div className="space-y-3 rounded-2xl border border-arena-border bg-arena-surface p-5 lg:col-span-5">
-          <h2 className="text-base font-extrabold text-white">
+        <div className="space-y-3 rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-5">
+          <h2 className="text-base font-black text-[#18181B]">
             Công Cụ &amp; Sao Lưu Cục Bộ
           </h2>
           <div className="grid grid-cols-1 gap-2.5">
             <Link
               href="/library"
-              className="flex items-center justify-between rounded-xl border border-arena-border bg-arena-canvas/70 px-4 py-3 text-xs font-bold text-white hover:border-arena-electric"
+              className="flex items-center justify-between rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-4 py-3 text-xs font-extrabold text-[#18181B] shadow-tactile-sm transition hover:bg-[#EFF6FF] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
             >
               <span className="inline-flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-arena-electric" />
+                <BookOpen className="h-4 w-4 text-[#2563EB]" />
                 Nạp giáo trình PDF / Ảnh mới
               </span>
-              <span className="text-slate-400">→</span>
+              <span className="font-black text-[#2563EB]">→</span>
             </Link>
 
             <Link
               href="/vault"
-              className="flex items-center justify-between rounded-xl border border-arena-border bg-arena-canvas/70 px-4 py-3 text-xs font-bold text-white hover:border-arena-coral"
+              className="flex items-center justify-between rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-4 py-3 text-xs font-extrabold text-[#18181B] shadow-tactile-sm transition hover:bg-[#FFF1F3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
             >
               <span className="inline-flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-arena-coral" />
+                <ShieldAlert className="h-4 w-4 text-[#F43F5E]" />
                 Kho Lỗi Sai &amp; Sửa câu hỏi ({activeMistakes.length} điểm mù)
               </span>
-              <span className="text-slate-400">→</span>
+              <span className="font-black text-[#F43F5E]">→</span>
             </Link>
 
             <button
               type="button"
               onClick={() => openSettingsModal('api')}
-              className="flex items-center justify-between rounded-xl border border-arena-border bg-arena-canvas/70 px-4 py-3 text-xs font-bold text-white hover:border-arena-amber"
+              className="flex items-center justify-between rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-4 py-3 text-xs font-extrabold text-[#18181B] shadow-tactile-sm transition hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
             >
               <span className="inline-flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-arena-amber" />
+                <KeyRound className="h-4 w-4 text-[#D97706]" />
                 {hasApiKey ? 'Quản lý Gemini API Key' : 'Nhập Gemini API Key (BYOK)'}
               </span>
-              <span className="text-slate-400">Mở</span>
+              <span className="font-black text-[#D97706]">Mở</span>
             </button>
 
             <button
               type="button"
               onClick={() => openSettingsModal('backup')}
-              className="flex items-center justify-between rounded-xl border border-arena-border bg-arena-canvas/70 px-4 py-3 text-xs font-bold text-white hover:border-arena-emerald"
+              className="flex items-center justify-between rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-4 py-3 text-xs font-extrabold text-[#18181B] shadow-tactile-sm transition hover:bg-[#ECFDF5] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
             >
               <span className="inline-flex items-center gap-2">
-                <FileJson className="h-4 w-4 text-arena-emerald" />
+                <FileJson className="h-4 w-4 text-[#059669]" />
                 Export / Import toàn bộ dữ liệu (.json)
               </span>
-              <span className="text-slate-400">Mở</span>
+              <span className="font-black text-[#059669]">Mở</span>
             </button>
           </div>
         </div>
       </section>
 
       {/* Collapsible KaTeX & Web Audio Diagnostics */}
-      <section className="rounded-2xl border border-arena-border bg-arena-surface">
+      <section className="rounded-3xl border-2 border-[#18181B] bg-white shadow-tactile-sm">
         <button
           type="button"
           onClick={() => setShowDiagnostics((prev) => !prev)}
-          className="flex w-full items-center justify-between px-5 py-3.5 text-left text-xs font-bold text-slate-300 hover:text-white"
+          className="flex w-full items-center justify-between px-5 py-3.5 text-left text-xs font-black text-[#18181B] hover:bg-[#FFFDF7]"
         >
           <span>
             Kiểm Định Kỹ Thuật (KaTeX Ma trận/Tích phân, MathErrorBoundary &amp; Web Audio Lab)
@@ -463,13 +462,13 @@ export default function DashboardPage() {
         </button>
 
         {showDiagnostics ? (
-          <div className="grid grid-cols-1 gap-5 border-t border-arena-border p-5 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-5 border-t-2 border-[#18181B] p-5 lg:grid-cols-12">
             <div className="space-y-3 lg:col-span-8">
-              <div className="rounded-xl border border-arena-border bg-arena-canvas/75 p-4">
+              <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4">
                 <AcademicMarkdown content={STRESS_TEST_VALID_LATEX} />
               </div>
-              <div className="rounded-xl border border-amber-500/35 bg-amber-950/15 p-3">
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-amber-300">
+              <div className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] p-3">
+                <div className="mb-2 flex items-center gap-1.5 text-xs font-black text-[#92400E]">
                   <AlertTriangle className="h-4 w-4" />
                   Thử nghiệm LaTeX thiếu ngoặc {'}'}
                 </div>
@@ -477,29 +476,29 @@ export default function DashboardPage() {
                   value={customBrokenLatex}
                   onChange={(e) => setCustomBrokenLatex(e.target.value)}
                   rows={2}
-                  className="mb-2 w-full rounded-lg border border-arena-border bg-arena-canvas px-3 py-2 font-mono text-xs text-amber-200"
+                  className="mb-2 w-full rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 font-mono text-xs text-[#18181B]"
                 />
                 <AcademicMarkdown content={customBrokenLatex} />
               </div>
             </div>
 
             <div className="space-y-3 lg:col-span-4">
-              <div className="flex items-center gap-2 text-sm font-bold text-white">
-                <Volume2 className="h-4 w-4 text-arena-electric" />
+              <div className="flex items-center gap-2 text-sm font-black text-[#18181B]">
+                <Volume2 className="h-4 w-4 text-[#2563EB]" />
                 Kiểm tra âm thanh tổng hợp
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => soundEngine.playCorrect(5)}
-                  className="rounded-xl border-b-4 border-arena-emeraldDark bg-arena-emerald px-3 py-2 text-xs font-bold text-arena-canvas"
+                  className="rounded-xl border-2 border-[#18181B] bg-[#10B981] px-3 py-2 text-xs font-black text-[#18181B] shadow-tactile-sm active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
                 >
                   Combo x5
                 </button>
                 <button
                   type="button"
                   onClick={() => soundEngine.playBossHit(true)}
-                  className="rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-3 py-2 text-xs font-bold text-white"
+                  className="rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-3 py-2 text-xs font-black text-white shadow-tactile-sm active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
                 >
                   Boss Crit
                 </button>

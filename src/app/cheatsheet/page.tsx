@@ -57,17 +57,17 @@ export default function CheatSheetPage() {
   return (
     <div className="space-y-5">
       {/* Controls (Hidden when printing) */}
-      <section className="no-print space-y-4 rounded-2xl border border-arena-border bg-arena-surface p-5">
+      <section className="no-print space-y-4 rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-arena-emerald/15 text-arena-emerald">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-[#18181B] bg-[#10B981] text-[#18181B] shadow-tactile-sm">
               <FileText className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl font-extrabold text-white sm:text-2xl">
+              <h1 className="text-xl font-black text-[#18181B] sm:text-2xl">
                 Tờ Tóm Tắt 1 Trang A4 (Printable Cheat Sheet)
               </h1>
-              <p className="text-xs text-slate-300 sm:text-sm">
+              <p className="text-xs font-medium text-[#52525B] sm:text-sm">
                 Tổng hợp công thức KaTeX cốt lõi, điều kiện áp dụng và các bẫy
                 bạn hay mắc thành bố cục A4 2 cột chuẩn in ấn.
               </p>
@@ -77,7 +77,7 @@ export default function CheatSheetPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-arena-border bg-arena-canvas px-3 py-2 text-xs font-bold text-slate-200 hover:border-arena-electric"
+              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-[#FFFDF7] px-3 py-2 text-xs font-black text-[#18181B] shadow-tactile-sm hover:bg-[#F4F4F5]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Dashboard
@@ -86,7 +86,7 @@ export default function CheatSheetPage() {
               type="button"
               onClick={handlePrint}
               data-testid="print-cheatsheet-btn"
-              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-emeraldDark bg-arena-emerald px-5 py-2 text-xs font-extrabold text-arena-canvas transition hover:brightness-105 active:translate-y-0.5"
+              className="inline-flex items-center gap-2 rounded-xl border-2 border-[#18181B] bg-[#10B981] px-5 py-2 text-xs font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
             >
               <Printer className="h-4 w-4" />
               In / Xuất PDF A4
@@ -103,14 +103,14 @@ export default function CheatSheetPage() {
                 key={t.id}
                 type="button"
                 onClick={() => handleToggleTopic(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] px-3 py-1.5 text-xs font-bold transition ${
                   active
-                    ? 'border-arena-electric bg-arena-electric/15 text-white'
-                    : 'border-arena-border bg-arena-canvas text-slate-400'
+                    ? 'bg-[#EFF6FF] text-[#1D4ED8] shadow-tactile-sm'
+                    : 'bg-[#FFFDF7] text-[#52525B]'
                 }`}
               >
                 {active ? (
-                  <CheckSquare className="h-3.5 w-3.5 text-arena-electric" />
+                  <CheckSquare className="h-3.5 w-3.5 text-[#2563EB]" />
                 ) : (
                   <Square className="h-3.5 w-3.5" />
                 )}
@@ -120,12 +120,12 @@ export default function CheatSheetPage() {
           })}
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-[#18181B]">
           <input
             type="checkbox"
             checked={includePersonalTraps}
             onChange={(e) => setIncludePersonalTraps(e.target.checked)}
-            className="h-4 w-4 accent-arena-coral"
+            className="h-4 w-4 accent-[#F43F5E]"
           />
           <span>
             Ưu tiên đánh dấu các bẫy từ Kho Lỗi Sai &amp; câu Mức 3 hay nhầm
@@ -136,7 +136,7 @@ export default function CheatSheetPage() {
       {/* A4 Printable Sheet */}
       <article
         data-testid="a4-cheatsheet-sheet"
-        className="mx-auto max-w-[210mm] rounded-2xl border border-slate-300 bg-white p-5 text-slate-900 shadow-2xl print:max-w-none print:border-0 print:p-0 print:shadow-none sm:p-7"
+        className="mx-auto max-w-[210mm] rounded-2xl border-2 border-[#18181B] bg-white p-5 text-[#18181B] shadow-tactile-lg print:max-w-none print:border-0 print:p-0 print:shadow-none sm:p-7"
       >
         <header className="mb-4 border-b-2 border-slate-800 pb-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

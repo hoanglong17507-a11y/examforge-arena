@@ -27,9 +27,9 @@ export function MobileBottomNav() {
     <nav
       aria-label="Điều hướng di động"
       data-testid="mobile-bottom-nav"
-      className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-arena-border bg-arena-canvas/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="no-print fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#18181B] bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <div className="grid grid-cols-5">
+      <div className="grid grid-cols-5 px-1 py-1">
         {MOBILE_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive =
@@ -42,15 +42,15 @@ export function MobileBottomNav() {
               key={tab.href}
               href={tab.href}
               onClick={() => soundEngine.playClick()}
-              className={`flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 py-1.5 text-[10px] font-bold transition-colors ${
+              className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-black transition ${
                 isActive
-                  ? 'text-arena-emerald'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'border-2 border-[#18181B] bg-[#10B981] text-[#18181B] shadow-tactile-sm'
+                  : 'border-2 border-transparent text-[#52525B] hover:text-[#18181B]'
               }`}
             >
               <Icon
-                className={`h-5 w-5 ${
-                  isActive ? 'text-arena-emerald' : 'text-slate-400'
+                className={`h-4 w-4 ${
+                  isActive ? 'text-[#18181B]' : 'text-[#52525B]'
                 }`}
               />
               <span className="truncate">{tab.label}</span>

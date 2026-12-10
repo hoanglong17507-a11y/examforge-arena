@@ -77,22 +77,22 @@ export function QuotaResumeModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Cảnh báo hết hạn mức API và Tiếp tục xử lý"
     >
-      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border-2 border-amber-500/60 bg-arena-surface shadow-2xl">
-        <div className="flex items-center justify-between border-b border-arena-border px-5 py-4">
+      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border-2 border-[#18181B] bg-white shadow-tactile-lg">
+        <div className="flex items-center justify-between border-b-2 border-[#18181B] bg-[#FEF9C3] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm">
               <AlertOctagon className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-white">
+              <h2 className="text-base font-black text-[#18181B]">
                 {QUOTA_TITLE[quotaError.statusCode] ?? 'API Tạm Dừng Do Hạn Mức'}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs font-bold text-[#854D0E]">
                 Nhà cung cấp: {quotaError.providerLabel}
               </p>
             </div>
@@ -101,7 +101,7 @@ export function QuotaResumeModal({
             type="button"
             onClick={onClose}
             aria-label="Đóng thông báo"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-arena-elevated hover:text-white"
+            className="rounded-xl border-2 border-[#18181B] bg-white p-1.5 text-[#18181B] hover:bg-[#F4F4F5]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -109,22 +109,22 @@ export function QuotaResumeModal({
 
         <div className="space-y-4 p-5">
           {/* Zero-loss summary */}
-          <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs text-emerald-100">
-            <div className="mb-1 flex items-center gap-1.5 font-extrabold text-emerald-300">
+          <div className="rounded-2xl border-2 border-[#18181B] bg-[#ECFDF5] p-3.5 text-xs font-medium text-[#065F46]">
+            <div className="mb-1 flex items-center gap-1.5 font-black text-[#065F46]">
               <ShieldCheck className="h-4 w-4" />
               Tiến độ đã được bảo toàn 100% (Zero-Loss Checkpoint)
             </div>
             <p>
               Đã lưu an toàn{' '}
-              <strong className="text-white">
+              <strong className="font-black text-[#18181B]">
                 {totalTopicsCreated} chương
               </strong>{' '}
               và{' '}
-              <strong className="text-white">
+              <strong className="font-black text-[#18181B]">
                 {totalQuestionsCreated} câu hỏi
               </strong>{' '}
               vào IndexedDB. Điểm tạm dừng:{' '}
-              <strong className="text-amber-200">
+              <strong className="font-black text-[#B45309]">
                 {quotaError.pausedAtLabel}
               </strong>
               .
@@ -134,7 +134,7 @@ export function QuotaResumeModal({
           {/* Switch existing backup profile */}
           {store.profiles.length > 0 ? (
             <div className="space-y-2">
-              <div className="text-xs font-bold text-slate-300">
+              <div className="text-xs font-black text-[#18181B]">
                 Chọn nhanh API dự phòng trong Key Pool:
               </div>
               <div className="space-y-1.5">
@@ -145,15 +145,15 @@ export function QuotaResumeModal({
                       key={p.id}
                       type="button"
                       onClick={() => handleSelectProfile(p.id)}
-                      className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs transition ${
+                      className={`flex w-full items-center justify-between rounded-2xl border-2 px-3.5 py-2.5 text-left text-xs transition ${
                         isActive
-                          ? 'border-arena-electric bg-arena-elevated text-white'
-                          : 'border-arena-border bg-arena-canvas/70 text-slate-300 hover:border-slate-500'
+                          ? 'border-[#18181B] bg-[#EFF6FF] text-[#18181B]'
+                          : 'border-[#D4D4D8] bg-[#FFFDF7] text-[#52525B] hover:border-[#18181B]'
                       }`}
                     >
                       <div>
-                        <div className="font-bold">{p.label}</div>
-                        <div className="font-mono text-[11px] text-slate-400">
+                        <div className="font-extrabold text-[#18181B]">{p.label}</div>
+                        <div className="font-mono text-[11px] text-[#52525B]">
                           {p.kind === 'gemini_native'
                             ? 'Gemini Native'
                             : p.baseUrl}{' '}
@@ -161,7 +161,7 @@ export function QuotaResumeModal({
                         </div>
                       </div>
                       {isActive ? (
-                        <CheckCircle2 className="h-4 w-4 text-arena-emerald" />
+                        <CheckCircle2 className="h-4 w-4 text-[#059669]" />
                       ) : null}
                     </button>
                   );
@@ -170,7 +170,7 @@ export function QuotaResumeModal({
               <button
                 type="button"
                 onClick={onResume}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border-b-4 border-arena-emeraldDark bg-arena-emerald px-4 py-2.5 text-xs font-extrabold text-arena-canvas transition active:translate-y-0.5"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile-sm transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
               >
                 <Play className="h-4 w-4" />
                 Đổi API &amp; Tiếp tục ngay (Resume)
@@ -181,9 +181,9 @@ export function QuotaResumeModal({
           {/* Quick paste new key */}
           <form
             onSubmit={handleAddQuickAndResume}
-            className="space-y-3 rounded-xl border border-arena-border bg-arena-canvas/70 p-4"
+            className="space-y-3 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4"
           >
-            <div className="flex items-center gap-1.5 text-xs font-bold text-sky-300">
+            <div className="flex items-center gap-1.5 text-xs font-black text-[#2563EB]">
               <Plus className="h-4 w-4" />
               Hoặc dán nhanh 1 API Key mới để chạy tiếp ngay:
             </div>
@@ -202,7 +202,7 @@ export function QuotaResumeModal({
                     setQuickModel(preset.defaultModel);
                   }
                 }}
-                className="rounded-lg border border-arena-border bg-arena-surface px-2.5 py-2 text-xs text-white"
+                className="rounded-xl border-2 border-[#18181B] bg-white px-2.5 py-2 text-xs font-semibold text-[#18181B]"
               >
                 <option value="gemini_native">Google Gemini Native</option>
                 <option value="openai_compatible">
@@ -215,7 +215,7 @@ export function QuotaResumeModal({
                 value={quickLabel}
                 onChange={(e) => setQuickLabel(e.target.value)}
                 placeholder="Tên gợi nhớ (VD: Key dự phòng 2)"
-                className="rounded-lg border border-arena-border bg-arena-surface px-2.5 py-2 text-xs text-white"
+                className="rounded-xl border-2 border-[#18181B] bg-white px-2.5 py-2 text-xs font-semibold text-[#18181B]"
               />
             </div>
 
@@ -225,7 +225,7 @@ export function QuotaResumeModal({
                 value={quickBaseUrl}
                 onChange={(e) => setQuickBaseUrl(e.target.value)}
                 placeholder="Base URL (VD: https://openrouter.ai/api/v1)"
-                className="w-full rounded-lg border border-arena-border bg-arena-surface px-2.5 py-2 font-mono text-xs text-white"
+                className="w-full rounded-xl border-2 border-[#18181B] bg-white px-2.5 py-2 font-mono text-xs text-[#18181B]"
               />
             ) : null}
 
@@ -235,16 +235,16 @@ export function QuotaResumeModal({
                 value={quickModel}
                 onChange={(e) => setQuickModel(e.target.value)}
                 placeholder="Model ID"
-                className="rounded-lg border border-arena-border bg-arena-surface px-2.5 py-2 font-mono text-xs text-white"
+                className="rounded-xl border-2 border-[#18181B] bg-white px-2.5 py-2 font-mono text-xs text-[#18181B]"
               />
               <div className="relative">
-                <KeyRound className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <KeyRound className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#52525B]" />
                 <input
                   type="password"
                   value={quickApiKey}
                   onChange={(e) => setQuickApiKey(e.target.value)}
                   placeholder="Dán API Key mới..."
-                  className="w-full rounded-lg border border-arena-border bg-arena-surface py-2 pl-8 pr-2.5 font-mono text-xs text-white"
+                  className="w-full rounded-xl border-2 border-[#18181B] bg-white py-2 pl-8 pr-2.5 font-mono text-xs text-[#18181B]"
                 />
               </div>
             </div>
@@ -252,7 +252,7 @@ export function QuotaResumeModal({
             <button
               type="submit"
               disabled={!quickApiKey.trim()}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-4 py-2.5 text-xs font-extrabold text-white transition active:translate-y-0.5 disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2.5 text-xs font-black text-white shadow-tactile-sm transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50"
             >
               <Play className="h-4 w-4" />
               Lưu Key Mới &amp; Tiếp Tục Đúng Trang Đang Dở

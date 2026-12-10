@@ -19,12 +19,12 @@ import {
   RotateCcw,
   ShieldAlert,
   Skull,
-  Sparkles,
   Swords,
   Timer,
   Volume2,
   VolumeX,
   Waves,
+  Zap,
 } from 'lucide-react';
 import { db, incrementPomodoroCount } from '@/lib/db/dexie';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
@@ -121,22 +121,22 @@ export function TopFocusBar() {
           : 'Local-First';
 
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-arena-border bg-arena-canvas/95 backdrop-blur-md">
+    <header className="no-print sticky top-0 z-40 border-b-2 border-[#18181B] bg-white">
       {/* Desktop Header (>= md) */}
-      <div className="mx-auto hidden max-w-7xl items-center justify-between gap-2 px-4 py-2 md:flex">
-        <div className="flex min-w-0 items-center gap-2 lg:gap-3">
+      <div className="mx-auto hidden max-w-7xl items-center justify-between gap-2 px-3 py-2 md:flex">
+        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2 rounded-xl pr-1 text-white"
+            className="flex shrink-0 items-center gap-2 pr-1 text-[#18181B]"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-arena-coral via-arena-fire to-arena-amber shadow-md">
-              <Sparkles className="h-4 w-4 text-arena-canvas" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#F59E0B] shadow-tactile-sm">
+              <Zap className="h-4 w-4 text-[#18181B]" />
             </div>
             <div className="leading-tight">
-              <span className="block text-sm font-extrabold tracking-tight text-white">
+              <span className="block text-sm font-black tracking-tight text-[#18181B]">
                 ExamForge
               </span>
-              <span className="block text-[10px] font-bold uppercase tracking-widest text-arena-emerald">
+              <span className="hidden text-[10px] font-black uppercase tracking-widest text-[#2563EB] 2xl:block">
                 Arena
               </span>
             </div>
@@ -154,10 +154,10 @@ export function TopFocusBar() {
                   key={item.href}
                   href={item.href}
                   onClick={() => soundEngine.playClick()}
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors lg:px-2.5 ${
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border-2 px-2 py-1 text-xs font-extrabold transition 2xl:gap-1.5 2xl:px-3 2xl:py-1.5 ${
                     isActive
-                      ? 'bg-arena-electric text-white shadow-sm'
-                      : 'text-slate-300 hover:bg-arena-elevated hover:text-white'
+                      ? 'border-[#18181B] bg-[#2563EB] text-white shadow-tactile-sm'
+                      : 'border-transparent text-[#18181B] hover:border-[#18181B] hover:bg-[#FFFDF7]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -168,10 +168,10 @@ export function TopFocusBar() {
             <Link
               href="/cheatsheet"
               onClick={() => soundEngine.playClick()}
-              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors lg:px-2.5 ${
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border-2 px-2 py-1 text-xs font-extrabold transition 2xl:px-3 2xl:py-1.5 ${
                 pathname.startsWith('/cheatsheet')
-                  ? 'bg-arena-emerald text-arena-canvas'
-                  : 'text-slate-300 hover:bg-arena-elevated hover:text-white'
+                  ? 'border-[#18181B] bg-[#10B981] text-[#18181B] shadow-tactile-sm'
+                  : 'border-transparent text-[#18181B] hover:border-[#18181B] hover:bg-[#FFFDF7]'
               }`}
             >
               <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -180,26 +180,26 @@ export function TopFocusBar() {
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           {/* Pomodoro 25/5 */}
-          <div className="flex items-center gap-1 rounded-xl border border-arena-border bg-arena-surface px-2 py-1">
+          <div className="flex items-center gap-1 rounded-xl border-2 border-[#18181B] bg-[#FFFDF7] px-2 py-1">
             <button
               type="button"
               onClick={() =>
                 switchPhase(pomodoroPhase === 'focus' ? 'break' : 'focus')
               }
               title="Chuyển chế độ Focus 25m / Nghỉ 5m"
-              className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+              className={`rounded-lg border border-[#18181B] px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
                 pomodoroPhase === 'focus'
-                  ? 'bg-arena-coral/20 text-arena-coral'
-                  : 'bg-arena-emerald/20 text-arena-emerald'
+                  ? 'bg-[#FFE4E6] text-[#BE123C]'
+                  : 'bg-[#D1FAE5] text-[#065F46]'
               }`}
             >
               {pomodoroPhase === 'focus' ? '25m' : '5m'}
             </button>
             <span
               data-testid="pomodoro-clock"
-              className="min-w-[46px] text-center font-mono text-xs font-bold text-white"
+              className="min-w-[46px] text-center font-mono text-xs font-black text-[#18181B]"
             >
               {formatTimer(secondsLeft)}
             </span>
@@ -210,19 +210,19 @@ export function TopFocusBar() {
                 setIsRunning((prev) => !prev);
               }}
               aria-label={isRunning ? 'Tạm dừng Pomodoro' : 'Bắt đầu Pomodoro'}
-              className="rounded-md p-1 text-slate-300 hover:bg-arena-elevated hover:text-white"
+              className="rounded-md p-1 text-[#18181B] hover:bg-[#F4F4F5]"
             >
               {isRunning ? (
-                <Pause className="h-3.5 w-3.5 text-arena-amber" />
+                <Pause className="h-3.5 w-3.5 text-[#D97706]" />
               ) : (
-                <Play className="h-3.5 w-3.5 text-arena-emerald" />
+                <Play className="h-3.5 w-3.5 text-[#059669]" />
               )}
             </button>
             <button
               type="button"
               onClick={resetTimer}
               aria-label="Đặt lại Pomodoro"
-              className="rounded-md p-1 text-slate-400 hover:bg-arena-elevated hover:text-white"
+              className="rounded-md p-1 text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -234,10 +234,10 @@ export function TopFocusBar() {
             onClick={toggleBrownNoise}
             aria-pressed={isBrownNoiseOn}
             title="Phát tiếng ồn nâu tập trung (Web Audio API)"
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border-2 border-[#18181B] px-2.5 py-1.5 text-xs font-extrabold transition active:translate-x-[1px] active:translate-y-[1px] ${
               isBrownNoiseOn
-                ? 'border-arena-emerald/60 bg-arena-emerald/15 text-arena-emerald'
-                : 'border-arena-border bg-arena-surface text-slate-300 hover:bg-arena-elevated'
+                ? 'bg-[#D1FAE5] text-[#065F46] shadow-tactile-sm'
+                : 'bg-white text-[#18181B] hover:bg-[#F4F4F5]'
             }`}
           >
             <Waves className="h-3.5 w-3.5" />
@@ -247,9 +247,9 @@ export function TopFocusBar() {
           {/* XP Badge */}
           <div
             title="Tổng điểm XP tích lũy"
-            className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-bold text-amber-300 xl:inline-flex"
+            className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#18181B] bg-[#FEF9C3] px-3 py-1 text-xs font-black text-[#854D0E] xl:inline-flex"
           >
-            <Flame className="h-3.5 w-3.5 text-arena-fire" />
+            <Flame className="h-3.5 w-3.5 fill-current text-[#EA580C]" />
             <span>{userStats?.totalXp ?? 0} XP</span>
           </div>
 
@@ -269,18 +269,18 @@ export function TopFocusBar() {
                 : 'Cấu hình đồng bộ đám mây Supabase'
             }
             data-testid="cloud-sync-pill"
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border-2 border-[#18181B] px-2.5 py-1.5 text-xs font-extrabold transition ${
               cloudSyncState === 'synced'
-                ? 'border-sky-400/50 bg-sky-500/15 text-sky-200'
-                : 'border-arena-border bg-arena-surface text-slate-300 hover:bg-arena-elevated'
+                ? 'bg-[#EFF6FF] text-[#1D4ED8]'
+                : 'bg-white text-[#18181B] hover:bg-[#F4F4F5]'
             }`}
           >
             {cloudSyncState === 'syncing' ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-300" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" />
             ) : cloudUserEmail ? (
-              <Cloud className="h-3.5 w-3.5 text-sky-300" />
+              <Cloud className="h-3.5 w-3.5 text-[#2563EB]" />
             ) : (
-              <CloudOff className="h-3.5 w-3.5 text-slate-400" />
+              <CloudOff className="h-3.5 w-3.5 text-[#52525B]" />
             )}
             <span className="hidden 2xl:inline">{cloudLabel}</span>
           </button>
@@ -291,10 +291,10 @@ export function TopFocusBar() {
             onClick={toggleMute}
             aria-label={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
             title={isMuted ? 'Đang tắt tiếng' : 'Đang bật tiếng'}
-            className={`rounded-xl border p-1.5 transition ${
+            className={`rounded-xl border-2 border-[#18181B] p-1.5 transition ${
               isMuted
-                ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-                : 'border-arena-border bg-arena-surface text-slate-300 hover:bg-arena-elevated hover:text-white'
+                ? 'bg-[#FFE4E6] text-[#BE123C]'
+                : 'bg-white text-[#18181B] hover:bg-[#F4F4F5]'
             }`}
           >
             {isMuted ? (
@@ -308,10 +308,10 @@ export function TopFocusBar() {
           <button
             type="button"
             onClick={() => openSettingsModal('api')}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border-2 border-[#18181B] px-2.5 py-1 text-xs font-black shadow-tactile-sm transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-none ${
               hasApiKey
-                ? 'border-arena-emerald/50 bg-arena-emerald/15 text-arena-emerald'
-                : 'border-arena-amber/40 bg-arena-amber/10 text-arena-amber hover:bg-arena-amber/20'
+                ? 'bg-[#10B981] text-[#18181B] hover:brightness-105'
+                : 'bg-[#FFBE0B] text-[#18181B] hover:brightness-105'
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
@@ -322,11 +322,11 @@ export function TopFocusBar() {
 
       {/* Mobile Slim 1-Row Header (< md) */}
       <div className="flex items-center justify-between gap-2 px-3 py-2 md:hidden">
-        <Link href="/" className="flex items-center gap-2 text-white">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-arena-coral via-arena-fire to-arena-amber">
-            <Sparkles className="h-3.5 w-3.5 text-arena-canvas" />
+        <Link href="/" className="flex items-center gap-2 text-[#18181B]">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#F59E0B] shadow-tactile-sm">
+            <Zap className="h-4 w-4 text-[#18181B]" />
           </div>
-          <span className="text-sm font-extrabold tracking-tight text-white">
+          <span className="text-sm font-black tracking-tight text-[#18181B]">
             ExamForge
           </span>
         </Link>
@@ -338,14 +338,14 @@ export function TopFocusBar() {
               cloudUserEmail ? void triggerCloudSync() : openSettingsModal('cloud')
             }
             aria-label={cloudLabel}
-            className="rounded-lg border border-arena-border bg-arena-surface p-1.5 text-slate-300"
+            className="rounded-lg border-2 border-[#18181B] bg-white p-1.5 text-[#18181B]"
           >
             {cloudSyncState === 'syncing' ? (
-              <Loader2 className="h-4 w-4 animate-spin text-sky-300" />
+              <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />
             ) : cloudUserEmail ? (
-              <Cloud className="h-4 w-4 text-sky-300" />
+              <Cloud className="h-4 w-4 text-[#2563EB]" />
             ) : (
-              <CloudOff className="h-4 w-4 text-slate-400" />
+              <CloudOff className="h-4 w-4 text-[#52525B]" />
             )}
           </button>
 
@@ -353,9 +353,9 @@ export function TopFocusBar() {
             type="button"
             onClick={() => setMobileToolsOpen((prev) => !prev)}
             data-testid="mobile-focus-drawer-toggle"
-            className="inline-flex items-center gap-1 rounded-lg border border-arena-border bg-arena-surface px-2 py-1 text-[11px] font-bold text-slate-200"
+            className="inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] bg-[#FFFDF7] px-2 py-1 text-[11px] font-black text-[#18181B]"
           >
-            <Timer className="h-3.5 w-3.5 text-arena-emerald" />
+            <Timer className="h-3.5 w-3.5 text-[#059669]" />
             <span className="font-mono">{formatTimer(secondsLeft)}</span>
             {mobileToolsOpen ? (
               <ChevronUp className="h-3.5 w-3.5" />
@@ -367,10 +367,10 @@ export function TopFocusBar() {
           <button
             type="button"
             onClick={() => openSettingsModal('api')}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold ${
+            className={`inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] px-2 py-1 text-[11px] font-black ${
               hasApiKey
-                ? 'border-arena-emerald/50 bg-arena-emerald/15 text-arena-emerald'
-                : 'border-arena-amber/40 bg-arena-amber/10 text-arena-amber'
+                ? 'bg-[#10B981] text-[#18181B]'
+                : 'bg-[#FFBE0B] text-[#18181B]'
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
@@ -383,22 +383,22 @@ export function TopFocusBar() {
       {mobileToolsOpen ? (
         <div
           data-testid="mobile-focus-drawer"
-          className="flex flex-wrap items-center justify-between gap-2 border-t border-arena-border bg-arena-surface/95 px-3 py-2.5 md:hidden"
+          className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#18181B] bg-[#FFFDF7] px-3 py-2.5 md:hidden"
         >
-          <div className="flex items-center gap-1 rounded-lg border border-arena-border bg-arena-canvas px-2 py-1">
+          <div className="flex items-center gap-1 rounded-lg border-2 border-[#18181B] bg-white px-2 py-1">
             <button
               type="button"
               onClick={() =>
                 switchPhase(pomodoroPhase === 'focus' ? 'break' : 'focus')
               }
-              className="rounded bg-arena-coral/20 px-1.5 py-0.5 text-[10px] font-bold text-arena-coral"
+              className="rounded border border-[#18181B] bg-[#FFE4E6] px-1.5 py-0.5 text-[10px] font-black text-[#BE123C]"
             >
               {pomodoroPhase === 'focus' ? '25m' : '5m'}
             </button>
             <button
               type="button"
               onClick={() => setIsRunning((p) => !p)}
-              className="p-1 text-arena-emerald"
+              className="p-1 text-[#059669]"
             >
               {isRunning ? (
                 <Pause className="h-3.5 w-3.5" />
@@ -409,7 +409,7 @@ export function TopFocusBar() {
             <button
               type="button"
               onClick={resetTimer}
-              className="p-1 text-slate-400"
+              className="p-1 text-[#52525B]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -418,10 +418,10 @@ export function TopFocusBar() {
           <button
             type="button"
             onClick={toggleBrownNoise}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+            className={`inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] px-2.5 py-1 text-[11px] font-extrabold ${
               isBrownNoiseOn
-                ? 'border-arena-emerald/60 bg-arena-emerald/15 text-arena-emerald'
-                : 'border-arena-border bg-arena-canvas text-slate-300'
+                ? 'bg-[#D1FAE5] text-[#065F46]'
+                : 'bg-white text-[#18181B]'
             }`}
           >
             <Waves className="h-3.5 w-3.5" />
@@ -431,12 +431,12 @@ export function TopFocusBar() {
           <button
             type="button"
             onClick={toggleMute}
-            className="inline-flex items-center gap-1 rounded-lg border border-arena-border bg-arena-canvas px-2.5 py-1 text-[11px] font-bold text-slate-200"
+            className="inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#18181B]"
           >
             {isMuted ? (
-              <VolumeX className="h-3.5 w-3.5 text-rose-300" />
+              <VolumeX className="h-3.5 w-3.5 text-[#E11D48]" />
             ) : (
-              <Volume2 className="h-3.5 w-3.5 text-sky-300" />
+              <Volume2 className="h-3.5 w-3.5 text-[#2563EB]" />
             )}
             {isMuted ? 'Tắt' : 'Âm'}
           </button>
@@ -444,14 +444,14 @@ export function TopFocusBar() {
           <Link
             href="/cheatsheet"
             onClick={() => setMobileToolsOpen(false)}
-            className="inline-flex items-center gap-1 rounded-lg border border-arena-emerald/45 bg-arena-emerald/15 px-2.5 py-1 text-[11px] font-bold text-emerald-200"
+            className="inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-extrabold text-[#065F46]"
           >
             <FileText className="h-3.5 w-3.5" />
             Tờ A4
           </Link>
 
-          <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-amber-300">
-            <Flame className="h-3.5 w-3.5 text-arena-fire" />
+          <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#18181B] bg-[#FEF9C3] px-2 py-0.5 font-mono text-[11px] font-black text-[#854D0E]">
+            <Flame className="h-3.5 w-3.5 fill-current text-[#EA580C]" />
             {userStats?.totalXp ?? 0} XP
           </span>
         </div>

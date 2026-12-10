@@ -3,20 +3,20 @@
 @tailwind utilities;
 
 :root {
-  --bg-canvas: #0B1020;
-  --bg-surface: #131B2E;
-  --bg-elevated: #1C2742;
-  --border-subtle: rgba(148, 163, 184, 0.16);
-  --opt-a: #FF4D6D;
-  --opt-a-dark: #C9184A;
-  --opt-b: #3A86FF;
+  --bg-canvas: #FFFDF7;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F4F4F5;
+  --border-subtle: #18181B;
+  --opt-a: #F43F5E;
+  --opt-a-dark: #E11D48;
+  --opt-b: #2563EB;
   --opt-b-dark: #1D4ED8;
-  --opt-c: #FFBE0B;
+  --opt-c: #F59E0B;
   --opt-c-dark: #D97706;
-  --opt-d: #06D6A0;
+  --opt-d: #10B981;
   --opt-d-dark: #059669;
-  --aura-combo-start: #FF6B35;
-  --aura-combo-end: #F72585;
+  --aura-combo-start: #EA580C;
+  --aura-combo-end: #EC4899;
 }
 
 * {
@@ -26,29 +26,30 @@
 html,
 body {
   background-color: var(--bg-canvas);
-  color: #F8FAFC;
+  color: #18181B;
   min-height: 100vh;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Scrollbar styling for Night-Owl study sessions */
+/* Scrollbar styling for Tactile Pop daylight & long study sessions */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B1020;
+  background: #FFFDF7;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #263457;
+  background: #D4D4D8;
   border-radius: 9999px;
+  border: 1px solid #18181B;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3A86FF;
+  background: #18181B;
 }
 
 /* Ensure KaTeX display blocks scroll horizontally on narrow viewports instead of overflowing cards */
@@ -93,7 +94,7 @@ body {
     page-break-inside: avoid;
     background: #ffffff !important;
     color: #000000 !important;
-    border: 1px solid #cbd5e1 !important;
+    border: 1px solid #18181B !important;
     box-shadow: none !important;
     margin-bottom: 10px;
   }

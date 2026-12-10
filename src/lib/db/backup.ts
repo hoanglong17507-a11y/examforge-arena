@@ -1,35 +1,58 @@
 import { z } from 'zod';
 import { db, ensureUserStats } from '@/lib/db/dexie';
-import type { ArenaBackupPayload } from '@/types/arena';
+import type {
+  ArenaBackupPayload,
+  AttemptRecord,
+  DocumentRecord,
+  MistakeRecord,
+  QuestionRecord,
+  StudySessionRecord,
+  TopicRecord,
+  UserStatsRecord,
+} from '@/types/arena';
 
 const optionIdSchema = z.enum(['A', 'B', 'C', 'D']);
 
-const documentRecordSchema = z.object({
-  id: z.string().min(1),
-  title: z.string().min(1),
-  fileName: z.string().min(1),
-  fileType: z.enum(['pdf', 'image', 'markdown', 'text', 'demo']),
-  fileSizeBytes: z.number().nonnegative(),
-  pageCount: z.number().int().positive(),
-  status: z.enum(['processing', 'ready', 'error']),
-  processedChunks: z.number().int().nonnegative(),
-  totalChunks: z.number().int().positive(),
-  summary: z.string(),
-  createdAt: z.number(),
+const documentChunkRangeSchema = z.object({
+  startPage: z.number().int().positive(),
+  endPage: z.number().int().positive(),
+  completed: z.boolean(),
 });
 
-const topicRecordSchema = z.object({
-  id: z.string().min(1),
-  documentId: z.string().min(1),
-  title: z.string().min(1),
-  orderIndex: z.number().int().nonnegative(),
-  priorityTag: z.enum(['core', 'high_yield', 'trap_heavy']),
-  keyFormulasLatex: z.array(z.string()),
-  summary: z.string(),
-  masteryScore: z.number().min(0).max(100),
-  totalAttempts: z.number().int().nonnegative(),
-  avgResponseMs: z.number().nonnegative(),
-});
+const documentRecordSchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    fileName: z.string().min(1),
+    fileType: z.enum(['pdf', 'image', 'markdown', 'text', 'demo']),
+    fileSizeBytes: z.number().nonnegative(),
+    pageCount: z.number().int().positive(),
+    status: z.enum(['processing', 'ready', 'error']),
+    processedChunks: z.number().int().nonnegative(),
+    totalChunks: z.number().int().positive(),
+    summary: z.string(),
+    storagePath: z.string().optional(),
+    chunkRanges: z.array(documentChunkRangeSchema).optional(),
+    updatedAt: z.number().optional(),
+    createdAt: z.number(),
+  })
+  .passthrough();
+
+const topicRecordSchema = z
+  .object({
+    id: z.string().min(1),
+    documentId: z.string().min(1),
+    title: z.string().min(1),
+    orderIndex: z.number().int().nonnegative(),
+    priorityTag: z.enum(['core', 'high_yield', 'trap_heavy']),
+    keyFormulasLatex: z.array(z.string()),
+    summary: z.string(),
+    masteryScore: z.number().min(0).max(100),
+    totalAttempts: z.number().int().nonnegative(),
+    avgResponseMs: z.number().nonnegative(),
+    updatedAt: z.number().optional(),
+  })
+  .passthrough();
 
 const questionOptionSchema = z.object({
   id: optionIdSchema,
@@ -37,90 +60,107 @@ const questionOptionSchema = z.object({
   trapDiagnosis: z.string(),
 });
 
-const questionRecordSchema = z.object({
-  id: z.string().min(1),
-  documentId: z.string().min(1),
-  topicId: z.string().min(1),
-  type: z.enum([
-    'single_choice',
-    'multi_choice',
-    'short_answer',
-    'spot_the_error',
-  ]),
-  difficulty: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  isFeynmanCheck: z.boolean(),
-  trapCategory: z.string(),
-  stemLatex: z.string().min(1),
-  intuitionHintLatex: z.string(),
-  options: z.array(questionOptionSchema),
-  correctOptionIds: z.array(optionIdSchema),
-  shortAnswerSpec: z
-    .object({
-      numericValue: z.number().optional(),
-      tolerance: z.number().nonnegative().optional(),
-      unit: z.string().optional(),
-      acceptedTexts: z.array(z.string()),
-    })
-    .optional(),
-  stepByStepSolutionLatex: z.string(),
-  socraticPrompts: z.array(z.string()),
-  parentQuestionId: z.string().optional(),
-  updatedAt: z.number(),
-});
+const questionRecordSchema = z
+  .object({
+    id: z.string().min(1),
+    documentId: z.string(),
+    topicId: z.string(),
+    type: z.enum([
+      'single_choice',
+      'multi_choice',
+      'short_answer',
+      'spot_the_error',
+    ]),
+    difficulty: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    isFeynmanCheck: z.boolean(),
+    trapCategory: z.string(),
+    stemLatex: z.string(),
+    intuitionHintLatex: z.string(),
+    options: z.array(questionOptionSchema),
+    correctOptionIds: z.array(optionIdSchema),
+    shortAnswerSpec: z
+      .object({
+        numericValue: z.number().optional(),
+        tolerance: z.number().nonnegative().optional(),
+        unit: z.string().optional(),
+        acceptedTexts: z.array(z.string()),
+      })
+      .optional(),
+    stepByStepSolutionLatex: z.string(),
+    socraticPrompts: z.array(z.string()),
+    sourcePage: z.number().optional(),
+    sourceSection: z.string().optional(),
+    manuallyEdited: z.boolean().optional(),
+    parentQuestionId: z.string().optional(),
+    updatedAt: z.number(),
+  })
+  .passthrough();
 
-const attemptRecordSchema = z.object({
-  id: z.string().min(1),
-  sessionId: z.string().min(1),
-  questionId: z.string().min(1),
-  topicId: z.string().min(1),
-  mode: z.enum(['standard', 'sudden_death', 'boss', 'redemption']),
-  submittedOptionIds: z.array(optionIdSchema).optional(),
-  submittedText: z.string().optional(),
-  isCorrect: z.boolean(),
-  timeSpentMs: z.number().nonnegative(),
-  comboAtAttempt: z.number().int().nonnegative(),
-  powerUpsUsed: z.array(z.enum(['fifty_fifty', 'hint', 'freeze', 'double'])),
-  pointsEarned: z.number(),
-  createdAt: z.number(),
-});
+const attemptRecordSchema = z
+  .object({
+    id: z.string().min(1),
+    sessionId: z.string().min(1),
+    questionId: z.string().min(1),
+    topicId: z.string(),
+    mode: z.enum(['standard', 'sudden_death', 'boss', 'redemption']),
+    submittedOptionIds: z.array(optionIdSchema).optional(),
+    submittedText: z.string().optional(),
+    isCorrect: z.boolean(),
+    timeSpentMs: z.number().nonnegative(),
+    comboAtAttempt: z.number().int().nonnegative(),
+    powerUpsUsed: z.array(z.enum(['fifty_fifty', 'hint', 'freeze', 'double'])),
+    pointsEarned: z.number(),
+    createdAt: z.number(),
+  })
+  .passthrough();
 
-const mistakeRecordSchema = z.object({
-  id: z.string().min(1),
-  questionId: z.string().min(1),
-  topicId: z.string().min(1),
-  documentId: z.string().min(1),
-  wrongCount: z.number().int().positive(),
-  consecutiveCorrectToClear: z.number().int().nonnegative(),
-  status: z.enum(['active', 'reviewing', 'cleared']),
-  lastWrongOptionIds: z.array(optionIdSchema).optional(),
-  lastWrongText: z.string().optional(),
-  nextReviewAt: z.number(),
-  lastMistakeAt: z.number(),
-});
+const mistakeRecordSchema = z
+  .object({
+    id: z.string().min(1),
+    questionId: z.string().min(1),
+    topicId: z.string(),
+    documentId: z.string(),
+    wrongCount: z.number().int().positive(),
+    consecutiveCorrectToClear: z.number().int().nonnegative(),
+    status: z.enum(['active', 'reviewing', 'cleared']),
+    lastWrongOptionIds: z.array(optionIdSchema).optional(),
+    lastWrongText: z.string().optional(),
+    avgResponseMs: z.number().nonnegative().optional(),
+    nextReviewAt: z.number(),
+    lastMistakeAt: z.number(),
+    updatedAt: z.number().optional(),
+  })
+  .passthrough();
 
-const studySessionRecordSchema = z.object({
-  id: z.string().min(1),
-  mode: z.enum(['standard', 'sudden_death', 'boss', 'redemption']),
-  topicIds: z.array(z.string()),
-  totalQuestions: z.number().int().nonnegative(),
-  correctCount: z.number().int().nonnegative(),
-  maxCombo: z.number().int().nonnegative(),
-  score: z.number(),
-  bossDefeated: z.boolean().optional(),
-  durationMs: z.number().nonnegative(),
-  startedAt: z.number(),
-  completedAt: z.number().optional(),
-});
+const studySessionRecordSchema = z
+  .object({
+    id: z.string().min(1),
+    mode: z.enum(['standard', 'sudden_death', 'boss', 'redemption']),
+    topicIds: z.array(z.string()),
+    totalQuestions: z.number().int().nonnegative(),
+    correctCount: z.number().int().nonnegative(),
+    maxCombo: z.number().int().nonnegative(),
+    score: z.number(),
+    bossDefeated: z.boolean().optional(),
+    durationMs: z.number().nonnegative(),
+    startedAt: z.number(),
+    completedAt: z.number().optional(),
+  })
+  .passthrough();
 
-const userStatsRecordSchema = z.object({
-  id: z.literal('singleton'),
-  totalXp: z.number().nonnegative(),
-  bestCombo: z.number().int().nonnegative(),
-  bossesDefeated: z.number().int().nonnegative(),
-  currentDailyStreak: z.number().int().nonnegative(),
-  lastStudyDate: z.string(),
-  pomodorosCompleted: z.number().int().nonnegative(),
-});
+const userStatsRecordSchema = z
+  .object({
+    id: z.literal('singleton'),
+    totalXp: z.number().nonnegative(),
+    bestCombo: z.number().int().nonnegative(),
+    bossesDefeated: z.number().int().nonnegative(),
+    currentDailyStreak: z.number().int().nonnegative(),
+    lastStudyDate: z.string(),
+    pomodorosCompleted: z.number().int().nonnegative(),
+    examDate: z.string().optional(),
+    updatedAt: z.number().optional(),
+  })
+  .passthrough();
 
 export const arenaBackupSchema = z.object({
   schemaVersion: z.literal(1),
@@ -180,7 +220,10 @@ export async function downloadArenaBackupFile(): Promise<ArenaBackupPayload> {
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+  // Defer revoking the object URL so browser download pipelines never abort mid-stream.
+  window.setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 10000);
   return payload;
 }
 
@@ -233,14 +276,22 @@ export async function importArenaDatabaseJson(
         ]);
       }
 
-      if (data.documents.length > 0) await db.documents.bulkPut(data.documents);
-      if (data.topics.length > 0) await db.topics.bulkPut(data.topics);
-      if (data.questions.length > 0) await db.questions.bulkPut(data.questions);
-      if (data.attempts.length > 0) await db.attempts.bulkPut(data.attempts);
-      if (data.mistakes.length > 0) await db.mistakes.bulkPut(data.mistakes);
+      if (data.documents.length > 0)
+        await db.documents.bulkPut(data.documents as unknown as DocumentRecord[]);
+      if (data.topics.length > 0)
+        await db.topics.bulkPut(data.topics as unknown as TopicRecord[]);
+      if (data.questions.length > 0)
+        await db.questions.bulkPut(data.questions as unknown as QuestionRecord[]);
+      if (data.attempts.length > 0)
+        await db.attempts.bulkPut(data.attempts as unknown as AttemptRecord[]);
+      if (data.mistakes.length > 0)
+        await db.mistakes.bulkPut(data.mistakes as unknown as MistakeRecord[]);
       if (data.studySessions.length > 0)
-        await db.studySessions.bulkPut(data.studySessions);
-      if (data.userStats.length > 0) await db.userStats.bulkPut(data.userStats);
+        await db.studySessions.bulkPut(
+          data.studySessions as unknown as StudySessionRecord[]
+        );
+      if (data.userStats.length > 0)
+        await db.userStats.bulkPut(data.userStats as unknown as UserStatsRecord[]);
     }
   );
 

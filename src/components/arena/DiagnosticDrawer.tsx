@@ -187,16 +187,16 @@ export function DiagnosticDrawer({
           exit={{ opacity: 0, y: 24 }}
           transition={{ type: 'spring', stiffness: 320, damping: 28 }}
           data-testid="diagnostic-drawer"
-          className="rounded-2xl border-2 border-arena-coral/50 bg-arena-surface p-5 shadow-2xl"
+          className="rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile-lg"
         >
           {/* Drawer Header */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-arena-border pb-3">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#18181B] pb-3">
             <div className="flex items-center gap-2.5">
               <div
-                className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                className={`flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#18181B] shadow-tactile-sm ${
                   isCorrect
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : 'bg-arena-coral/20 text-arena-coral'
+                    ? 'bg-[#D1FAE5] text-[#059669]'
+                    : 'bg-[#FFE4E6] text-[#E11D48]'
                 }`}
               >
                 {isCorrect ? (
@@ -206,14 +206,14 @@ export function DiagnosticDrawer({
                 )}
               </div>
               <div>
-                <h3 className="text-base font-extrabold text-white">
+                <h3 className="text-base font-black text-[#18181B]">
                   {isCorrect
                     ? 'Phân Tích Bản Chất & Gia Sư Socratic'
                     : 'Ngăn Chẩn Đoán & Sửa Lỗi Tư Duy Tức Thì'}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs font-medium text-[#52525B]">
                   Bẫy trọng tâm:{' '}
-                  <span className="font-semibold text-amber-300">
+                  <span className="font-black text-[#D97706]">
                     {question.trapCategory}
                   </span>
                 </p>
@@ -225,7 +225,7 @@ export function DiagnosticDrawer({
                 <button
                   type="button"
                   onClick={onOpenSource}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/25"
+                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-[#EFF6FF] px-3 py-1.5 text-xs font-black text-[#1D4ED8] hover:bg-[#DBEAFE]"
                 >
                   <FileText className="h-3.5 w-3.5" />
                   Xem Trang {question.sourcePage}
@@ -234,16 +234,16 @@ export function DiagnosticDrawer({
               <button
                 type="button"
                 onClick={onOpenEditor}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-arena-border bg-arena-elevated px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-arena-electric"
+                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-white px-3 py-1.5 text-xs font-black text-[#18181B] hover:bg-[#FEF9C3]"
               >
-                <Pencil className="h-3.5 w-3.5 text-sky-300" />
+                <Pencil className="h-3.5 w-3.5 text-[#2563EB]" />
                 Sửa câu này (E)
               </button>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Thu gọn ngăn phân tích"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-arena-elevated hover:text-white"
+                className="rounded-xl border-2 border-[#18181B] bg-[#FFFDF7] p-1.5 text-[#18181B] hover:bg-[#F4F4F5]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -256,18 +256,20 @@ export function DiagnosticDrawer({
               {/* 1. Chẩn đoán bẫy */}
               <div
                 data-testid="trap-diagnosis-panel"
-                className={`rounded-xl border p-4 ${
-                  isCorrect
-                    ? 'border-emerald-500/35 bg-emerald-500/10'
-                    : 'border-rose-500/40 bg-rose-950/25'
+                className={`rounded-2xl border-2 border-[#18181B] p-4 ${
+                  isCorrect ? 'bg-[#ECFDF5]' : 'bg-[#FFF1F3]'
                 }`}
               >
-                <div className="mb-2 text-xs font-extrabold uppercase tracking-wider text-rose-300">
+                <div
+                  className={`mb-2 text-xs font-black uppercase tracking-wider ${
+                    isCorrect ? 'text-[#065F46]' : 'text-[#BE123C]'
+                  }`}
+                >
                   1. Chẩn đoán bẫy từ lựa chọn của bạn
                 </div>
 
                 {question.type === 'short_answer' ? (
-                  <div className="text-xs leading-relaxed text-slate-200">
+                  <div className="text-xs font-medium leading-relaxed text-[#18181B]">
                     {isCorrect ? (
                       <span>
                         Bạn nhập <strong className="font-mono">{chosenText}</strong>{' '}
@@ -276,11 +278,11 @@ export function DiagnosticDrawer({
                     ) : (
                       <span>
                         Bạn đã nhập{' '}
-                        <strong className="font-mono text-rose-300">
+                        <strong className="font-mono text-[#E11D48]">
                           {chosenText || '(bỏ trống)'}
                         </strong>
                         . Đáp án chuẩn là{' '}
-                        <strong className="font-mono text-emerald-300">
+                        <strong className="font-mono text-[#059669]">
                           {question.shortAnswerSpec?.acceptedTexts[0] ??
                             question.shortAnswerSpec?.numericValue}
                           {question.shortAnswerSpec?.unit
@@ -297,9 +299,9 @@ export function DiagnosticDrawer({
                     {chosenOptions.map((opt) => (
                       <div
                         key={opt.id}
-                        className="rounded-lg border border-white/10 bg-arena-canvas/70 p-2.5 text-xs"
+                        className="rounded-xl border-2 border-[#18181B] bg-white p-2.5 text-xs"
                       >
-                        <div className="mb-1 font-bold text-amber-300">
+                        <div className="mb-1 font-black text-[#BE123C]">
                           Bạn đã chọn Phương án {opt.id}:
                         </div>
                         <AcademicMarkdown
@@ -310,7 +312,7 @@ export function DiagnosticDrawer({
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs font-medium text-[#18181B]">
                     Hết giờ trước khi chọn đáp án. Đáp án đúng là{' '}
                     <strong>{question.correctOptionIds.join(', ')}</strong>.
                   </p>
@@ -318,8 +320,8 @@ export function DiagnosticDrawer({
               </div>
 
               {/* 2. Lời giải bản chất từng bước */}
-              <div className="rounded-xl border border-sky-500/30 bg-sky-950/20 p-4">
-                <div className="mb-2 text-xs font-extrabold uppercase tracking-wider text-sky-300">
+              <div className="rounded-2xl border-2 border-[#18181B] bg-[#F8FAFC] p-4">
+                <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#2563EB]">
                   2. Lời giải bản chất từng bước &amp; Mẹo kiểm tra
                 </div>
                 <div className="text-xs leading-relaxed">
@@ -331,9 +333,9 @@ export function DiagnosticDrawer({
             {/* Right: Section 3 (Socratic 1-Click Tutor) + Section 4 (Instant Redemption) */}
             <div className="space-y-4 lg:col-span-5">
               {/* 3. Hỏi nhanh Gia sư Socratic */}
-              <div className="rounded-xl border border-arena-border bg-arena-canvas/70 p-4">
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-300">
-                  <MessageSquareText className="h-4 w-4" />
+              <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4">
+                <div className="mb-2 flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#854D0E]">
+                  <MessageSquareText className="h-4 w-4 text-[#D97706]" />
                   3. Hỏi nhanh Gia sư Socratic (1-Click)
                 </div>
 
@@ -344,7 +346,7 @@ export function DiagnosticDrawer({
                       type="button"
                       disabled={isTutorThinking}
                       onClick={() => void handleAskTutor(prompt)}
-                      className="rounded-lg border border-arena-border bg-arena-surface px-2.5 py-1.5 text-left text-[11px] font-medium text-sky-200 transition hover:border-arena-electric hover:bg-arena-elevated disabled:opacity-50 [&_.academic-markdown]:text-sky-200"
+                      className="rounded-xl border-2 border-[#18181B] bg-white px-2.5 py-1.5 text-left text-[11px] font-bold text-[#18181B] transition hover:bg-[#EFF6FF] disabled:opacity-50"
                     >
                       <AcademicMarkdown
                         content={prompt}
@@ -362,10 +364,10 @@ export function DiagnosticDrawer({
                     {messages.map((msg, i) => (
                       <div
                         key={i}
-                        className={`rounded-xl p-2.5 text-xs ${
+                        className={`rounded-xl border-2 border-[#18181B] p-2.5 text-xs ${
                           msg.role === 'user'
-                            ? 'ml-6 border border-arena-electric/35 bg-arena-electric/15 text-white'
-                            : 'mr-2 border border-arena-border bg-arena-surface text-slate-100'
+                            ? 'ml-6 bg-[#EFF6FF] text-[#18181B]'
+                            : 'mr-2 bg-white text-[#18181B]'
                         }`}
                       >
                         <AcademicMarkdown
@@ -375,7 +377,7 @@ export function DiagnosticDrawer({
                       </div>
                     ))}
                     {isTutorThinking ? (
-                      <div className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#52525B]">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         Gia sư đang phân tích...
                       </div>
@@ -395,13 +397,13 @@ export function DiagnosticDrawer({
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     placeholder="Hỏi vặn lại bước biến đổi..."
-                    className="flex-1 rounded-xl border border-arena-border bg-arena-surface px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-arena-electric focus:outline-none"
+                    className="flex-1 rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs font-medium text-[#18181B] placeholder-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                   />
                   <button
                     type="submit"
                     disabled={!chatInput.trim() || isTutorThinking}
                     aria-label="Gửi câu hỏi cho gia sư"
-                    className="rounded-xl bg-arena-electric px-3 py-2 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
+                    className="rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-3 py-2 text-xs font-black text-white hover:brightness-110 disabled:opacity-50"
                   >
                     <Send className="h-3.5 w-3.5" />
                   </button>
@@ -409,18 +411,18 @@ export function DiagnosticDrawer({
               </div>
 
               {/* 4. Phục thù ngay (Instant Redemption) */}
-              <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/20 p-4">
+              <div className="rounded-2xl border-2 border-[#18181B] bg-[#ECFDF5] p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#065F46]">
                     <Swords className="h-4 w-4" />
-                    4. Phục thù ngay (Biến thể gỡ điểm)
+                    4. Phục thù ngay
                   </span>
                   <button
                     type="button"
                     disabled={isGeneratingVariant}
                     onClick={() => void handleTriggerRedemption()}
                     data-testid="instant-redemption-btn"
-                    className="inline-flex items-center gap-1.5 rounded-xl border-b-2 border-arena-emeraldDark bg-arena-emerald px-3 py-1.5 text-xs font-extrabold text-arena-canvas transition active:translate-y-0.5 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-[#FFBE0B] px-3 py-1.5 text-xs font-black text-[#18181B] shadow-tactile-sm transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50"
                   >
                     {isGeneratingVariant ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -432,16 +434,16 @@ export function DiagnosticDrawer({
                 </div>
 
                 {!redemptionVariant ? (
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs font-medium text-[#065F46]">
                     Sinh tức thì 1 câu biến thể cùng bản chất để bạn làm lại
-                    ngay tại chỗ và nhận <strong className="text-emerald-300">+80 XP</strong> gỡ điểm.
+                    ngay tại chỗ và nhận <strong className="font-black">+80 XP</strong> gỡ điểm.
                   </p>
                 ) : (
                   <div
                     data-testid="redemption-variant-box"
-                    className="mt-2 space-y-2.5 rounded-xl border border-arena-border bg-arena-canvas/80 p-3"
+                    className="mt-2 space-y-2.5 rounded-2xl border-2 border-[#18181B] bg-white p-3"
                   >
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase text-sky-300">
+                    <div className="flex items-center justify-between text-[10px] font-black uppercase text-[#2563EB]">
                       <span>
                         <Sparkles className="mr-1 inline h-3 w-3" />
                         Câu biến thể ({variantSource === 'ai' ? 'AI Biến Thể' : 'Demo Biến Thể'})
@@ -462,12 +464,12 @@ export function DiagnosticDrawer({
                           value={variantShortText}
                           onChange={(e) => setVariantShortText(e.target.value)}
                           placeholder="Nhập đáp án biến thể..."
-                          className="flex-1 rounded-lg border border-arena-border bg-arena-surface px-2.5 py-1.5 font-mono text-xs text-white"
+                          className="flex-1 rounded-xl border-2 border-[#18181B] bg-white px-2.5 py-1.5 font-mono text-xs text-[#18181B]"
                         />
                         <button
                           type="button"
                           onClick={() => void handleSubmitVariant()}
-                          className="rounded-lg bg-arena-emerald px-3 py-1.5 text-xs font-bold text-arena-canvas"
+                          className="rounded-xl border-2 border-[#18181B] bg-[#10B981] px-3 py-1.5 text-xs font-black text-[#18181B]"
                         >
                           Chấm
                         </button>
@@ -493,13 +495,13 @@ export function DiagnosticDrawer({
                                 }
                               }}
                               data-testid={`redemption-opt-${opt.id}`}
-                              className={`flex w-full items-start gap-2 rounded-lg border p-2 text-left text-xs transition ${
+                              className={`flex w-full items-start gap-2 rounded-xl border-2 border-[#18181B] p-2 text-left text-xs transition ${
                                 picked
-                                  ? 'border-arena-electric bg-arena-electric/20 text-white'
-                                  : 'border-arena-border bg-arena-surface text-slate-200 hover:border-slate-500'
+                                  ? 'bg-[#EFF6FF] text-[#18181B]'
+                                  : 'bg-[#FFFDF7] text-[#18181B] hover:bg-[#F4F4F5]'
                               }`}
                             >
-                              <span className="font-mono font-bold text-amber-300">
+                              <span className="font-mono font-black text-[#2563EB]">
                                 {opt.id}.
                               </span>
                               <div className="min-w-0 flex-1">
@@ -517,7 +519,7 @@ export function DiagnosticDrawer({
                             type="button"
                             disabled={variantSelectedIds.length === 0}
                             onClick={() => void handleSubmitVariant()}
-                            className="w-full rounded-lg bg-arena-emerald py-1.5 text-xs font-extrabold text-arena-canvas disabled:opacity-50"
+                            className="w-full rounded-xl border-2 border-[#18181B] bg-[#10B981] py-1.5 text-xs font-black text-[#18181B] disabled:opacity-50"
                           >
                             Kiểm tra biến thể
                           </button>
@@ -528,10 +530,10 @@ export function DiagnosticDrawer({
                     {variantResult ? (
                       <div
                         data-testid="redemption-result-msg"
-                        className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-bold ${
+                        className={`flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] px-2.5 py-2 text-xs font-black ${
                           variantResult.passed
-                            ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
-                            : 'border-rose-500/45 bg-rose-500/15 text-rose-200'
+                            ? 'bg-[#D1FAE5] text-[#065F46]'
+                            : 'bg-[#FFE4E6] text-[#9F1239]'
                         }`}
                       >
                         <CheckCircle2 className="h-4 w-4 shrink-0" />

@@ -1,7 +1,15 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import { createId } from '@/lib/utils/id';
 import confetti from 'canvas-confetti';
@@ -17,6 +25,10 @@ import {
   Swords,
 } from 'lucide-react';
 import { db, ensureUserStats } from '@/lib/db/dexie';
+import {
+  interleaveBossQuestions,
+  matchesSelectedTopic,
+} from '@/lib/engine/deckBuilder';
 import { evaluateAnswer } from '@/lib/math/answerEvaluator';
 import {
   getComboMultiplier,
@@ -30,21 +42,38 @@ import {
 } from '@/components/boss/BossHealthBar';
 import { PlayerShieldHud } from '@/components/boss/PlayerShieldHud';
 import { QuizCard } from '@/components/arena/QuizCard';
-import { PowerUpDock, type PowerUpCharges } from '@/components/arena/PowerUpDock';
+import {
+  PowerUpDock,
+  type PowerUpCharges,
+} from '@/components/arena/PowerUpDock';
 import { DiagnosticDrawer } from '@/components/arena/DiagnosticDrawer';
 import { InlineQuestionEditor } from '@/components/academic/InlineQuestionEditor';
 import { PdfSourceDrawer } from '@/components/academic/PdfSourceDrawer';
+import { DocumentChapterPicker } from '@/components/lobby/DocumentChapterPicker';
+import { QuestionFormatSelector } from '@/components/lobby/QuestionFormatSelector';
 import type {
+  DifficultyTier,
   OptionId,
   PowerUpType,
   QuestionRecord,
+  QuestionType,
   StudySessionRecord,
 } from '@/types/arena';
 
 const OPTION_KEYS: OptionId[] = ['A', 'B', 'C', 'D'];
 const MAX_SHIELDS = 3;
 
-export default function BossPage() {
+const BOSS_DIFFICULTIES: Array<{ tier: DifficultyTier; label: string }> = [
+  { tier: 1, label: 'Mức 1 · Nền tảng' },
+  { tier: 2, label: 'Mức 2 · Giải nhanh' },
+  { tier: 3, label: 'Mức 3 · Bẫy cuối kì' },
+];
+
+function BossBattleContent() {
+  const searchParams = useSearchParams();
+  const fromLobby = searchParams.get('from') === 'lobby';
+
+  const documents = useSafeLiveQuery(() => db.documents.toArray(), [], []);
   const allQuestionsRaw = useSafeLiveQuery(() => db.questions.toArray(), [], []);
   const allQuestions = useMemo(
     () => allQuestionsRaw.filter((q) => !q.parentQuestionId),
@@ -60,8 +89,22 @@ export default function BossPage() {
     () => new Map(topics.map((t) => [t.id, t.title])),
     [topics]
   );
+  const validTopicIds = useMemo(
+    () => new Set(topics.map((t) => t.id)),
+    [topics]
+  );
 
+  // Start with 0 files/chapters selected unless launched explicitly from /lobby?from=lobby
   const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>([]);
+  const [selectedDifficulties, setSelectedDifficulties] = useState<
+    DifficultyTier[]
+  >([2, 3]);
+  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([
+    'single_choice',
+    'multi_choice',
+    'short_answer',
+    'spot_the_error',
+  ]);
   const [initializedTopics, setInitializedTopics] = useState(false);
 
   const [phase, setPhase] = useState<'setup' | 'battle' | 'victory' | 'defeat'>(
@@ -105,33 +148,44 @@ export default function BossPage() {
   const questionStartRef = useRef<number>(0);
 
   useEffect(() => {
-    if (initializedTopics || topics.length === 0) return;
-    const saved = loadArenaLaunchConfig();
-    if (saved && saved.mode === 'boss' && saved.topicIds.length > 0) {
-      const validIds = saved.topicIds.filter((id) =>
-        topics.some((t) => t.id === id)
-      );
-      setSelectedTopicIds(
-        validIds.length > 0 ? validIds : topics.map((t) => t.id)
-      );
-    } else {
-      setSelectedTopicIds(topics.map((t) => t.id));
+    if (initializedTopics) return;
+    if (fromLobby) {
+      const saved = loadArenaLaunchConfig();
+      if (saved && saved.mode === 'boss') {
+        setSelectedTopicIds(saved.topicIds);
+        if (saved.questionTypes.length > 0) {
+          setSelectedTypes(saved.questionTypes);
+        }
+      }
     }
     setInitializedTopics(true);
-  }, [topics, initializedTopics]);
+  }, [fromLobby, initializedTopics]);
+
+  const bossTopicScoped = useMemo(() => {
+    if (selectedTopicIds.length === 0) return [];
+    return allQuestions.filter(
+      (q) =>
+        matchesSelectedTopic(q, selectedTopicIds, validTopicIds) &&
+        selectedDifficulties.includes(q.difficulty)
+    );
+  }, [allQuestions, selectedTopicIds, validTopicIds, selectedDifficulties]);
+
+  const formatCounts = useMemo<Record<QuestionType, number>>(() => {
+    const counts: Record<QuestionType, number> = {
+      single_choice: 0,
+      multi_choice: 0,
+      short_answer: 0,
+      spot_the_error: 0,
+    };
+    for (const q of bossTopicScoped) {
+      counts[q.type] = (counts[q.type] ?? 0) + 1;
+    }
+    return counts;
+  }, [bossTopicScoped]);
 
   const bossPool = useMemo(() => {
-    const tIds =
-      selectedTopicIds.length > 0
-        ? selectedTopicIds
-        : topics.map((t) => t.id);
-    const highTier = allQuestions.filter(
-      (q) => tIds.includes(q.topicId) && q.difficulty >= 2
-    );
-    return highTier.length > 0
-      ? highTier
-      : allQuestions.filter((q) => tIds.includes(q.topicId));
-  }, [allQuestions, selectedTopicIds, topics]);
+    return bossTopicScoped.filter((q) => selectedTypes.includes(q.type));
+  }, [bossTopicScoped, selectedTypes]);
 
   const deckQuestions = useMemo(() => {
     const map = new Map(allQuestions.map((q) => [q.id, q]));
@@ -145,11 +199,20 @@ export default function BossPage() {
       ? deckQuestions[currentIndex % deckQuestions.length]
       : null;
 
+  const toggleDifficulty = (tier: DifficultyTier) => {
+    soundEngine.playClick();
+    setSelectedDifficulties((prev) => {
+      if (prev.includes(tier)) {
+        return prev.length === 1 ? prev : prev.filter((t) => t !== tier);
+      }
+      return [...prev, tier];
+    });
+  };
+
   const startBossBattle = () => {
     if (bossPool.length === 0) return;
     soundEngine.playPowerUp();
-    // Ưu tiên câu Mức 3 lên trước để tăng độ kịch tính, sau đó Mức 2
-    const ordered = [...bossPool].sort((a, b) => b.difficulty - a.difficulty);
+    const ordered = interleaveBossQuestions(bossPool);
     const computedMaxHp = Math.min(900, Math.max(420, ordered.length * 95));
 
     setSessionId(createId('boss'));
@@ -292,10 +355,6 @@ export default function BossPage() {
         const nextShields = Math.max(0, shields - 1);
         setShields(nextShields);
         setIsDiagnosticOpen(true);
-
-        if (nextShields <= 0) {
-          // Vẫn mở DiagnosticDrawer để người học đọc lý do sai, rồi bấm Xem Tổng Kết
-        }
       }
     },
     [
@@ -402,7 +461,6 @@ export default function BossPage() {
     [currentQuestion, submitted, activePowerUps, charges]
   );
 
-  // Phím tắt trong Boss Battle
   useEffect(() => {
     if (phase !== 'battle') return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -473,87 +531,110 @@ export default function BossPage() {
 
   if (phase === 'setup') {
     return (
-      <div className="mx-auto max-w-3xl space-y-5">
-        <section className="rounded-2xl border border-arena-coral/45 bg-gradient-to-br from-arena-surface to-[#2A1527] p-6 shadow-arena-glow">
-          <div className="flex items-start gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-arena-coral/20 text-arena-coral">
-              <Skull className="h-7 w-7" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-extrabold text-white">
-                Đấu Trùm Cuối Kì (Final Boss Battle)
-              </h1>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300 sm:text-sm">
-                Tổng hợp toàn bộ câu hỏi Vận dụng &amp; Bẫy cuối kì (Mức 2 &amp; 3).
-                Bạn có <strong>3 Khiên bảo vệ</strong> — trả lời đúng để dồn
-                Combo sát thương hạ Boss trước khi hết khiên!
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-300">
-              <span>Chọn phạm vi chương tham chiến ({bossPool.length} câu):</span>
-              <button
-                type="button"
-                onClick={() => setSelectedTopicIds(topics.map((t) => t.id))}
-                className="text-sky-300 hover:underline"
-              >
-                Chọn tất cả
-              </button>
+      <div className="mx-auto max-w-5xl space-y-5">
+        <section className="rounded-3xl border-2 border-[#18181B] bg-[#FFF1F3] p-5 shadow-tactile sm:p-6">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-[#18181B] bg-[#F43F5E] text-white shadow-tactile-sm">
+                <Skull className="h-7 w-7" />
+              </div>
+              <div>
+                <h1 className="text-xl font-black text-[#18181B] sm:text-2xl">
+                  Đấu Trùm Cuối Kì (Final Boss Battle)
+                </h1>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-[#3F3F46] sm:text-sm">
+                  Bấm chọn từng tài liệu/chương muốn tham chiến &amp; trộn nhiều
+                  định dạng câu hỏi. Bạn có <strong>3 Khiên bảo vệ</strong> —
+                  trả lời đúng để dồn Combo sát thương hạ Boss!
+                </p>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {topics.map((t) => {
-                const checked = selectedTopicIds.includes(t.id);
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() =>
-                      setSelectedTopicIds((prev) =>
-                        prev.includes(t.id)
-                          ? prev.filter((id) => id !== t.id)
-                          : [...prev, t.id]
-                      )
-                    }
-                    className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs transition ${
-                      checked
-                        ? 'border-arena-coral bg-arena-coral/15 text-white'
-                        : 'border-arena-border bg-arena-canvas/60 text-slate-400'
-                    }`}
-                  >
-                    {checked ? (
-                      <CheckSquare className="h-4 w-4 shrink-0 text-arena-coral" />
-                    ) : (
-                      <Square className="h-4 w-4 shrink-0 text-slate-500" />
-                    )}
-                    <span className="line-clamp-1 font-semibold">{t.title}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-slate-300">
+            <div className="rounded-2xl border-2 border-[#18181B] bg-white px-4 py-2 text-xs font-extrabold text-[#18181B] shadow-tactile-sm">
               HP Trùm dự kiến:{' '}
-              <strong className="font-mono text-rose-300">
-                {Math.min(900, Math.max(420, bossPool.length * 95))} HP
+              <strong className="font-mono text-base font-black text-[#E11D48]">
+                {bossPool.length > 0
+                  ? `${Math.min(900, Math.max(420, bossPool.length * 95))} HP`
+                  : '0 HP'}
               </strong>
-            </span>
-            <button
-              type="button"
-              disabled={bossPool.length === 0}
-              onClick={startBossBattle}
-              data-testid="start-boss-btn"
-              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-coralDark bg-arena-coral px-6 py-3 text-sm font-extrabold text-white transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-50"
-            >
-              <Swords className="h-4 w-4" />
-              Vào Trận Đấu Trùm ({bossPool.length} câu)
-            </button>
+            </div>
           </div>
         </section>
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <section className="rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-6">
+            <DocumentChapterPicker
+              documents={documents}
+              topics={topics}
+              questions={allQuestions}
+              selectedTopicIds={selectedTopicIds}
+              onChangeSelected={setSelectedTopicIds}
+              accent="coral"
+              maxHeightClass="max-h-[400px]"
+            />
+          </section>
+
+          <section className="flex flex-col justify-between space-y-5 rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-6">
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <h2 className="text-sm font-black text-[#18181B]">
+                  2. Tầng Độ Khó Tham Chiến
+                </h2>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {BOSS_DIFFICULTIES.map((item) => {
+                    const active = selectedDifficulties.includes(item.tier);
+                    return (
+                      <button
+                        key={item.tier}
+                        type="button"
+                        onClick={() => toggleDifficulty(item.tier)}
+                        className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2.5 text-left text-xs font-extrabold transition ${
+                          active
+                            ? 'border-[#18181B] bg-[#FFE4E6] text-[#18181B] shadow-tactile-sm'
+                            : 'border-[#D4D4D8] bg-[#FFFDF7] text-[#52525B]'
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        {active ? (
+                          <CheckSquare className="h-4 w-4 shrink-0 text-[#F43F5E]" />
+                        ) : (
+                          <Square className="h-4 w-4 shrink-0 text-[#71717A]" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="border-t-2 border-[#18181B] pt-4">
+                <QuestionFormatSelector
+                  selectedTypes={selectedTypes}
+                  onChangeTypes={setSelectedTypes}
+                  formatCounts={formatCounts}
+                  totalMatchedCount={bossPool.length}
+                  hasSelectedTopics={selectedTopicIds.length > 0}
+                  accent="coral"
+                  heading="3. Chọn & Xen Kẽ Định Dạng Ra Đòn"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2 border-t-2 border-[#18181B] pt-4">
+              <button
+                type="button"
+                disabled={bossPool.length === 0}
+                onClick={startBossBattle}
+                data-testid="start-boss-btn"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#F43F5E] px-6 py-3.5 text-sm font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Swords className="h-4 w-4" />
+                {selectedTopicIds.length === 0
+                  ? 'Hãy chọn ít nhất 1 chương để thách đấu'
+                  : `Vào Trận Đấu Trùm (${bossPool.length} câu)`}
+              </button>
+            </div>
+          </section>
+        </div>
       </div>
     );
   }
@@ -563,13 +644,13 @@ export default function BossPage() {
     return (
       <div
         data-testid="boss-result-screen"
-        className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-arena-border bg-arena-surface p-6 text-center shadow-arena-glow"
+        className="mx-auto max-w-2xl space-y-5 rounded-3xl border-2 border-[#18181B] bg-white p-6 text-center shadow-tactile-lg"
       >
         <div
-          className={`mx-auto flex h-16 w-16 items-center justify-center rounded-2xl ${
+          className={`mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#18181B] shadow-tactile-sm ${
             isVictory
-              ? 'bg-arena-emerald/20 text-arena-emerald'
-              : 'bg-arena-coral/20 text-arena-coral'
+              ? 'bg-[#10B981] text-[#18181B]'
+              : 'bg-[#F43F5E] text-white'
           }`}
         >
           {isVictory ? (
@@ -579,33 +660,33 @@ export default function BossPage() {
           )}
         </div>
 
-        <h1 className="text-2xl font-extrabold text-white">
+        <h1 className="text-2xl font-black text-[#18181B]">
           {isVictory
             ? 'CHIẾN THẮNG! Đã Hạ Gục Trùm Cuối Kì!'
             : 'Vỡ Hết 3 Khiên — Cần Vá Lỗ Hổng Ngay!'}
         </h1>
-        <p className="text-xs text-slate-300">
+        <p className="text-xs font-medium text-[#52525B]">
           {isVictory
             ? 'Thưởng thêm +150 XP hạ Boss! Dữ liệu thành thạo đã cập nhật lên Bản đồ Nhiệt.'
             : 'Các câu bạn làm sai đã được lưu tự động vào Kho Lỗi Sai để ôn tập lại.'}
         </p>
 
         <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-xl border border-arena-border bg-arena-canvas p-3">
-            <div className="text-[11px] text-slate-400">Chính xác</div>
-            <div className="mt-1 font-mono text-lg font-extrabold text-emerald-300">
+          <div className="rounded-2xl border-2 border-[#18181B] bg-[#ECFDF5] p-3">
+            <div className="text-[11px] font-bold text-[#065F46]">Chính xác</div>
+            <div className="mt-1 font-mono text-lg font-black text-[#059669]">
               {correctCount}/{answeredCount}
             </div>
           </div>
-          <div className="rounded-xl border border-arena-border bg-arena-canvas p-3">
-            <div className="text-[11px] text-slate-400">Max Combo</div>
-            <div className="mt-1 font-mono text-lg font-extrabold text-arena-fire">
+          <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFF0E6] p-3">
+            <div className="text-[11px] font-bold text-[#EA580C]">Max Combo</div>
+            <div className="mt-1 font-mono text-lg font-black text-[#EA580C]">
               {maxCombo}
             </div>
           </div>
-          <div className="rounded-xl border border-arena-border bg-arena-canvas p-3">
-            <div className="text-[11px] text-slate-400">Điểm XP</div>
-            <div className="mt-1 font-mono text-lg font-extrabold text-amber-300">
+          <div className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] p-3">
+            <div className="text-[11px] font-bold text-[#854D0E]">Điểm XP</div>
+            <div className="mt-1 font-mono text-lg font-black text-[#18181B]">
               {score}
             </div>
           </div>
@@ -615,7 +696,7 @@ export default function BossPage() {
           {!isVictory ? (
             <Link
               href="/vault"
-              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-coralDark bg-arena-coral px-5 py-2.5 text-xs font-extrabold text-white"
+              className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#F43F5E] px-5 py-2.5 text-xs font-black text-white shadow-tactile-sm"
             >
               <ShieldAlert className="h-4 w-4" />
               Mở Kho Lỗi Sai &amp; Phục Thù
@@ -624,14 +705,14 @@ export default function BossPage() {
           <button
             type="button"
             onClick={startBossBattle}
-            className="inline-flex items-center gap-2 rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-5 py-2.5 text-xs font-extrabold text-white"
+            className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-5 py-2.5 text-xs font-black text-white shadow-tactile-sm"
           >
             <RotateCcw className="h-4 w-4" />
             Đánh Lại Trùm
           </button>
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-xl border border-arena-border bg-arena-elevated px-4 py-2.5 text-xs font-bold text-white"
+            className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile-sm"
           >
             Về Dashboard
           </Link>
@@ -662,9 +743,9 @@ export default function BossPage() {
         <button
           type="button"
           onClick={() => setIsEditorOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-arena-border bg-arena-surface px-3 py-3 text-xs font-bold text-slate-200 hover:border-arena-electric"
+          className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-[#18181B] bg-white px-3.5 py-3 text-xs font-black text-[#18181B] shadow-tactile-sm hover:bg-[#FEF3C7]"
         >
-          <Pencil className="h-3.5 w-3.5 text-sky-300" />
+          <Pencil className="h-3.5 w-3.5 text-[#2563EB]" />
           <span>Sửa (E)</span>
         </button>
       </div>
@@ -708,7 +789,7 @@ export default function BossPage() {
             type="button"
             onClick={handleNext}
             data-testid="boss-next-btn"
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-arena-electricDark bg-arena-electric px-6 py-3 text-sm font-extrabold text-white transition active:translate-y-0.5 sm:w-auto"
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-6 py-3 text-sm font-black text-white shadow-tactile transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:w-auto"
           >
             <span>
               {shields <= 0
@@ -754,5 +835,19 @@ export default function BossPage() {
         />
       ) : null}
     </div>
+  );
+}
+
+export default function BossPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="rounded-3xl border-2 border-[#18181B] bg-white p-8 text-center text-sm font-bold text-[#18181B]">
+          Đang tải Đấu Trùm Cuối Kì...
+        </div>
+      }
+    >
+      <BossBattleContent />
+    </Suspense>
   );
 }

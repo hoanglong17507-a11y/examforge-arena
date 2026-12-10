@@ -93,12 +93,12 @@ export function ModelSelectorCombobox({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor="default-model-select"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300"
+          className="inline-flex items-center gap-1.5 text-xs font-black text-[#18181B]"
         >
-          <Cpu className="h-3.5 w-3.5 text-arena-electric" />
+          <Cpu className="h-3.5 w-3.5 text-[#2563EB]" />
           <span>Model AI sử dụng</span>
           {isLoading ? (
-            <span className="inline-flex items-center gap-1 rounded-md bg-arena-electric/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#18181B] bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-black text-[#1D4ED8]">
               <Loader2 className="h-3 w-3 animate-spin" />
               Đang quét...
             </span>
@@ -106,11 +106,11 @@ export function ModelSelectorCombobox({
         </label>
 
         {!hasApiKey ? (
-          <span className="text-[11px] font-medium text-amber-300">
+          <span className="text-[11px] font-bold text-[#B45309]">
             Nhập API Key để tự động tải danh sách model khả dụng
           </span>
         ) : models.length > 0 ? (
-          <span className="font-mono text-[11px] text-emerald-300">
+          <span className="font-mono text-[11px] font-bold text-[#059669]">
             {models.length} model khả dụng
           </span>
         ) : null}
@@ -130,7 +130,7 @@ export function ModelSelectorCombobox({
                 }
                 placeholder="Nhập mã model (VD: gemini-3.5-flash-lite)"
                 data-testid="manual-model-input"
-                className="min-h-[42px] w-full rounded-xl border border-arena-electric bg-arena-canvas px-3 py-2 font-mono text-xs text-white focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 font-mono text-xs text-[#18181B] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               />
               <button
                 type="button"
@@ -138,7 +138,7 @@ export function ModelSelectorCombobox({
                   setManualMode(false);
                   setIsOpen(true);
                 }}
-                className="min-h-[42px] shrink-0 rounded-xl border border-arena-border bg-arena-elevated px-2.5 text-[11px] font-bold text-sky-200 hover:border-arena-electric"
+                className="min-h-[42px] shrink-0 rounded-xl border-2 border-[#18181B] bg-[#EFF6FF] px-2.5 text-[11px] font-black text-[#1D4ED8] hover:bg-[#DBEAFE]"
               >
                 Chọn từ list
               </button>
@@ -150,28 +150,28 @@ export function ModelSelectorCombobox({
               onClick={() => setIsOpen((prev) => !prev)}
               aria-expanded={isOpen}
               data-testid="model-combobox-trigger"
-              className="flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl border border-arena-border bg-arena-canvas px-3 py-2 text-left transition hover:border-arena-electric focus:border-arena-electric focus:outline-none"
+              className="flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-left transition hover:bg-[#FFFDF7] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="truncate text-xs font-bold text-white">
+                  <span className="truncate text-xs font-extrabold text-[#18181B]">
                     {activeModel?.displayName ?? (value || 'Chọn model...')}
                   </span>
                   {activeModel?.tierBadge ? (
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      className={`rounded border border-[#18181B] px-1.5 py-0.5 text-[10px] font-black ${
                         activeModel.isRecommended
-                          ? 'bg-emerald-500/20 text-emerald-300'
+                          ? 'bg-[#D1FAE5] text-[#065F46]'
                           : activeModel.isExperimental
-                            ? 'bg-amber-500/20 text-amber-300'
-                            : 'bg-sky-500/20 text-sky-200'
+                            ? 'bg-[#FEF3C7] text-[#92400E]'
+                            : 'bg-[#EFF6FF] text-[#1D4ED8]'
                       }`}
                     >
                       {activeModel.tierBadge}
                     </span>
                   ) : null}
                 </div>
-                <div className="truncate font-mono text-[11px] text-slate-400">
+                <div className="truncate font-mono text-[11px] text-[#52525B]">
                   {value || 'Chưa chọn model'}
                   {activeModel?.contextBadge
                     ? ` · ${activeModel.contextBadge}`
@@ -179,8 +179,8 @@ export function ModelSelectorCombobox({
                 </div>
               </div>
               <ChevronDown
-                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
-                  isOpen ? 'rotate-180 text-white' : ''
+                className={`h-4 w-4 shrink-0 text-[#52525B] transition-transform ${
+                  isOpen ? 'rotate-180 text-[#18181B]' : ''
                 }`}
               />
             </button>
@@ -190,11 +190,11 @@ export function ModelSelectorCombobox({
           {isOpen && !manualMode ? (
             <div
               data-testid="model-combobox-dropdown"
-              className="absolute left-0 right-0 z-50 mt-1.5 overflow-hidden rounded-2xl border border-arena-border bg-[#0F172A] shadow-2xl"
+              className="absolute left-0 right-0 z-50 mt-1.5 overflow-hidden rounded-2xl border-2 border-[#18181B] bg-white shadow-tactile-lg"
             >
-              <div className="border-b border-arena-border bg-arena-canvas/80 p-2">
+              <div className="border-b-2 border-[#18181B] bg-[#FFFDF7] p-2">
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#52525B]" />
                   <input
                     ref={searchInputRef}
                     type="text"
@@ -202,14 +202,14 @@ export function ModelSelectorCombobox({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm nhanh model (VD: flash-lite, pro, 3.5)..."
                     data-testid="model-search-input"
-                    className="w-full rounded-lg border border-arena-border bg-arena-surface py-1.5 pl-8 pr-3 text-xs text-white placeholder-slate-500 focus:border-arena-electric focus:outline-none"
+                    className="w-full rounded-lg border-2 border-[#18181B] bg-white py-1.5 pl-8 pr-3 text-xs text-[#18181B] placeholder-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                   />
                 </div>
               </div>
 
               <div className="max-h-60 overflow-y-auto p-1.5">
                 {filteredModels.length === 0 ? (
-                  <div className="px-3 py-4 text-center text-xs text-slate-400">
+                  <div className="px-3 py-4 text-center text-xs text-[#52525B]">
                     Không có model nào khớp &quot;{searchQuery}&quot;.
                   </div>
                 ) : (
@@ -226,23 +226,23 @@ export function ModelSelectorCombobox({
                         data-testid={`model-option-${m.id}`}
                         className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition ${
                           selected
-                            ? 'bg-arena-electric/25 text-white'
-                            : 'text-slate-200 hover:bg-arena-elevated'
+                            ? 'border-2 border-[#18181B] bg-[#EFF6FF] text-[#18181B]'
+                            : 'text-[#18181B] hover:bg-[#F4F4F5]'
                         }`}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate text-xs font-bold text-white">
+                            <span className="truncate text-xs font-extrabold text-[#18181B]">
                               {m.displayName}
                             </span>
                             {m.tierBadge ? (
                               <span
-                                className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                className={`inline-flex items-center gap-0.5 rounded border border-[#18181B] px-1.5 py-0.5 text-[10px] font-black ${
                                   m.isRecommended
-                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    ? 'bg-[#D1FAE5] text-[#065F46]'
                                     : m.isExperimental
-                                      ? 'bg-amber-500/20 text-amber-300'
-                                      : 'bg-sky-500/20 text-sky-200'
+                                      ? 'bg-[#FEF3C7] text-[#92400E]'
+                                      : 'bg-[#EFF6FF] text-[#1D4ED8]'
                                 }`}
                               >
                                 {m.isRecommended ? (
@@ -252,18 +252,18 @@ export function ModelSelectorCombobox({
                               </span>
                             ) : null}
                             {m.contextBadge ? (
-                              <span className="rounded bg-arena-canvas px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                              <span className="rounded border border-[#D4D4D8] bg-[#FFFDF7] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#52525B]">
                                 {m.contextBadge}
                               </span>
                             ) : null}
                           </div>
-                          <div className="truncate font-mono text-[11px] text-slate-400">
+                          <div className="truncate font-mono text-[11px] text-[#52525B]">
                             {m.id}
                           </div>
                         </div>
 
                         {selected ? (
-                          <Check className="h-4 w-4 shrink-0 text-arena-emerald" />
+                          <Check className="h-4 w-4 shrink-0 text-[#059669]" />
                         ) : null}
                       </button>
                     );
@@ -271,7 +271,7 @@ export function ModelSelectorCombobox({
                 )}
               </div>
 
-              <div className="border-t border-arena-border bg-arena-canvas/90 p-1.5">
+              <div className="border-t-2 border-[#18181B] bg-[#FFFDF7] p-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -279,7 +279,7 @@ export function ModelSelectorCombobox({
                     setIsOpen(false);
                   }}
                   data-testid="manual-model-toggle-btn"
-                  className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-sky-300 hover:bg-arena-elevated"
+                  className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-black text-[#2563EB] hover:bg-[#EFF6FF]"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   Tự nhập mã model thủ công...
@@ -297,7 +297,7 @@ export function ModelSelectorCombobox({
             onClick={onRefresh}
             title="Quét lại danh sách model từ API"
             data-testid="refresh-models-btn"
-            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-arena-border bg-arena-canvas px-3 text-xs font-bold text-slate-200 transition hover:border-arena-electric hover:text-white disabled:opacity-45"
+            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-white px-3 text-xs font-black text-[#18181B] shadow-tactile-sm transition hover:bg-[#F4F4F5] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-45"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`}
@@ -310,7 +310,7 @@ export function ModelSelectorCombobox({
             disabled={isTesting || !value.trim()}
             onClick={onTestModel}
             data-testid="test-model-btn"
-            className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-400/45 bg-sky-500/15 px-3 text-xs font-bold text-sky-200 transition hover:bg-sky-500/25 disabled:opacity-45 sm:flex-initial"
+            className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 border-[#18181B] bg-[#EFF6FF] px-3 text-xs font-black text-[#1D4ED8] shadow-tactile-sm transition hover:bg-[#DBEAFE] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-45 sm:flex-initial"
           >
             {isTesting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -324,28 +324,28 @@ export function ModelSelectorCombobox({
 
       {/* Discovery warning / note */}
       {discoveryNote ? (
-        <p className="text-[11px] text-amber-300">{discoveryNote}</p>
+        <p className="text-[11px] font-semibold text-[#B45309]">{discoveryNote}</p>
       ) : null}
 
       {/* Quick Test Result Feedback */}
       {testResult ? (
         <div
           data-testid="model-test-result"
-          className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+          className={`flex items-start gap-2 rounded-xl border-2 border-[#18181B] px-3 py-2 text-xs ${
             testResult.ok
-              ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-200'
-              : 'border-rose-500/45 bg-rose-500/10 text-rose-200'
+              ? 'bg-[#D1FAE5] text-[#065F46]'
+              : 'bg-[#FFE4E6] text-[#9F1239]'
           }`}
         >
           {testResult.ok ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
           ) : (
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E11D48]" />
           )}
           <div>
-            <div className="font-semibold">{testResult.message}</div>
+            <div className="font-bold">{testResult.message}</div>
             {testResult.suggestion ? (
-              <div className="mt-0.5 text-[11px] text-amber-200">
+              <div className="mt-0.5 text-[11px] font-medium text-[#18181B]">
                 {testResult.suggestion}
               </div>
             ) : null}

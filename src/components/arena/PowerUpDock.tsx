@@ -68,7 +68,7 @@ export function PowerUpDock({
       charges: charges.fifty_fifty,
       enabled: canFifty,
       active: activeThisQuestion.includes('fifty_fifty'),
-      activeClass: 'border-rose-400 bg-rose-500/20 text-rose-200',
+      activeClass: 'border-[#18181B] bg-[#FFE4E6] text-[#BE123C]',
     },
     {
       type: 'hint',
@@ -78,7 +78,7 @@ export function PowerUpDock({
       charges: charges.hint,
       enabled: canHint,
       active: activeThisQuestion.includes('hint'),
-      activeClass: 'border-amber-400 bg-amber-500/20 text-amber-200',
+      activeClass: 'border-[#18181B] bg-[#FEF9C3] text-[#854D0E]',
     },
     {
       type: 'freeze',
@@ -87,7 +87,7 @@ export function PowerUpDock({
       charges: charges.freeze,
       enabled: canFreeze,
       active: activeThisQuestion.includes('freeze'),
-      activeClass: 'border-cyan-400 bg-cyan-500/20 text-cyan-200',
+      activeClass: 'border-[#18181B] bg-[#E0F2FE] text-[#0369A1]',
     },
     {
       type: 'double',
@@ -96,14 +96,14 @@ export function PowerUpDock({
       charges: charges.double,
       enabled: canDouble,
       active: activeThisQuestion.includes('double'),
-      activeClass: 'border-emerald-400 bg-emerald-500/20 text-emerald-200',
+      activeClass: 'border-[#18181B] bg-[#D1FAE5] text-[#065F46]',
     },
   ];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-arena-border bg-arena-surface p-3">
-      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400">
-        <ShieldAlert className="h-4 w-4 text-arena-amber" />
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#18181B] bg-white p-3 shadow-tactile-sm">
+      <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#18181B]">
+        <ShieldAlert className="h-4 w-4 text-[#EA580C]" />
         Thẻ Quyền Năng:
       </span>
 
@@ -117,22 +117,22 @@ export function PowerUpDock({
               disabled={!item.enabled}
               onClick={() => onUsePowerUp(item.type)}
               data-testid={`powerup-${item.type}`}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition ${
                 item.active
                   ? item.activeClass
                   : item.enabled
-                    ? 'border-arena-border bg-arena-elevated text-white hover:border-arena-electric'
-                    : 'border-arena-border/50 bg-arena-canvas/50 text-slate-500 opacity-55'
+                    ? 'border-[#18181B] bg-[#FFFDF7] text-[#18181B] shadow-tactile-sm hover:bg-[#EFF6FF] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none'
+                    : 'border-[#D4D4D8] bg-[#F4F4F5] text-[#71717A] opacity-60'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
               <span>{item.label}</span>
               {item.shortcut ? (
-                <kbd className="rounded bg-black/30 px-1 font-mono text-[10px]">
+                <kbd className="rounded border border-[#18181B]/30 bg-white px-1 font-mono text-[10px]">
                   {item.shortcut}
                 </kbd>
               ) : null}
-              <span className="rounded-full bg-black/30 px-1.5 py-0.5 font-mono text-[10px]">
+              <span className="rounded-full border border-[#18181B]/30 bg-white px-1.5 py-0.5 font-mono text-[10px] font-black text-[#18181B]">
                 {item.charges}
               </span>
             </button>

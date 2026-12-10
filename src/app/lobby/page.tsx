@@ -7,8 +7,6 @@ import {
   Brain,
   CheckSquare,
   Clock,
-  Flame,
-  Layers,
   ShieldAlert,
   Skull,
   Sparkles,
@@ -18,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
+import { matchesSelectedTopic } from '@/lib/engine/deckBuilder';
 import {
   buildSrsRescueQueue,
   getDaysUntilExam,
@@ -27,37 +26,13 @@ import {
   type ArenaPaceMode,
 } from '@/lib/engine/sessionConfig';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import { DocumentChapterPicker } from '@/components/lobby/DocumentChapterPicker';
+import { QuestionFormatSelector } from '@/components/lobby/QuestionFormatSelector';
 import type {
   ArenaMode,
   DifficultyTier,
   QuestionType,
-  TopicPriorityTag,
 } from '@/types/arena';
-
-const PRIORITY_BADGE: Record<
-  TopicPriorityTag,
-  { label: string; className: string }
-> = {
-  core: {
-    label: 'Cốt lõi',
-    className: 'bg-violet-500/15 text-violet-200 border-violet-400/35',
-  },
-  high_yield: {
-    label: 'Hay ra thi',
-    className: 'bg-amber-500/15 text-amber-200 border-amber-400/35',
-  },
-  trap_heavy: {
-    label: 'Bẫy dễ sai',
-    className: 'bg-rose-500/15 text-rose-200 border-rose-400/35',
-  },
-};
-
-const ALL_TYPES: Array<{ id: QuestionType; label: string }> = [
-  { id: 'single_choice', label: '1 Đáp án' },
-  { id: 'multi_choice', label: 'Nhiều đáp án' },
-  { id: 'short_answer', label: 'Điền kết quả' },
-  { id: 'spot_the_error', label: 'Tìm bước sai' },
-];
 
 const DIFFICULTY_META: Array<{
   tier: DifficultyTier;
@@ -72,6 +47,7 @@ const DIFFICULTY_META: Array<{
 function LobbyContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const focusMode = searchParams.get('focus');
 
   const documents = useSafeLiveQuery(() => db.documents.toArray(), [], []);
   const topics = useSafeLiveQuery(
@@ -101,6 +77,7 @@ function LobbyContent() {
     [questions, attempts, activeMistakes, topics]
   );
 
+  // Start with ZERO files/chapters selected unless explicitly navigated from /library?topics=...
   const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>([]);
   const [initializedFromQuery, setInitializedFromQuery] = useState(false);
   const [selectedDifficulties, setSelectedDifficulties] = useState<
@@ -124,50 +101,59 @@ function LobbyContent() {
         .split(',')
         .map((s) => s.trim())
         .filter((id) => topics.some((t) => t.id === id));
-      setSelectedTopicIds(
-        requested.length > 0 ? requested : topics.map((t) => t.id)
-      );
-    } else {
-      setSelectedTopicIds(topics.map((t) => t.id));
+      setSelectedTopicIds(requested);
     }
     setInitializedFromQuery(true);
   }, [topics, searchParams, initializedFromQuery]);
 
-  const effectiveTopicIds = useMemo(() => {
-    if (selectedTopicIds.length > 0) return selectedTopicIds;
-    return topics.map((t) => t.id);
-  }, [selectedTopicIds, topics]);
+  const validTopicIds = useMemo(
+    () => new Set(topics.map((t) => t.id)),
+    [topics]
+  );
 
-  const matchedQuestions = useMemo(() => {
+  // Questions matching selected files/chapters + difficulty + Feynman (before format filter)
+  const topicScopedQuestions = useMemo(() => {
+    if (selectedTopicIds.length === 0) return [];
     return questions.filter((q) => {
-      const topicOk = effectiveTopicIds.includes(q.topicId);
+      const topicOk = matchesSelectedTopic(q, selectedTopicIds, validTopicIds);
       const diffOk = selectedDifficulties.includes(q.difficulty);
-      const typeOk = selectedTypes.includes(q.type);
       const feynmanOk = !feynmanOnly || q.isFeynmanCheck;
-      return topicOk && diffOk && typeOk && feynmanOk;
+      return topicOk && diffOk && feynmanOk;
     });
   }, [
     questions,
-    effectiveTopicIds,
+    selectedTopicIds,
+    validTopicIds,
     selectedDifficulties,
-    selectedTypes,
     feynmanOnly,
   ]);
 
-  const bossQuestionsCount = useMemo(() => {
-    return questions.filter(
-      (q) => effectiveTopicIds.includes(q.topicId) && q.difficulty >= 2
-    ).length;
-  }, [questions, effectiveTopicIds]);
+  const formatCounts = useMemo<Record<QuestionType, number>>(() => {
+    const counts: Record<QuestionType, number> = {
+      single_choice: 0,
+      multi_choice: 0,
+      short_answer: 0,
+      spot_the_error: 0,
+    };
+    for (const q of topicScopedQuestions) {
+      counts[q.type] = (counts[q.type] ?? 0) + 1;
+    }
+    return counts;
+  }, [topicScopedQuestions]);
 
-  const toggleTopic = (topicId: string) => {
-    soundEngine.playClick();
-    setSelectedTopicIds((prev) =>
-      prev.includes(topicId)
-        ? prev.filter((id) => id !== topicId)
-        : [...prev, topicId]
-    );
-  };
+  const matchedQuestions = useMemo(() => {
+    return topicScopedQuestions.filter((q) => selectedTypes.includes(q.type));
+  }, [topicScopedQuestions, selectedTypes]);
+
+  const bossQuestionsCount = useMemo(() => {
+    if (selectedTopicIds.length === 0) return 0;
+    return questions.filter(
+      (q) =>
+        matchesSelectedTopic(q, selectedTopicIds, validTopicIds) &&
+        q.difficulty >= 2 &&
+        selectedTypes.includes(q.type)
+    ).length;
+  }, [questions, selectedTopicIds, validTopicIds, selectedTypes]);
 
   const toggleDifficulty = (tier: DifficultyTier) => {
     soundEngine.playClick();
@@ -179,25 +165,14 @@ function LobbyContent() {
     });
   };
 
-  const toggleType = (type: QuestionType) => {
-    soundEngine.playClick();
-    setSelectedTypes((prev) => {
-      if (prev.includes(type)) {
-        return prev.length === 1 ? prev : prev.filter((t) => t !== type);
-      }
-      return [...prev, type];
-    });
-  };
-
   const launchMode = (mode: ArenaMode) => {
     soundEngine.playPowerUp();
     saveArenaLaunchConfig({
       mode,
       pace: mode === 'sudden_death' ? 'exam_pressure' : pace,
       secondsPerQuestion,
-      topicIds: effectiveTopicIds,
-      difficulties:
-        mode === 'boss' ? [2, 3] : selectedDifficulties,
+      topicIds: selectedTopicIds,
+      difficulties: mode === 'boss' ? [2, 3] : selectedDifficulties,
       questionTypes: selectedTypes,
       feynmanOnly,
       questionIds:
@@ -208,146 +183,76 @@ function LobbyContent() {
     });
 
     if (mode === 'boss') {
-      router.push('/boss');
+      router.push('/boss?from=lobby');
       return;
     }
     router.push(`/arena?mode=${mode}`);
   };
 
+  const hasSelection = selectedTopicIds.length > 0;
+
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-arena-border bg-arena-surface p-5">
+      <section className="rounded-3xl border-2 border-[#18181B] bg-[#EFF6FF] p-5 shadow-tactile">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-arena-amber/15 text-arena-amber">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-[#18181B] bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm">
               <Swords className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl font-extrabold text-white sm:text-2xl">
-                Sảnh Chọn Chế Độ & Bộ Lọc Tri Thức
+              <h1 className="text-xl font-black text-[#18181B] sm:text-2xl">
+                Sảnh Chọn Chế Độ &amp; Bộ Lọc Tri Thức
               </h1>
-              <p className="text-xs text-slate-300 sm:text-sm">
-                Trộn chương mục, chọn tầng độ khó và nhịp độ trước khi bước vào
-                đấu trường tốc độ cao.
+              <p className="text-xs font-medium text-[#3F3F46] sm:text-sm">
+                Bấm mở từng tài liệu để chọn chương muốn ôn, trộn nhiều định
+                dạng câu hỏi xen kẽ nhau rồi bước vào Đấu trường, Sinh tồn 90s
+                hoặc Đấu Trùm.
               </p>
             </div>
           </div>
-          <div className="rounded-xl border border-arena-electric/40 bg-arena-electric/15 px-3.5 py-2 text-xs font-bold text-sky-200">
+          <div className="rounded-2xl border-2 border-[#18181B] bg-white px-4 py-2 text-xs font-extrabold text-[#18181B] shadow-tactile-sm">
             Khớp bộ lọc:{' '}
             <span
               data-testid="lobby-matched-count"
-              className="font-mono text-base text-white"
+              className={`font-mono text-base font-black ${
+                matchedQuestions.length > 0
+                  ? 'text-[#2563EB]'
+                  : 'text-[#E11D48]'
+              }`}
             >
               {matchedQuestions.length}
             </span>{' '}
             câu hỏi
           </div>
         </div>
+
+        {focusMode === 'sudden_death' ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] px-3.5 py-2 text-xs font-black text-[#854D0E]">
+            <Zap className="h-4 w-4 text-[#EA580C]" />
+            <span>
+              Đang chuẩn bị cho <strong>Sinh Tồn Tốc Độ (90s)</strong>: hãy
+              chọn file/chương &amp; định dạng muốn trộn ở dưới rồi bấm{' '}
+              <strong>&quot;Vào Đường Đua 90s&quot;</strong>!
+            </span>
+          </div>
+        ) : null}
       </section>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left Column: Knowledge Filters */}
-        <section className="space-y-5 rounded-2xl border border-arena-border bg-arena-surface p-5 lg:col-span-5">
-          {/* Topic selection */}
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="inline-flex items-center gap-1.5 text-sm font-bold text-white">
-                <Layers className="h-4 w-4 text-arena-electric" />
-                1. Chọn Chương / Chủ Đề
-              </h2>
-              <div className="flex gap-1.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setSelectedTopicIds(topics.map((t) => t.id))}
-                  className="rounded-md border border-arena-border bg-arena-canvas px-2 py-1 font-semibold text-slate-200 hover:border-arena-electric"
-                >
-                  Tất cả
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedTopicIds(
-                      topics
-                        .filter((t) => t.priorityTag === 'high_yield')
-                        .map((t) => t.id)
-                    )
-                  }
-                  className="rounded-md border border-amber-400/35 bg-amber-500/10 px-2 py-1 font-semibold text-amber-200"
-                >
-                  Hay ra thi
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedTopicIds(
-                      topics
-                        .filter((t) => t.priorityTag === 'trap_heavy')
-                        .map((t) => t.id)
-                    )
-                  }
-                  className="rounded-md border border-rose-400/35 bg-rose-500/10 px-2 py-1 font-semibold text-rose-200"
-                >
-                  Bẫy dễ sai
-                </button>
-              </div>
-            </div>
-
-            <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
-              {documents.map((doc) => {
-                const docTopics = topics.filter((t) => t.documentId === doc.id);
-                if (docTopics.length === 0) return null;
-                return (
-                  <div key={doc.id} className="space-y-1.5">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      {doc.title}
-                    </div>
-                    {docTopics.map((topic) => {
-                      const checked = selectedTopicIds.includes(topic.id);
-                      const badge = PRIORITY_BADGE[topic.priorityTag];
-                      const count = questions.filter(
-                        (q) => q.topicId === topic.id
-                      ).length;
-                      return (
-                        <button
-                          key={topic.id}
-                          type="button"
-                          onClick={() => toggleTopic(topic.id)}
-                          className={`flex w-full items-start justify-between gap-2 rounded-xl border p-2.5 text-left text-xs transition ${
-                            checked
-                              ? 'border-arena-electric bg-arena-elevated text-white'
-                              : 'border-arena-border bg-arena-canvas/60 text-slate-300 hover:border-slate-500'
-                          }`}
-                        >
-                          <div className="flex items-start gap-2">
-                            {checked ? (
-                              <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-arena-electric" />
-                            ) : (
-                              <Square className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-                            )}
-                            <div>
-                              <div className="font-semibold">{topic.title}</div>
-                              <span
-                                className={`mt-1 inline-block rounded border px-1.5 py-0.5 text-[10px] font-bold ${badge.className}`}
-                              >
-                                {badge.label}
-                              </span>
-                            </div>
-                          </div>
-                          <span className="shrink-0 font-mono text-[11px] text-slate-400">
-                            {count} câu
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+        {/* Left Column: File -> Chapter Picker + Difficulties + Multi-Format Interleaving */}
+        <section className="space-y-5 rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-5">
+          <DocumentChapterPicker
+            documents={documents}
+            topics={topics}
+            questions={questions}
+            selectedTopicIds={selectedTopicIds}
+            onChangeSelected={setSelectedTopicIds}
+            accent="blue"
+          />
 
           {/* Difficulty Tiers */}
-          <div className="space-y-2">
-            <h2 className="text-sm font-bold text-white">
+          <div className="space-y-2 border-t-2 border-[#18181B] pt-4">
+            <h2 className="text-sm font-black text-[#18181B]">
               2. Tầng Độ Khó Mục Tiêu
             </h2>
             <div className="space-y-1.5">
@@ -358,20 +263,22 @@ function LobbyContent() {
                     key={item.tier}
                     type="button"
                     onClick={() => toggleDifficulty(item.tier)}
-                    className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition ${
+                    className={`flex w-full items-center justify-between rounded-2xl border-2 px-3 py-2 text-left text-xs transition ${
                       active
-                        ? 'border-arena-emerald bg-arena-emerald/10 text-white'
-                        : 'border-arena-border bg-arena-canvas/60 text-slate-400'
+                        ? 'border-[#18181B] bg-[#D1FAE5] text-[#18181B]'
+                        : 'border-[#D4D4D8] bg-[#FFFDF7] text-[#52525B]'
                     }`}
                   >
                     <div>
-                      <div className="font-bold">{item.title}</div>
-                      <div className="text-[11px] opacity-80">{item.desc}</div>
+                      <div className="font-extrabold">{item.title}</div>
+                      <div className="text-[11px] font-medium opacity-85">
+                        {item.desc}
+                      </div>
                     </div>
                     {active ? (
-                      <CheckSquare className="h-4 w-4 shrink-0 text-arena-emerald" />
+                      <CheckSquare className="h-4 w-4 shrink-0 text-[#059669]" />
                     ) : (
-                      <Square className="h-4 w-4 shrink-0 text-slate-500" />
+                      <Square className="h-4 w-4 shrink-0 text-[#71717A]" />
                     )}
                   </button>
                 );
@@ -379,41 +286,28 @@ function LobbyContent() {
             </div>
           </div>
 
-          {/* Question Formats + Feynman Toggle */}
-          <div className="space-y-2.5">
-            <h2 className="text-sm font-bold text-white">
-              3. Định Dạng Câu Hỏi
-            </h2>
-            <div className="grid grid-cols-2 gap-2">
-              {ALL_TYPES.map((t) => {
-                const active = selectedTypes.includes(t.id);
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => toggleType(t.id)}
-                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                      active
-                        ? 'border-arena-electric bg-arena-electric/15 text-white'
-                        : 'border-arena-border bg-arena-canvas/60 text-slate-400'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                );
-              })}
-            </div>
+          {/* Multi-Format Question Selector (Interleaving) */}
+          <div className="space-y-2.5 border-t-2 border-[#18181B] pt-4">
+            <QuestionFormatSelector
+              selectedTypes={selectedTypes}
+              onChangeTypes={setSelectedTypes}
+              formatCounts={formatCounts}
+              totalMatchedCount={matchedQuestions.length}
+              hasSelectedTopics={hasSelection}
+              accent="blue"
+              heading="3. Chọn & Xen Kẽ Nhiều Định Dạng"
+            />
 
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-arena-border bg-arena-canvas/60 p-2.5 text-xs text-slate-200">
+            <label className="flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-2.5 text-xs font-bold text-[#18181B]">
               <input
                 type="checkbox"
                 checked={feynmanOnly}
                 onChange={(e) => setFeynmanOnly(e.target.checked)}
-                className="h-4 w-4 accent-arena-emerald"
+                className="h-4 w-4 accent-[#10B981]"
               />
               <span>
                 Chỉ lọc câu hỏi định tính{' '}
-                <strong className="text-emerald-300">Feynman Intuition</strong>
+                <strong className="text-[#059669]">Feynman Intuition</strong>
               </span>
             </label>
           </div>
@@ -422,8 +316,8 @@ function LobbyContent() {
         {/* Right Column: Pace + 4 Arena Modes */}
         <section className="space-y-4 lg:col-span-7">
           {/* Pace selector */}
-          <div className="rounded-2xl border border-arena-border bg-arena-surface p-5">
-            <h2 className="mb-3 text-sm font-bold text-white">
+          <div className="rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile">
+            <h2 className="mb-3 text-sm font-black text-[#18181B]">
               Nhịp Độ Thi Đấu (cho Đấu Trường Tiêu Chuẩn)
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -433,19 +327,19 @@ function LobbyContent() {
                   soundEngine.playClick();
                   setPace('exam_pressure');
                 }}
-                className={`rounded-xl border p-3.5 text-left transition ${
+                className={`rounded-2xl border-2 p-3.5 text-left transition ${
                   pace === 'exam_pressure'
-                    ? 'border-arena-coral bg-arena-coral/15 text-white'
-                    : 'border-arena-border bg-arena-canvas/60 text-slate-300'
+                    ? 'border-[#18181B] bg-[#FFF1F3] text-[#18181B] shadow-tactile-sm'
+                    : 'border-[#D4D4D8] bg-[#FFFDF7] text-[#52525B]'
                 }`}
               >
-                <div className="mb-1 flex items-center gap-2 text-sm font-bold">
-                  <Timer className="h-4 w-4 text-arena-coral" />
+                <div className="mb-1 flex items-center gap-2 text-sm font-black">
+                  <Timer className="h-4 w-4 text-[#F43F5E]" />
                   Áp lực phòng thi
                 </div>
-                <p className="text-xs text-slate-300">
+                <p className="text-xs font-medium text-[#3F3F46]">
                   Đếm ngược từng câu ({secondsPerQuestion}s), cộng thưởng tốc độ
-                  & đẩy chuỗi Combo.
+                  &amp; đẩy chuỗi Combo.
                 </p>
               </button>
 
@@ -455,17 +349,17 @@ function LobbyContent() {
                   soundEngine.playClick();
                   setPace('deep_reflection');
                 }}
-                className={`rounded-xl border p-3.5 text-left transition ${
+                className={`rounded-2xl border-2 p-3.5 text-left transition ${
                   pace === 'deep_reflection'
-                    ? 'border-arena-emerald bg-arena-emerald/15 text-white'
-                    : 'border-arena-border bg-arena-canvas/60 text-slate-300'
+                    ? 'border-[#18181B] bg-[#ECFDF5] text-[#18181B] shadow-tactile-sm'
+                    : 'border-[#D4D4D8] bg-[#FFFDF7] text-[#52525B]'
                 }`}
               >
-                <div className="mb-1 flex items-center gap-2 text-sm font-bold">
-                  <Brain className="h-4 w-4 text-arena-emerald" />
+                <div className="mb-1 flex items-center gap-2 text-sm font-black">
+                  <Brain className="h-4 w-4 text-[#059669]" />
                   Suy ngẫm sâu
                 </div>
-                <p className="text-xs text-slate-300">
+                <p className="text-xs font-medium text-[#3F3F46]">
                   Không giới hạn thời gian — thoải mái đặt bút biến đổi tích
                   phân, vẽ sơ đồ.
                 </p>
@@ -474,17 +368,19 @@ function LobbyContent() {
 
             {pace === 'exam_pressure' ? (
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                <Clock className="h-3.5 w-3.5 text-slate-400" />
-                <span className="text-slate-300">Thời lượng mỗi câu:</span>
+                <Clock className="h-3.5 w-3.5 text-[#52525B]" />
+                <span className="font-bold text-[#18181B]">
+                  Thời lượng mỗi câu:
+                </span>
                 {[30, 45, 60, 90].map((sec) => (
                   <button
                     key={sec}
                     type="button"
                     onClick={() => setSecondsPerQuestion(sec)}
-                    className={`rounded-lg px-2.5 py-1 font-mono font-bold ${
+                    className={`rounded-xl border-2 border-[#18181B] px-2.5 py-1 font-mono font-black ${
                       secondsPerQuestion === sec
-                        ? 'bg-arena-coral text-white'
-                        : 'border border-arena-border bg-arena-canvas text-slate-300'
+                        ? 'bg-[#F43F5E] text-white'
+                        : 'bg-[#FFFDF7] text-[#18181B]'
                     }`}
                   >
                     {sec}s
@@ -497,92 +393,107 @@ function LobbyContent() {
           {/* 4 Game Mode Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {/* Mode 1: Standard Quizizz Arena */}
-            <div className="flex flex-col justify-between rounded-2xl border border-arena-electric/45 bg-gradient-to-br from-arena-surface to-[#162344] p-5">
+            <div className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#EFF6FF] p-5 shadow-tactile">
               <div>
-                <div className="mb-2 inline-flex items-center gap-1.5 rounded-lg bg-arena-electric/20 px-2.5 py-1 text-xs font-bold text-sky-300">
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-white px-2.5 py-0.5 text-xs font-black text-[#1D4ED8]">
                   <Sparkles className="h-3.5 w-3.5" />
                   Đấu Trường Quizizz
                 </div>
-                <h3 className="text-lg font-extrabold text-white">
+                <h3 className="text-lg font-black text-[#18181B]">
                   Đấu Trường Tiêu Chuẩn
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                  4 thẻ màu 3D, Combo Fire Aura nhân điểm x5, 4 Power-ups chiến
-                  thuật và Ngăn Chẩn Đoán 2 Chiều ngay khi sai.
+                <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#3F3F46]">
+                  Xen kẽ các định dạng bạn đã chọn, Combo Fire Aura nhân điểm
+                  x5, 4 Power-ups chiến thuật &amp; Sửa lỗi 2 chiều.
                 </p>
               </div>
               <button
                 type="button"
                 disabled={matchedQuestions.length === 0}
                 onClick={() => launchMode('standard')}
-                className="mt-4 w-full rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-4 py-3 text-sm font-extrabold text-white transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-50"
+                data-testid="launch-standard-btn"
+                className="mt-4 w-full rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-3 text-sm font-black text-white shadow-tactile-sm transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Bắt Đầu Đấu ({matchedQuestions.length} câu)
+                {!hasSelection
+                  ? 'Chọn chương để Đấu Trường'
+                  : `Bắt Đầu Đấu (${matchedQuestions.length} câu)`}
               </button>
             </div>
 
             {/* Mode 2: Sudden Death Sprint 90s */}
-            <div className="flex flex-col justify-between rounded-2xl border border-amber-500/45 bg-gradient-to-br from-arena-surface to-[#2B2214] p-5">
+            <div
+              className={`flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#FEF9C3] p-5 shadow-tactile ${
+                focusMode === 'sudden_death'
+                  ? 'ring-4 ring-[#F59E0B]'
+                  : ''
+              }`}
+            >
               <div>
-                <div className="mb-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-500/20 px-2.5 py-1 text-xs font-bold text-amber-300">
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-white px-2.5 py-0.5 text-xs font-black text-[#92400E]">
                   <Zap className="h-3.5 w-3.5" />
                   Phản xạ 90 giây
                 </div>
-                <h3 className="text-lg font-extrabold text-white">
+                <h3 className="text-lg font-black text-[#18181B]">
                   Sinh Tồn Tốc Độ (90s)
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                  Chạy đua với đồng hồ tổng 90 giây: trả lời đúng cộng +3s, sai
-                  trừ -5s và ngắt chuỗi Combo. Đo tốc độ câu/phút!
+                <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#3F3F46]">
+                  Chạy đua với đồng hồ tổng 90 giây theo đúng chương &amp; dạng
+                  câu đã chọn: đúng +3s, sai -5s và ngắt chuỗi Combo.
                 </p>
               </div>
               <button
                 type="button"
                 disabled={matchedQuestions.length === 0}
                 onClick={() => launchMode('sudden_death')}
-                className="mt-4 w-full rounded-xl border-b-4 border-arena-amberDark bg-arena-amber px-4 py-3 text-sm font-extrabold text-arena-canvas transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-50"
+                data-testid="launch-sudden-death-btn"
+                className="mt-4 w-full rounded-2xl border-2 border-[#18181B] bg-[#FFBE0B] px-4 py-3 text-sm font-black text-[#18181B] shadow-tactile-sm transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Vào Đường Đua 90s
+                {!hasSelection
+                  ? 'Chọn chương để Sinh Tồn 90s'
+                  : `Vào Đường Đua 90s (${matchedQuestions.length} câu)`}
               </button>
             </div>
 
             {/* Mode 3: Final Boss Battle */}
-            <div className="flex flex-col justify-between rounded-2xl border border-arena-coral/45 bg-gradient-to-br from-arena-surface to-[#2D1526] p-5">
+            <div className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#FFF1F3] p-5 shadow-tactile">
               <div>
-                <div className="mb-2 inline-flex items-center gap-1.5 rounded-lg bg-arena-coral/20 px-2.5 py-1 text-xs font-bold text-rose-300">
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-white px-2.5 py-0.5 text-xs font-black text-[#BE123C]">
                   <Skull className="h-3.5 w-3.5" />
                   RPG Vận dụng cao
                 </div>
-                <h3 className="text-lg font-extrabold text-white">
+                <h3 className="text-lg font-black text-[#18181B]">
                   Đấu Trùm Cuối Kì
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                  Gom toàn bộ câu Mức 2 &amp; Mức 3 ({bossQuestionsCount} câu).
-                  Đúng gây sát thương chí mạng theo Combo; sai vỡ 1 trong 3 Khiên!
+                <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#3F3F46]">
+                  Gom câu Mức 2 &amp; Mức 3 trong các chương &amp; định dạng đã
+                  chọn ({bossQuestionsCount} câu). Đúng gây sát thương Combo; sai vỡ Khiên!
                 </p>
               </div>
               <button
                 type="button"
                 disabled={bossQuestionsCount === 0}
                 onClick={() => launchMode('boss')}
-                className="mt-4 w-full rounded-xl border-b-4 border-arena-coralDark bg-arena-coral px-4 py-3 text-sm font-extrabold text-white transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-50"
+                data-testid="launch-boss-from-lobby-btn"
+                className="mt-4 w-full rounded-2xl border-2 border-[#18181B] bg-[#F43F5E] px-4 py-3 text-sm font-black text-white shadow-tactile-sm transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Thách Đấu Boss ({bossQuestionsCount} câu)
+                {!hasSelection
+                  ? 'Chọn chương để Đấu Trùm'
+                  : `Thách Đấu Boss (${bossQuestionsCount} câu)`}
               </button>
             </div>
 
             {/* Mode 4: Redemption Round */}
-            <div className="flex flex-col justify-between rounded-2xl border border-arena-emerald/45 bg-gradient-to-br from-arena-surface to-[#122926] p-5">
+            <div className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#ECFDF5] p-5 shadow-tactile">
               <div>
-                <div className="mb-2 inline-flex items-center gap-1.5 rounded-lg bg-arena-emerald/20 px-2.5 py-1 text-xs font-bold text-emerald-300">
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-white px-2.5 py-0.5 text-xs font-black text-[#065F46]">
                   <ShieldAlert className="h-3.5 w-3.5" />
                   SRS &amp; Ôn Gấp
                   {daysUntilExam !== null ? ` · Còn ${daysUntilExam} ngày` : ''}
                 </div>
-                <h3 className="text-lg font-extrabold text-white">
+                <h3 className="text-lg font-black text-[#18181B]">
                   Cứu Nguy Sát Ngày Thi
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#3F3F46]">
                   Ưu tiên câu đến hạn SRS, câu sai nhiều lần và câu phản xạ chậm
                   (&gt;18s) để dứt điểm lỗ hổng trước giờ thi.
                 </p>
@@ -591,7 +502,7 @@ function LobbyContent() {
                 type="button"
                 disabled={srsRescueItems.length === 0}
                 onClick={() => launchMode('redemption')}
-                className="mt-4 w-full rounded-xl border-b-4 border-arena-emeraldDark bg-arena-emerald px-4 py-3 text-sm font-extrabold text-arena-canvas transition hover:brightness-105 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-4 w-full rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-3 text-sm font-black text-[#18181B] shadow-tactile-sm transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {activeMistakes.length > 0
                   ? `Ôn Gấp ${srsRescueItems.length} Câu (${activeMistakes.length} lỗi)`
@@ -609,7 +520,7 @@ export default function LobbyPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-2xl border border-arena-border bg-arena-surface p-8 text-center text-sm text-slate-300">
+        <div className="rounded-3xl border-2 border-[#18181B] bg-white p-8 text-center text-sm font-bold text-[#18181B]">
           Đang tải Sảnh Chọn Chế Độ...
         </div>
       }

@@ -21,9 +21,9 @@ export function PlayerShieldHud({
   const multiplier = getComboMultiplier(combo);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-arena-border bg-arena-surface px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#18181B] bg-white px-4 py-3 shadow-tactile-sm">
       <div className="flex items-center gap-2">
-        <span className="text-xs font-bold text-slate-300">Khiên bảo vệ:</span>
+        <span className="text-xs font-black text-[#18181B]">Khiên bảo vệ:</span>
         <div
           data-testid="player-shields"
           className="flex items-center gap-1.5"
@@ -35,10 +35,10 @@ export function PlayerShieldHud({
                 key={idx}
                 initial={false}
                 animate={{ scale: intact ? 1 : 0.88, opacity: intact ? 1 : 0.45 }}
-                className={`flex h-8 w-8 items-center justify-center rounded-xl border ${
+                className={`flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#18181B] ${
                   intact
-                    ? 'border-arena-emerald/60 bg-arena-emerald/15 text-arena-emerald'
-                    : 'border-rose-500/40 bg-rose-950/40 text-rose-400'
+                    ? 'bg-[#D1FAE5] text-[#059669]'
+                    : 'bg-[#FFE4E6] text-[#E11D48]'
                 }`}
               >
                 {intact ? (
@@ -50,23 +50,23 @@ export function PlayerShieldHud({
             );
           })}
         </div>
-        <span className="font-mono text-xs font-bold text-slate-300">
+        <span className="font-mono text-xs font-black text-[#52525B]">
           ({shields}/{maxShields})
         </span>
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2">
         <span
-          className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1 text-xs font-extrabold ${
+          className={`inline-flex items-center gap-1 rounded-xl border-2 border-[#18181B] px-3 py-1 text-xs font-black ${
             combo >= 2
-              ? 'border-arena-fire/60 bg-arena-fire/20 text-amber-200'
-              : 'border-arena-border bg-arena-canvas text-slate-300'
+              ? 'bg-[#FFF0E6] text-[#EA580C]'
+              : 'bg-[#FFFDF7] text-[#52525B]'
           }`}
         >
-          <Flame className="h-3.5 w-3.5 text-arena-fire" />
+          <Flame className="h-3.5 w-3.5 fill-current text-[#EA580C]" />
           Combo {combo} ({multiplier}x DMG)
         </span>
-        <span className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-1 font-mono text-xs font-extrabold text-amber-200">
+        <span className="rounded-xl border-2 border-[#18181B] bg-[#FEF9C3] px-3 py-1 font-mono text-xs font-black text-[#854D0E]">
           {score} XP
         </span>
       </div>

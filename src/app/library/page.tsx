@@ -21,12 +21,15 @@ import {
   type IngestionProgress,
   type IngestionResumeState,
 } from '@/lib/ai/ingestionPipeline';
-import { getActiveProviderProfile } from '@/lib/settings/aiProviders';
 import { useArena } from '@/components/providers/ArenaProvider';
 import { soundEngine } from '@/lib/audio/soundEngine';
 
 export default function LibraryPage() {
-  const { hasApiKey, openSettingsModal } = useArena();
+  const {
+    hasApiKey,
+    activeProvider: activeProfile,
+    openSettingsModal,
+  } = useArena();
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [questionsPerChunk, setQuestionsPerChunk] = useState<number>(6);
@@ -46,7 +49,6 @@ export default function LibraryPage() {
   } | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
-  const activeProfile = getActiveProviderProfile();
 
   const handleAddFiles = (incoming: File[]) => {
     soundEngine.playClick();
@@ -152,17 +154,17 @@ export default function LibraryPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <section className="rounded-2xl border border-arena-border bg-arena-surface p-5">
+      <section className="rounded-3xl border-2 border-[#18181B] bg-[#EFF6FF] p-5 shadow-tactile">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-arena-electric/15 text-arena-electric">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-[#18181B] bg-[#2563EB] text-white shadow-tactile-sm">
               <BookOpen className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl font-extrabold text-white sm:text-2xl">
+              <h1 className="text-xl font-black text-[#18181B] sm:text-2xl">
                 Thư Viện Tài Liệu &amp; Smart Study Ingestion
               </h1>
-              <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
+              <p className="text-xs font-medium leading-relaxed text-[#3F3F46] sm:text-sm">
                 Cắt thông minh PDF dài ~100 trang theo cụm 10 trang gối đầu 1
                 trang (giữ nguyên hình vẽ/công thức) cho Gemini hoặc Vision API.
               </p>
@@ -172,10 +174,10 @@ export default function LibraryPage() {
           <button
             type="button"
             onClick={() => openSettingsModal('api')}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-[#18181B] px-3 py-1.5 text-xs font-black shadow-tactile-sm ${
               hasApiKey
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                : 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+                ? 'bg-[#D1FAE5] text-[#065F46]'
+                : 'bg-[#FFBE0B] text-[#18181B]'
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
@@ -186,8 +188,8 @@ export default function LibraryPage() {
 
       {/* Ingestion Studio */}
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="rounded-2xl border border-arena-border bg-arena-surface p-5 lg:col-span-7">
-          <h2 className="mb-3 text-base font-bold text-white">
+        <div className="rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-7">
+          <h2 className="mb-3 text-base font-black text-[#18181B]">
             1. Nạp Tài Liệu Đa Phương Thức
           </h2>
           <DropzoneUploader
@@ -199,30 +201,30 @@ export default function LibraryPage() {
           />
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl border border-arena-border bg-arena-surface p-5 lg:col-span-5">
+        <div className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-5">
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <Cpu className="h-5 w-5 text-arena-amber" />
-              <h2 className="text-base font-bold text-white">
+              <Cpu className="h-5 w-5 text-[#D97706]" />
+              <h2 className="text-base font-black text-[#18181B]">
                 2. Cấu Hình Bóc Tách &amp; Sinh Đề
               </h2>
             </div>
 
-            <div className="rounded-xl border border-arena-border bg-arena-canvas/70 p-3 text-xs">
+            <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-3 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Cổng AI đang kích hoạt:</span>
+                <span className="font-bold text-[#52525B]">Cổng AI đang kích hoạt:</span>
                 <button
                   type="button"
                   onClick={() => openSettingsModal('api')}
-                  className="font-bold text-sky-300 hover:underline"
+                  className="font-black text-[#2563EB] hover:underline"
                 >
                   Đổi API / Key Pool
                 </button>
               </div>
-              <div className="mt-1 font-bold text-white">
+              <div className="mt-1 font-black text-[#18181B]">
                 {activeProfile.label}
               </div>
-              <div className="font-mono text-[11px] text-slate-400">
+              <div className="font-mono text-[11px] font-medium text-[#52525B]">
                 {activeProfile.kind === 'gemini_native'
                   ? 'Gemini Native PDF/Vision'
                   : `${activeProfile.baseUrl} (Vision PNG)`}{' '}
@@ -231,9 +233,9 @@ export default function LibraryPage() {
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-300">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-extrabold text-[#18181B]">
                 <span>Mật độ câu hỏi / cụm trang (10 trang/cụm)</span>
-                <span className="shrink-0 whitespace-nowrap font-mono text-sky-300">
+                <span className="shrink-0 whitespace-nowrap font-mono font-black text-[#2563EB]">
                   {questionsPerChunk} câu / cụm
                 </span>
               </div>
@@ -245,20 +247,20 @@ export default function LibraryPage() {
                 value={questionsPerChunk}
                 disabled={isProcessing}
                 onChange={(e) => setQuestionsPerChunk(Number(e.target.value))}
-                className="w-full accent-arena-electric"
+                className="w-full accent-[#2563EB]"
               />
             </div>
 
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-arena-border bg-arena-canvas/60 p-3 text-xs">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-3 text-xs">
               <input
                 type="checkbox"
                 checked={includeFeynmanChecks}
                 disabled={isProcessing}
                 onChange={(e) => setIncludeFeynmanChecks(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-arena-emerald"
+                className="mt-0.5 h-4 w-4 accent-[#10B981]"
               />
-              <span className="text-slate-200">
-                <strong>Kèm câu hỏi &quot;Hiểu Bản Chất&quot; (Feynman Check):</strong>{' '}
+              <span className="font-medium text-[#18181B]">
+                <strong className="font-black">Kèm câu hỏi &quot;Hiểu Bản Chất&quot; (Feynman Check):</strong>{' '}
                 Chèn câu định tính về xu hướng biến thiên khi tham số thay đổi.
               </span>
             </label>
@@ -269,7 +271,7 @@ export default function LibraryPage() {
               type="button"
               disabled={selectedFiles.length === 0 || isProcessing}
               onClick={() => void executeIngestion()}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border-b-4 border-arena-emeraldDark bg-arena-emerald px-4 py-3 text-sm font-extrabold text-arena-canvas transition hover:brightness-105 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-3 text-sm font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
               {isProcessing
@@ -281,7 +283,7 @@ export default function LibraryPage() {
                 type="button"
                 disabled={isProcessing}
                 onClick={() => void executeIngestion(resumeState)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3 py-2 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#18181B] bg-[#FEF3C7] px-3 py-2 text-xs font-black text-[#92400E] hover:bg-[#FDE68A]"
               >
                 Tiếp tục xử lý từ điểm tạm dừng
               </button>
@@ -301,23 +303,23 @@ export default function LibraryPage() {
       {/* Feedback Banner */}
       {banner ? (
         <div
-          className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center ${
+          className={`flex flex-col justify-between gap-3 rounded-3xl border-2 border-[#18181B] p-4 shadow-tactile-sm sm:flex-row sm:items-center ${
             banner.type === 'success'
-              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100'
+              ? 'bg-[#D1FAE5] text-[#065F46]'
               : banner.type === 'missing_key' || banner.type === 'warning'
-                ? 'border-amber-500/45 bg-amber-500/15 text-amber-100'
-                : 'border-rose-500/45 bg-rose-500/15 text-rose-100'
+                ? 'bg-[#FEF3C7] text-[#92400E]'
+                : 'bg-[#FFE4E6] text-[#9F1239]'
           }`}
         >
           <div className="flex items-start gap-2.5">
             {banner.type === 'success' ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#059669]" />
             ) : (
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]" />
             )}
             <div>
-              <p className="text-sm font-bold">{banner.title}</p>
-              <p className="mt-0.5 text-xs opacity-90">{banner.detail}</p>
+              <p className="text-sm font-black">{banner.title}</p>
+              <p className="mt-0.5 text-xs font-medium opacity-95">{banner.detail}</p>
             </div>
           </div>
 
@@ -326,14 +328,14 @@ export default function LibraryPage() {
               <button
                 type="button"
                 onClick={() => openSettingsModal('api')}
-                className="inline-flex items-center gap-1.5 rounded-xl border-b-4 border-arena-amberDark bg-arena-amber px-3.5 py-2 text-xs font-extrabold text-arena-canvas"
+                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-[#FFBE0B] px-3.5 py-2 text-xs font-black text-[#18181B] shadow-tactile-sm"
               >
                 <KeyRound className="h-3.5 w-3.5" />
                 Mở Cài đặt Key
               </button>
               <Link
                 href="/lobby"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-arena-border bg-arena-surface px-3.5 py-2 text-xs font-bold text-white hover:border-arena-electric"
+                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-white px-3.5 py-2 text-xs font-black text-[#18181B] shadow-tactile-sm hover:bg-[#EFF6FF]"
               >
                 <Swords className="h-3.5 w-3.5" />
                 Chơi Demo ngay

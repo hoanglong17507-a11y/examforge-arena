@@ -4,8 +4,8 @@
   "description": "Đấu trường ôn thi đại học tốc độ cao với AI đa phương thức, KaTeX chuẩn xác và đồng bộ đám mây.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0B1020",
-  "theme_color": "#0B1020",
+  "background_color": "#FFFDF7",
+  "theme_color": "#FFFDF7",
   "orientation": "portrait-primary",
   "icons": [
     {

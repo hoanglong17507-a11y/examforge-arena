@@ -26,23 +26,23 @@ const OPTION_STYLES: Record<
   }
 > = {
   A: {
-    base: 'bg-arena-coral border-arena-coralDark text-white',
-    keyBadge: 'bg-black/25 text-white border-white/25',
+    base: 'bg-[#FFF1F3] border-[#18181B] border-b-[#E11D48] text-[#18181B]',
+    keyBadge: 'bg-[#F43F5E] text-white border-[#18181B]',
     shortcutNumber: '1',
   },
   B: {
-    base: 'bg-arena-electric border-arena-electricDark text-white',
-    keyBadge: 'bg-black/25 text-white border-white/25',
+    base: 'bg-[#EFF6FF] border-[#18181B] border-b-[#1D4ED8] text-[#18181B]',
+    keyBadge: 'bg-[#2563EB] text-white border-[#18181B]',
     shortcutNumber: '2',
   },
   C: {
-    base: 'bg-arena-amber border-arena-amberDark text-[#0B1020]',
-    keyBadge: 'bg-[#0B1020]/15 text-[#0B1020] border-[#0B1020]/25',
+    base: 'bg-[#FFFBEB] border-[#18181B] border-b-[#D97706] text-[#18181B]',
+    keyBadge: 'bg-[#F59E0B] text-[#18181B] border-[#18181B]',
     shortcutNumber: '3',
   },
   D: {
-    base: 'bg-arena-emerald border-arena-emeraldDark text-[#0B1020]',
-    keyBadge: 'bg-[#0B1020]/15 text-[#0B1020] border-[#0B1020]/25',
+    base: 'bg-[#ECFDF5] border-[#18181B] border-b-[#059669] text-[#18181B]',
+    keyBadge: 'bg-[#10B981] text-[#18181B] border-[#18181B]',
     shortcutNumber: '4',
   },
 };
@@ -57,12 +57,10 @@ export function QuizizzOptionGrid({
   onToggleOption,
   onSubmitMulti,
 }: QuizizzOptionGridProps) {
-  const isDarkText = (id: OptionId) => id === 'C' || id === 'D';
-
   return (
     <div className="space-y-3">
       <div
-        className={`grid gap-3 ${
+        className={`grid gap-3.5 ${
           type === 'spot_the_error'
             ? 'grid-cols-1'
             : 'grid-cols-1 md:grid-cols-2'
@@ -74,17 +72,20 @@ export function QuizizzOptionGrid({
           const isSelected = selectedIds.includes(opt.id);
           const isCorrect = correctIds.includes(opt.id);
 
-          let ringClass = '';
+          let cardClass = `${style.base} border-2 border-b-[5px] hover:-translate-y-0.5`;
           if (submitted) {
             if (isCorrect) {
-              ringClass = 'ring-4 ring-emerald-300 brightness-105';
+              cardClass =
+                'bg-[#D1FAE5] border-2 border-[#18181B] border-b-[5px] border-b-[#059669] ring-2 ring-[#10B981] text-[#18181B]';
             } else if (isSelected && !isCorrect) {
-              ringClass = 'ring-4 ring-rose-300 opacity-90';
+              cardClass =
+                'bg-[#FFE4E6] border-2 border-[#18181B] border-b-[5px] border-b-[#E11D48] ring-2 ring-[#F43F5E] text-[#18181B]';
             } else {
-              ringClass = 'opacity-45';
+              cardClass =
+                'bg-white border-2 border-[#D4D4D8] border-b-[4px] border-b-[#D4D4D8] text-[#52525B] opacity-55';
             }
           } else if (isSelected) {
-            ringClass = 'ring-4 ring-white shadow-xl';
+            cardClass = `${style.base} border-2 border-b-[5px] ring-4 ring-[#2563EB]/40 shadow-tactile-sm`;
           }
 
           return (
@@ -95,26 +96,18 @@ export function QuizizzOptionGrid({
               whileTap={!submitted && !isEliminated ? { scale: 0.98 } : undefined}
               onClick={() => onToggleOption(opt.id)}
               data-testid={`option-${opt.id}`}
-              className={`group relative flex min-h-[56px] w-full items-start gap-3 rounded-2xl border-b-4 p-4 text-left transition active:translate-y-1 disabled:cursor-default disabled:active:translate-y-0 ${
-                style.base
-              } ${ringClass} ${
-                isEliminated ? 'pointer-events-none opacity-20 line-through' : ''
+              className={`group relative flex min-h-[60px] w-full items-start gap-3 rounded-2xl p-4 text-left transition active:translate-y-[2px] disabled:cursor-default disabled:active:translate-y-0 ${cardClass} ${
+                isEliminated ? 'pointer-events-none opacity-25 line-through' : ''
               }`}
             >
               <div
-                className={`flex shrink-0 items-center gap-1 rounded-xl border px-2.5 py-1 font-mono text-xs font-extrabold ${style.keyBadge}`}
+                className={`flex shrink-0 items-center gap-1 rounded-xl border-2 px-2.5 py-1 font-mono text-xs font-black ${style.keyBadge}`}
               >
                 <span>{opt.id}</span>
-                <span className="opacity-65">· {style.shortcutNumber}</span>
+                <span className="opacity-75">· {style.shortcutNumber}</span>
               </div>
 
-              <div
-                className={`min-w-0 flex-1 text-sm font-semibold ${
-                  isDarkText(opt.id)
-                    ? '[&_.academic-markdown]:text-[#0B1020] [&_strong]:text-[#0B1020]'
-                    : '[&_.academic-markdown]:text-white'
-                }`}
-              >
+              <div className="min-w-0 flex-1 text-sm font-semibold text-[#18181B]">
                 <AcademicMarkdown
                   content={opt.contentLatex}
                   showWarningBadge={false}
@@ -124,17 +117,9 @@ export function QuizizzOptionGrid({
               {submitted ? (
                 <div className="shrink-0 pt-0.5">
                   {isCorrect ? (
-                    <CheckCircle2
-                      className={`h-5 w-5 ${
-                        isDarkText(opt.id) ? 'text-[#0B1020]' : 'text-white'
-                      }`}
-                    />
+                    <CheckCircle2 className="h-5 w-5 text-[#059669]" />
                   ) : isSelected ? (
-                    <XCircle
-                      className={`h-5 w-5 ${
-                        isDarkText(opt.id) ? 'text-[#0B1020]' : 'text-white'
-                      }`}
-                    />
+                    <XCircle className="h-5 w-5 text-[#E11D48]" />
                   ) : null}
                 </div>
               ) : null}
@@ -144,10 +129,10 @@ export function QuizizzOptionGrid({
       </div>
 
       {type === 'multi_choice' && !submitted ? (
-        <div className="flex items-center justify-between rounded-xl border border-arena-border bg-arena-surface/80 px-4 py-2.5">
-          <span className="text-xs text-slate-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-4 py-2.5">
+          <span className="text-xs font-bold text-[#52525B]">
             Đã chọn{' '}
-            <strong className="font-mono text-white">
+            <strong className="font-mono text-[#18181B]">
               {selectedIds.length}
             </strong>{' '}
             phương án (câu hỏi nhiều đáp án đúng)
@@ -156,7 +141,7 @@ export function QuizizzOptionGrid({
             type="button"
             disabled={selectedIds.length === 0}
             onClick={onSubmitMulti}
-            className="rounded-xl border-b-4 border-arena-electricDark bg-arena-electric px-4 py-2 text-xs font-extrabold text-white transition active:translate-y-0.5 disabled:opacity-50"
+            className="rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2 text-xs font-black text-white shadow-tactile-sm transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50"
           >
             Chốt Đáp Án (Enter)
           </button>

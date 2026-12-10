@@ -2,8 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import 'katex/dist/katex.min.css';
 import './globals.css';
 import { ArenaProvider } from '@/components/providers/ArenaProvider';
-import { TopFocusBar } from '@/components/layout/TopFocusBar';
-import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
+import { AppShell } from '@/components/layout/AppShell';
 
 export const metadata: Metadata = {
   title: 'ExamForge Arena — Đấu Trường Ôn Thi Cuối Kì Đại Học',
@@ -18,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0B1020',
+  themeColor: '#FFFDF7',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -30,14 +29,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className="dark">
-      <body className="bg-arena-canvas font-sans text-slate-100 antialiased">
+    <html lang="vi">
+      <body className="bg-arena-canvas font-sans text-[#18181B] antialiased">
         <ArenaProvider>
-          <TopFocusBar />
-          <main className="mx-auto w-full max-w-7xl px-3 py-5 pb-24 sm:px-5 md:py-6 md:pb-8">
-            {children}
-          </main>
-          <MobileBottomNav />
+          <AppShell>{children}</AppShell>
         </ArenaProvider>
       </body>
     </html>
