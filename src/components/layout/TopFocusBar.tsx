@@ -27,6 +27,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { db, incrementPomodoroCount } from '@/lib/db/dexie';
+import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import { useArena } from '@/components/providers/ArenaProvider';
@@ -52,6 +53,7 @@ export function TopFocusBar() {
   const pathname = usePathname();
   const {
     hasApiKey,
+    activeProvider,
     openSettingsModal,
     isMuted,
     toggleMute,
@@ -78,23 +80,27 @@ export function TopFocusBar() {
   useEffect(() => {
     if (!isRunning) return;
     const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setIsRunning(false);
-          soundEngine.playPomodoroDone();
-          if (pomodoroPhase === 'focus') {
-            void incrementPomodoroCount();
-          }
-          const nextPhase = pomodoroPhase === 'focus' ? 'break' : 'focus';
-          setPomodoroPhase(nextPhase);
-          return nextPhase === 'focus' ? FOCUS_DURATION_SEC : BREAK_DURATION_SEC;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [isRunning, pomodoroPhase]);
+  }, [isRunning]);
+
+  useEffect(() => {
+    if (!isRunning || secondsLeft > 0) return;
+    setIsRunning(false);
+    soundEngine.playPomodoroDone();
+    if (pomodoroPhase === 'focus') {
+      void incrementPomodoroCount().then(() => {
+        scheduleBackgroundCloudSync();
+      });
+    }
+    const nextPhase = pomodoroPhase === 'focus' ? 'break' : 'focus';
+    setPomodoroPhase(nextPhase);
+    setSecondsLeft(
+      nextPhase === 'focus' ? FOCUS_DURATION_SEC : BREAK_DURATION_SEC
+    );
+  }, [isRunning, secondsLeft, pomodoroPhase]);
 
   const switchPhase = (phase: 'focus' | 'break') => {
     soundEngine.playClick();
@@ -122,8 +128,8 @@ export function TopFocusBar() {
 
   return (
     <header className="no-print sticky top-0 z-40 border-b-2 border-[#18181B] bg-white">
-      {/* Desktop Header (>= md) */}
-      <div className="mx-auto hidden max-w-7xl items-center justify-between gap-2 px-3 py-2 md:flex">
+      {/* Desktop Header (>= lg) */}
+      <div className="mx-auto hidden max-w-7xl items-center justify-between gap-2 px-3 py-2 lg:flex">
         <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
           <Link
             href="/"
@@ -132,7 +138,7 @@ export function TopFocusBar() {
             <div className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#F59E0B] shadow-tactile-sm">
               <Zap className="h-4 w-4 text-[#18181B]" />
             </div>
-            <div className="leading-tight">
+            <div className="hidden leading-tight xl:block">
               <span className="block text-sm font-black tracking-tight text-[#18181B]">
                 ExamForge
               </span>
@@ -189,7 +195,7 @@ export function TopFocusBar() {
                 switchPhase(pomodoroPhase === 'focus' ? 'break' : 'focus')
               }
               title="Chuyển chế độ Focus 25m / Nghỉ 5m"
-              className={`rounded-lg border border-[#18181B] px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+              className={`hidden rounded-lg border border-[#18181B] px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider xl:inline-block ${
                 pomodoroPhase === 'focus'
                   ? 'bg-[#FFE4E6] text-[#BE123C]'
                   : 'bg-[#D1FAE5] text-[#065F46]'
@@ -315,13 +321,20 @@ export function TopFocusBar() {
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
-            <span>{hasApiKey ? 'Gemini Ready' : 'Demo Mode'}</span>
+            <span className="hidden xl:inline">
+              {hasApiKey
+                ? activeProvider.kind === 'gemini_native'
+                  ? 'Gemini Ready'
+                  : 'AI Ready'
+                : 'Demo Mode'}
+            </span>
+            <span className="xl:hidden">{hasApiKey ? 'AI' : 'Demo'}</span>
           </button>
         </div>
       </div>
 
-      {/* Mobile Slim 1-Row Header (< md) */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2 md:hidden">
+      {/* Mobile & Tablet Slim 1-Row Header (< lg) */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2 lg:hidden">
         <Link href="/" className="flex items-center gap-2 text-[#18181B]">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#F59E0B] shadow-tactile-sm">
             <Zap className="h-4 w-4 text-[#18181B]" />
@@ -383,7 +396,7 @@ export function TopFocusBar() {
       {mobileToolsOpen ? (
         <div
           data-testid="mobile-focus-drawer"
-          className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#18181B] bg-[#FFFDF7] px-3 py-2.5 md:hidden"
+          className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#18181B] bg-[#FFFDF7] px-3 py-2.5 lg:hidden"
         >
           <div className="flex items-center gap-1 rounded-lg border-2 border-[#18181B] bg-white px-2 py-1">
             <button

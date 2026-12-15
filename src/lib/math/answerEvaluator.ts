@@ -18,7 +18,11 @@ function normalizeTextToken(raw: string): string {
  * Thử phân tích chuỗi nhập vào (số thập phân, phân số a/b, biểu thức có pi, hoặc số kèm đơn vị)
  */
 function parseNumericInput(raw: string, expectedUnit?: string): number | null {
-  let cleaned = raw.trim().replace(/,/g, '.').replace(/\s+/g, '');
+  let cleaned = raw
+    .trim()
+    .replace(/,/g, '.')
+    .replace(/π/g, 'pi')
+    .replace(/\s+/g, '');
   if (!cleaned) return null;
 
   if (expectedUnit) {
@@ -28,8 +32,8 @@ function parseNumericInput(raw: string, expectedUnit?: string): number | null {
     cleaned = cleaned.replace(new RegExp(`${unitEscaped}$`, 'i'), '');
   }
 
-  // Bỏ phần chữ cái đơn vị ở cuối (VD: "4V", "1.8v", "12J") nếu không phải "pi"
-  if (!/pi$/i.test(cleaned)) {
+  // Bỏ phần chữ cái đơn vị ở cuối (VD: "4V", "1.8v", "12J") nếu không phải biểu thức chứa "pi"
+  if (!/pi(?:\/[+-]?\d+(?:\.\d+)?)?$/i.test(cleaned)) {
     cleaned = cleaned.replace(/[a-zA-Z°]+$/, '');
   }
 
@@ -43,8 +47,10 @@ function parseNumericInput(raw: string, expectedUnit?: string): number | null {
     }
   }
 
-  // Hỗ trợ hệ số nhân pi (VD: "2pi", "2*pi", "pi")
-  const piMatch = cleaned.match(/^([+-]?\d*(?:\.\d+)?)?\*?pi$/i);
+  // Hỗ trợ hệ số nhân hoặc chia với pi (VD: "2pi", "2*pi", "pi/2", "-pi/6", "3pi/4")
+  const piMatch = cleaned.match(
+    /^([+-]?\d*(?:\.\d+)?)?\*?pi(?:\/([+-]?\d+(?:\.\d+)?))?$/i
+  );
   if (piMatch) {
     const coeffStr = piMatch[1];
     const coeff =
@@ -53,8 +59,34 @@ function parseNumericInput(raw: string, expectedUnit?: string): number | null {
         : coeffStr === '-'
           ? -1
           : Number(coeffStr);
-    if (Number.isFinite(coeff)) {
-      return coeff * Math.PI;
+    const denom = piMatch[2] ? Number(piMatch[2]) : 1;
+    if (Number.isFinite(coeff) && Number.isFinite(denom) && denom !== 0) {
+      return (coeff * Math.PI) / denom;
+    }
+  }
+
+  // Hỗ trợ biểu thức căn bậc hai (VD: "√2", "√3/2", "-√2/2", "2√3", "2*sqrt(3)")
+  const sqrtMatch = cleaned.match(
+    /^([+-]?\d*(?:\.\d+)?)?\*?(?:√\(?([+-]?\d+(?:\.\d+)?)\)?|sqrt\(([+-]?\d+(?:\.\d+)?)\))(?:\/([+-]?\d+(?:\.\d+)?))?$/i
+  );
+  if (sqrtMatch) {
+    const coeffStr = sqrtMatch[1];
+    const coeff =
+      !coeffStr || coeffStr === '+'
+        ? 1
+        : coeffStr === '-'
+          ? -1
+          : Number(coeffStr);
+    const radicand = Number(sqrtMatch[2] ?? sqrtMatch[3]);
+    const denom = sqrtMatch[4] ? Number(sqrtMatch[4]) : 1;
+    if (
+      Number.isFinite(coeff) &&
+      Number.isFinite(radicand) &&
+      radicand >= 0 &&
+      Number.isFinite(denom) &&
+      denom !== 0
+    ) {
+      return (coeff * Math.sqrt(radicand)) / denom;
     }
   }
 

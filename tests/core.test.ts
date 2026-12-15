@@ -1,0 +1,469 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { evaluateAnswer } from '@/lib/math/answerEvaluator';
+import {
+  calculateAttemptPoints,
+  calculateExamReadiness,
+  computeNextDailyStreak,
+} from '@/lib/engine/masteryCalculator';
+import {
+  interleaveBossQuestions,
+  interleaveQuestionsByType,
+  makeUnassignedTopicId,
+  matchesSelectedTopic,
+} from '@/lib/engine/deckBuilder';
+import {
+  hasLikelyUnbalancedLatex,
+  sanitizeLatexInJson,
+} from '@/lib/math/latexSanitizer';
+import {
+  buildSrsRescueQueue,
+  getDaysUntilExam,
+  getMascotEvolution,
+  isMascotSleepy,
+  MASCOT_SLEEP_THRESHOLD_MS,
+} from '@/lib/engine/srsEngine';
+import { arenaBackupSchema } from '@/lib/db/backup';
+import { buildGenerationOrderPrompt } from '@/lib/ai/generationOrder';
+import {
+  parsePrebuiltQuestionsInput,
+  SAMPLE_PREBUILT_JSON,
+} from '@/lib/import/prebuiltQuestionParser';
+import type {
+  AttemptRecord,
+  MistakeRecord,
+  QuestionRecord,
+  TopicRecord,
+} from '@/types/arena';
+
+function makeQuestion(
+  overrides: Partial<QuestionRecord> = {}
+): QuestionRecord {
+  return {
+    id: overrides.id ?? 'q-1',
+    documentId: overrides.documentId ?? 'doc-1',
+    topicId: overrides.topicId ?? 'topic-1',
+    type: overrides.type ?? 'single_choice',
+    difficulty: overrides.difficulty ?? 2,
+    isFeynmanCheck: overrides.isFeynmanCheck ?? false,
+    trapCategory: overrides.trapCategory ?? 'Dấu',
+    stemLatex: overrides.stemLatex ?? 'Tính $1+1$',
+    intuitionHintLatex: overrides.intuitionHintLatex ?? 'Gợi ý',
+    options: overrides.options ?? [
+      { id: 'A', contentLatex: '1', trapDiagnosis: 'Sai' },
+      { id: 'B', contentLatex: '2', trapDiagnosis: 'Đúng' },
+      { id: 'C', contentLatex: '3', trapDiagnosis: 'Sai' },
+      { id: 'D', contentLatex: '4', trapDiagnosis: 'Sai' },
+    ],
+    correctOptionIds: overrides.correctOptionIds ?? ['B'],
+    shortAnswerSpec: overrides.shortAnswerSpec,
+    stepByStepSolutionLatex: overrides.stepByStepSolutionLatex ?? '$1+1=2$',
+    socraticPrompts: overrides.socraticPrompts ?? ['Tại sao?'],
+    updatedAt: overrides.updatedAt ?? 1000,
+  };
+}
+
+test('evaluateAnswer supports pi fractions, plain numbers, units, and multi_choice', () => {
+  const piHalfQ = makeQuestion({
+    type: 'short_answer',
+    options: [],
+    correctOptionIds: [],
+    shortAnswerSpec: {
+      numericValue: Math.PI / 2,
+      tolerance: 0.01,
+      unit: 'rad',
+      acceptedTexts: ['pi/2'],
+    },
+  });
+
+  assert.equal(evaluateAnswer(piHalfQ, { shortAnswerText: 'pi/2' }).isCorrect, true);
+  assert.equal(evaluateAnswer(piHalfQ, { shortAnswerText: 'π/2' }).isCorrect, true);
+  assert.equal(
+    evaluateAnswer(piHalfQ, { shortAnswerText: '0.5π rad' }).isCorrect,
+    true
+  );
+
+  const sqrtHalfQ = makeQuestion({
+    type: 'short_answer',
+    options: [],
+    correctOptionIds: [],
+    shortAnswerSpec: {
+      numericValue: Math.SQRT2 / 2,
+      tolerance: 0.01,
+      acceptedTexts: [],
+    },
+  });
+  assert.equal(
+    evaluateAnswer(sqrtHalfQ, { shortAnswerText: '√2/2' }).isCorrect,
+    true
+  );
+  assert.equal(
+    evaluateAnswer(sqrtHalfQ, { shortAnswerText: 'sqrt(2)/2' }).isCorrect,
+    true
+  );
+
+  const twoSqrtThreeQ = makeQuestion({
+    type: 'short_answer',
+    options: [],
+    correctOptionIds: [],
+    shortAnswerSpec: {
+      numericValue: 2 * Math.sqrt(3),
+      tolerance: 0.01,
+      acceptedTexts: [],
+    },
+  });
+  assert.equal(
+    evaluateAnswer(twoSqrtThreeQ, { shortAnswerText: '2√3' }).isCorrect,
+    true
+  );
+  assert.equal(
+    evaluateAnswer(twoSqrtThreeQ, { shortAnswerText: '2*sqrt(3)' }).isCorrect,
+    true
+  );
+  assert.equal(
+    evaluateAnswer(piHalfQ, { shortAnswerText: '0.5pi rad' }).isCorrect,
+    true
+  );
+  assert.equal(
+    evaluateAnswer(piHalfQ, { shortAnswerText: '1.57 rad' }).isCorrect,
+    true
+  );
+  assert.equal(
+    evaluateAnswer(piHalfQ, { shortAnswerText: '3pi/4' }).isCorrect,
+    false
+  );
+
+  const threeQuarterPiQ = makeQuestion({
+    type: 'short_answer',
+    options: [],
+    correctOptionIds: [],
+    shortAnswerSpec: {
+      numericValue: (3 * Math.PI) / 4,
+      tolerance: 0.01,
+      acceptedTexts: [],
+    },
+  });
+  assert.equal(
+    evaluateAnswer(threeQuarterPiQ, { shortAnswerText: '3pi/4' }).isCorrect,
+    true
+  );
+  assert.equal(
+    evaluateAnswer(threeQuarterPiQ, { shortAnswerText: '3*pi/4' }).isCorrect,
+    true
+  );
+
+  const multiQ = makeQuestion({
+    type: 'multi_choice',
+    correctOptionIds: ['A', 'C'],
+  });
+  assert.equal(
+    evaluateAnswer(multiQ, { selectedOptionIds: ['C', 'A'] }).isCorrect,
+    true
+  );
+  assert.equal(
+    evaluateAnswer(multiQ, { selectedOptionIds: ['A'] }).isCorrect,
+    false
+  );
+});
+
+test('computeNextDailyStreak resets after missed day and increments only on yesterday', () => {
+  assert.equal(computeNextDailyStreak('2026-12-12', 4, '2026-12-12'), 4);
+  assert.equal(computeNextDailyStreak('2026-12-12', 0, '2026-12-12'), 1);
+  assert.equal(computeNextDailyStreak('2026-12-11', 4, '2026-12-12'), 5);
+  assert.equal(computeNextDailyStreak('2026-12-09', 4, '2026-12-12'), 1);
+  assert.equal(computeNextDailyStreak('2026-11-30', 6, '2026-12-01'), 7);
+});
+
+test('calculateAttemptPoints & calculateExamReadiness compute combo and penalties accurately', () => {
+  const pts = calculateAttemptPoints({
+    isCorrect: true,
+    difficulty: 3,
+    comboAfterAnswer: 5,
+    timeSpentMs: 4000,
+    usedDoubleJeopardy: true,
+  });
+  // (150 + 40) * 3 * 2 = 1140
+  assert.equal(pts, 1140);
+
+  const penalty = calculateAttemptPoints({
+    isCorrect: false,
+    difficulty: 2,
+    comboAfterAnswer: 0,
+    timeSpentMs: 10000,
+    usedDoubleJeopardy: true,
+  });
+  assert.equal(penalty, -60);
+
+  const topics: TopicRecord[] = [
+    {
+      id: 't1',
+      documentId: 'd1',
+      title: 'T1',
+      orderIndex: 0,
+      priorityTag: 'core',
+      keyFormulasLatex: [],
+      summary: '',
+      masteryScore: 80,
+      totalAttempts: 5,
+      avgResponseMs: 6000,
+    },
+    {
+      id: 't2',
+      documentId: 'd1',
+      title: 'T2',
+      orderIndex: 1,
+      priorityTag: 'core',
+      keyFormulasLatex: [],
+      summary: '',
+      masteryScore: 60,
+      totalAttempts: 3,
+      avgResponseMs: 9000,
+    },
+  ];
+  assert.equal(calculateExamReadiness(topics, 0), 75);
+});
+
+test('deckBuilder handles empty validTopicIds, unassigned buckets, and round-robin interleaving', () => {
+  const qAssigned = makeQuestion({
+    id: 'q1',
+    documentId: 'doc-multi',
+    topicId: 'topic-a',
+  });
+  const qUnassigned = makeQuestion({
+    id: 'q2',
+    documentId: 'doc-legacy',
+    topicId: '',
+  });
+
+  // Never auto-select when selection is empty
+  assert.equal(matchesSelectedTopic(qAssigned, [], new Set(['topic-a'])), false);
+
+  // Even if validTopicIds is still empty, direct topicId match MUST succeed
+  assert.equal(matchesSelectedTopic(qAssigned, ['topic-a'], new Set()), true);
+
+  // Unassigned legacy question matches __doc_unassigned__:doc-legacy
+  assert.equal(
+    matchesSelectedTopic(
+      qUnassigned,
+      [makeUnassignedTopicId('doc-legacy')],
+      new Set(['topic-a'])
+    ),
+    true
+  );
+
+  const mixed = interleaveQuestionsByType([
+    makeQuestion({ id: 's1', type: 'single_choice' }),
+    makeQuestion({ id: 's2', type: 'single_choice' }),
+    makeQuestion({ id: 'm1', type: 'multi_choice' }),
+    makeQuestion({ id: 'a1', type: 'short_answer' }),
+    makeQuestion({ id: 'e1', type: 'spot_the_error' }),
+  ]);
+  assert.deepEqual(
+    mixed.slice(0, 4).map((q) => q.type),
+    ['single_choice', 'multi_choice', 'short_answer', 'spot_the_error']
+  );
+
+  const bossOrdered = interleaveBossQuestions([
+    makeQuestion({ id: 'b1', type: 'single_choice', difficulty: 1 }),
+    makeQuestion({ id: 'b3', type: 'single_choice', difficulty: 3 }),
+    makeQuestion({ id: 'b2', type: 'single_choice', difficulty: 2 }),
+  ]);
+  assert.deepEqual(
+    bossOrdered.map((q) => q.difficulty),
+    [3, 2, 1]
+  );
+});
+
+test('latexSanitizer recovers JSON-eaten backslashes and detects unbalanced braces', () => {
+  const corrupted = '\u000crac{1}{2} + \theta + \u0008eta + \\left(\\frac{1}{2}\right)';
+  const fixed = sanitizeLatexInJson(corrupted);
+  assert.match(fixed, /\\frac\{1\}\{2\}/);
+  assert.match(fixed, /\\theta/);
+  assert.match(fixed, /\\beta/);
+  assert.match(fixed, /\\right\)/);
+
+  assert.equal(hasLikelyUnbalancedLatex('$$\\frac{1}{2$$'), true);
+  assert.equal(hasLikelyUnbalancedLatex('$$\\frac{1}{2}$$'), false);
+});
+
+test('buildSrsRescueQueue prioritizes overdue mistakes and slow recalls', () => {
+  const now = Date.now();
+  const qFast = makeQuestion({ id: 'q-fast', difficulty: 1 });
+  const qSlow = makeQuestion({ id: 'q-slow', difficulty: 2 });
+  const qWrong = makeQuestion({ id: 'q-wrong', difficulty: 3 });
+
+  const attempts: AttemptRecord[] = [
+    {
+      id: 'a1',
+      sessionId: 's1',
+      questionId: 'q-fast',
+      topicId: 'topic-1',
+      mode: 'standard',
+      isCorrect: true,
+      timeSpentMs: 4000,
+      comboAtAttempt: 1,
+      powerUpsUsed: [],
+      pointsEarned: 100,
+      createdAt: now - 5000,
+    },
+    {
+      id: 'a2',
+      sessionId: 's1',
+      questionId: 'q-slow',
+      topicId: 'topic-1',
+      mode: 'standard',
+      isCorrect: true,
+      timeSpentMs: 25000,
+      comboAtAttempt: 2,
+      powerUpsUsed: [],
+      pointsEarned: 150,
+      createdAt: now - 4000,
+    },
+  ];
+  const mistakes: MistakeRecord[] = [
+    {
+      id: 'm1',
+      questionId: 'q-wrong',
+      topicId: 'topic-1',
+      documentId: 'doc-1',
+      wrongCount: 2,
+      consecutiveCorrectToClear: 0,
+      status: 'active',
+      nextReviewAt: now - 1000,
+      lastMistakeAt: now - 60000,
+    },
+  ];
+
+  const queue = buildSrsRescueQueue([qFast, qSlow, qWrong], attempts, mistakes, []);
+  assert.deepEqual(
+    queue.map((item) => item.question.id),
+    ['q-wrong', 'q-slow', 'q-fast']
+  );
+  assert.equal(getDaysUntilExam('invalid-date'), null);
+});
+
+test('StudyMascot evolution tiers and 48h sleepiness check behave accurately', () => {
+  assert.equal(getMascotEvolution(0).tier, 1);
+  assert.equal(getMascotEvolution(24).name, 'Tân Binh Ngơ Ngác');
+  assert.equal(getMascotEvolution(25).tier, 2);
+  assert.equal(getMascotEvolution(54).name, 'Thợ Săn Bẫy');
+  assert.equal(getMascotEvolution(55).tier, 3);
+  assert.equal(getMascotEvolution(84).name, 'Pháp Sư Qua Môn');
+  assert.equal(getMascotEvolution(85).tier, 4);
+  assert.equal(getMascotEvolution(100).name, 'Trùm Cuối A+');
+
+  const now = 1_765_000_000_000;
+  assert.equal(isMascotSleepy(undefined, now), false);
+  assert.equal(isMascotSleepy(now - 1000 * 60 * 60 * 12, now), false);
+  assert.equal(isMascotSleepy(now - MASCOT_SLEEP_THRESHOLD_MS, now), false);
+  assert.equal(isMascotSleepy(now - MASCOT_SLEEP_THRESHOLD_MS - 1, now), true);
+});
+
+test('arenaBackupSchema validates Quick Blitz sessions and blitzHighScore', () => {
+  const parsed = arenaBackupSchema.safeParse({
+    schemaVersion: 1,
+    exportedAt: '2026-12-15T00:00:00Z',
+    documents: [],
+    topics: [],
+    questions: [],
+    attempts: [],
+    mistakes: [],
+    studySessions: [
+      {
+        id: 'sess-blitz-1',
+        mode: 'blitz',
+        topicIds: [],
+        totalQuestions: 10,
+        correctCount: 8,
+        maxCombo: 5,
+        score: 1450,
+        durationMs: 60000,
+        startedAt: 1000,
+        completedAt: 61000,
+      },
+    ],
+    userStats: [
+      {
+        id: 'singleton',
+        totalXp: 1500,
+        bestCombo: 5,
+        bossesDefeated: 0,
+        currentDailyStreak: 1,
+        lastStudyDate: '2026-12-15',
+        pomodorosCompleted: 1,
+        blitzHighScore: 1450,
+        lastStudyAt: 61000,
+      },
+    ],
+  });
+  assert.equal(parsed.success, true);
+});
+
+test('parsePrebuiltQuestionsInput parses JSON sample, Markdown, unbalanced-escape LaTeX, and rejects invalid cleanly', () => {
+  // 1. Sample JSON
+  const sampleRes = parsePrebuiltQuestionsInput(SAMPLE_PREBUILT_JSON);
+  assert.equal(sampleRes.format, 'json');
+  assert.equal(sampleRes.validItems.length, 3);
+  assert.equal(sampleRes.errors.length, 0);
+  assert.equal(sampleRes.detectedTopics.length, 2);
+
+  // 2. Fenced JSON mixing properly escaped \\alpha with unescaped \frac and \sqrt
+  const fencedRaw = [
+    '```json',
+    '[{"stemLatex":"Tính \\frac{1}{2} + \\\\alpha + \\sqrt{x}","options":["1","2","3","4"],"correctOptionIds":["A"],"stepByStepSolutionLatex":"Xem \\theta"}]',
+    '```',
+  ].join('\n');
+  const fencedRes = parsePrebuiltQuestionsInput(fencedRaw);
+  assert.equal(fencedRes.validItems.length, 1);
+  assert.equal(fencedRes.errors.length, 0);
+  assert.equal(fencedRes.validItems[0].stemLatex.includes('\\frac'), true);
+  assert.equal(fencedRes.validItems[0].stemLatex.includes('\\alpha'), true);
+  assert.equal(fencedRes.validItems[0].stemLatex.includes('\\\\alpha'), false);
+  assert.equal(fencedRes.validItems[0].stemLatex.includes('\\sqrt{x}'), true);
+  assert.equal(fencedRes.validItems[0].stepByStepSolutionLatex.includes('\\theta'), true);
+
+  // 3. Structured Markdown
+  const mdInput = [
+    '# Đề Ôn Tập Động Lực Học',
+    '## Chương 1: Định luật Newton',
+    '### Câu 1: Lực tổng hợp lên vật khối lượng $m=2\\,\\text{kg}$ đang đứng yên có gia tốc $a=3\\,\\text{m/s}^2$ là?',
+    'A. $3\\,\\text{N}$',
+    'B. $6\\,\\text{N}$',
+    'C. $1.5\\,\\text{N}$',
+    'D. $0\\,\\text{N}$',
+    'Đáp án: B',
+    'Giải thích: $F = ma = 6\\,\\text{N}$',
+    '### Câu 2: Chọn các phát biểu đúng về quán tính:',
+    'A. Phụ thuộc khối lượng',
+    'B. Không phụ thuộc vận tốc tức thời',
+    'C. Phụ thuộc nhiệt độ',
+    'D. Luôn bằng 0',
+    'Đáp án: A, B',
+  ].join('\n');
+  const mdRes = parsePrebuiltQuestionsInput(mdInput);
+  assert.equal(mdRes.format, 'markdown');
+  assert.equal(mdRes.detectedTitle, 'Đề Ôn Tập Động Lực Học');
+  assert.equal(mdRes.validItems.length, 2);
+  assert.equal(mdRes.validItems[0].type, 'single_choice');
+  assert.equal(mdRes.validItems[1].type, 'multi_choice');
+
+  // 4. Malformed JSON does not throw
+  const badRes = parsePrebuiltQuestionsInput('{ "questions": [ invalid json ');
+  assert.equal(badRes.validItems.length, 0);
+  assert.equal(badRes.errors.length > 0, true);
+});
+
+test('buildGenerationOrderPrompt prioritizes custom order over difficulty preset', () => {
+  const defaultM3 = buildGenerationOrderPrompt(3, '   ');
+  assert.equal(defaultM3.includes('Mức 3'), true);
+  assert.equal(defaultM3.includes('ƯU TIÊN CAO NHẤT'), false);
+
+  const withCustom = buildGenerationOrderPrompt(
+    1,
+    'Ưu tiên câu tìm bước giải sai chương Laplace'
+  );
+  assert.equal(withCustom.startsWith('ƯU TIÊN CAO NHẤT'), true);
+  assert.equal(withCustom.includes('Laplace'), true);
+  assert.equal(withCustom.includes('Mức 1'), true);
+});

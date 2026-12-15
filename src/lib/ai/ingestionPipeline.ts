@@ -1,5 +1,16 @@
 import { db } from '@/lib/db/dexie';
-import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
+import {
+  deleteDocumentFromSupabase,
+  downloadStudyFileFromSupabase,
+  inferDocumentMimeType,
+  MAX_CLOUD_FILE_BYTES,
+  scheduleBackgroundCloudSync,
+  uploadStudyDocumentToSupabase,
+} from '@/lib/cloud/syncEngine';
+import {
+  buildGenerationOrderPrompt,
+  type GenerationDifficultyPreset,
+} from '@/lib/ai/generationOrder';
 import {
   AiQuotaError,
   callProviderStructuredJson,
@@ -40,6 +51,8 @@ export interface IngestionConfig {
   modelOverride?: string;
   questionsPerChunk: number;
   includeFeynmanChecks: boolean;
+  difficultyPreset?: GenerationDifficultyPreset;
+  customOrder?: string;
 }
 
 export interface IngestionProgress {
@@ -52,6 +65,7 @@ export interface IngestionProgress {
   topicsFound: number;
   questionsSaved: number;
   statusText: string;
+  cloudStatus?: 'uploading' | 'synced' | 'too_large' | 'local' | 'error';
 }
 
 export interface PreparedChunkItem {
@@ -71,6 +85,7 @@ export interface IngestionResumeState {
   documentId: string;
   fileType: DocumentFileType;
   pdfBuffer?: ArrayBuffer;
+  outlineTitles?: string[];
   preparedChunks: PreparedChunkItem[];
   nextChunkIndex: number;
   topicRecords: TopicRecord[];
@@ -170,6 +185,16 @@ function splitTextIntoChunks(text: string, maxChars = 14000): string[] {
   return chunks;
 }
 
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
+
 const TOPIC_SYSTEM_INSTRUCTION = `Bạn là Giáo sư Đại học & Chuyên gia Thiết kế Đề thi Cuối kì.
 Hãy đọc toàn bộ nội dung tài liệu (kể cả đồ thị, sơ đồ mạch điện, hình vẽ hình học, bảng số liệu và công thức trong PDF/ảnh).
 Nhiệm vụ:
@@ -183,13 +208,19 @@ Trả về JSON đúng schema yêu cầu.`;
 
 function buildQuestionSystemInstruction(
   questionsPerChunk: number,
-  includeFeynmanChecks: boolean
+  includeFeynmanChecks: boolean,
+  difficultyPreset: GenerationDifficultyPreset = 'balanced',
+  customOrder?: string
 ): string {
+  const orderDirective = buildGenerationOrderPrompt(
+    difficultyPreset,
+    customOrder
+  );
+
   return `Bạn là Chuyên gia Ra Đề Thi Đại Học & Chẩn Đoán Lỗi Tư Duy.
-Hãy phân tích kỹ nội dung học thuật (bao gồm cả hình vẽ, đồ thị, mạch điện, bảng biểu nếu có) và sinh ${questionsPerChunk} câu hỏi chất lượng cao phủ đều 3 mức độ:
-- difficulty = 1: Nắm bản chất, điều kiện áp dụng định lý.
-- difficulty = 2: Vận dụng giải nhanh, đọc đồ thị/sơ đồ.
-- difficulty = 3: Bẫy đề thi cuối kì (nhầm dấu, điều kiện biên, suy biến, đổi đơn vị SI).
+Hãy phân tích kỹ nội dung học thuật (bao gồm cả hình vẽ, đồ thị, mạch điện, bảng biểu nếu có) và sinh ${questionsPerChunk} câu hỏi chất lượng cao.
+
+${orderDirective}
 
 Đa dạng hóa 4 định dạng:
 - "single_choice": 4 phương án A,B,C,D, đúng 1 đáp án.
@@ -309,6 +340,7 @@ export async function runIngestionPipeline(params: {
   let currentDocId = resumeState?.documentId ?? '';
   let currentFileType: DocumentFileType = resumeState?.fileType ?? 'pdf';
   let currentPdfBuffer = resumeState?.pdfBuffer;
+  let currentOutlineTitles: string[] = resumeState?.outlineTitles ?? [];
   let currentChunks: PreparedChunkItem[] = resumeState?.preparedChunks ?? [];
   let currentChunkIdx = resumeState?.nextChunkIndex ?? 0;
   let currentTopicRecords: TopicRecord[] = resumeState?.topicRecords ?? [];
@@ -334,6 +366,7 @@ export async function runIngestionPipeline(params: {
         currentChunkIdx = 0;
         currentTopicRecords = [];
         currentPdfBuffer = undefined;
+        currentOutlineTitles = [];
 
         onProgress?.({
           fileIndex: fileIdx,
@@ -348,17 +381,29 @@ export async function runIngestionPipeline(params: {
         });
 
         let pageCount = 1;
-        let outlineTitles: string[] = [];
+        let originalBlobBuffer: ArrayBuffer | null = null;
+        const resolvedMimeType = inferDocumentMimeType(
+          file.name,
+          detectedType,
+          file.type || undefined
+        );
+
+        if (file.size > MAX_CLOUD_FILE_BYTES) {
+          warnings.push(
+            `"${file.name}" (${(file.size / (1024 * 1024)).toFixed(1)} MB) vượt 45 MB (giới hạn Supabase Free): vẫn nạp cục bộ đầy đủ nhưng chưa thể đẩy file gốc lên Cloud.`
+          );
+        }
 
         if (detectedType === 'pdf') {
           const buffer = await file.arrayBuffer();
           currentPdfBuffer = buffer;
+          originalBlobBuffer = buffer;
 
           try {
             const info = await getPdfInfoAndOutline(buffer);
-            outlineTitles = info.outlineTitles;
+            currentOutlineTitles = info.outlineTitles;
           } catch {
-            outlineTitles = [];
+            currentOutlineTitles = [];
           }
 
           const chunked = await inspectAndChunkPdf(buffer, {
@@ -378,17 +423,22 @@ export async function runIngestionPipeline(params: {
             });
           }
         } else if (detectedType === 'image') {
-          const base64 = await fileToBase64(file);
+          const [buffer, base64] = await Promise.all([
+            file.arrayBuffer(),
+            fileToBase64(file),
+          ]);
+          originalBlobBuffer = buffer;
           currentChunks.push({
             label: 'Ảnh bài tập / ghi chú',
             startPage: 1,
             endPage: 1,
             kind: 'image',
             imageBase64: base64,
-            imageMimeType: file.type || 'image/png',
+            imageMimeType: resolvedMimeType,
           });
         } else {
           const text = await file.text();
+          originalBlobBuffer = new TextEncoder().encode(text).buffer;
           const slices = splitTextIntoChunks(text);
           pageCount = slices.length;
           slices.forEach((slice, idx) => {
@@ -414,31 +464,38 @@ export async function runIngestionPipeline(params: {
           title: file.name.replace(/\.[^.]+$/, ''),
           fileName: file.name,
           fileType: detectedType,
+          mimeType: resolvedMimeType,
           fileSizeBytes: file.size,
           pageCount,
           status: 'processing',
           processedChunks: 0,
           totalChunks: currentChunks.length,
           summary: 'Đang bóc tách tri thức đa phương thức...',
+          cloudFileStatus:
+            file.size > MAX_CLOUD_FILE_BYTES ? 'too_large' : 'local',
           chunkRanges,
           updatedAt: Date.now(),
           createdAt: Date.now(),
         };
 
         await db.documents.put(docRecord);
-        if (detectedType === 'pdf' && currentPdfBuffer) {
+        if (originalBlobBuffer) {
           await db.pdfBlobs.put({
             id: currentDocId,
             documentId: currentDocId,
             fileName: file.name,
-            mimeType: 'application/pdf',
-            data: currentPdfBuffer,
+            mimeType: resolvedMimeType,
+            data: originalBlobBuffer,
             updatedAt: Date.now(),
           });
         }
         createdDocumentIds.push(currentDocId);
+      }
 
-        // Bóc tách Bản đồ Chương Mục
+      // Bóc tách Bản đồ Chương Mục (chạy cả khi Resume nếu lượt trước bị quota ngay bước lập chương)
+      if (!isResumingThisFile || currentTopicRecords.length === 0) {
+        const docTitle = file.name.replace(/\.[^.]+$/, '');
+        const existingDoc = await db.documents.get(currentDocId);
         onProgress?.({
           fileIndex: fileIdx,
           totalFiles: activeFiles.length,
@@ -461,8 +518,8 @@ export async function runIngestionPipeline(params: {
           overviewParts.push(...chunkParts);
         }
         const outlineHint =
-          outlineTitles.length > 0
-            ? `\nMục lục phát hiện trong PDF:\n${outlineTitles.map((t) => `- ${t}`).join('\n')}`
+          currentOutlineTitles.length > 0
+            ? `\nMục lục phát hiện trong PDF:\n${currentOutlineTitles.map((t) => `- ${t}`).join('\n')}`
             : '';
         overviewParts.push({
           type: 'text',
@@ -482,7 +539,10 @@ export async function runIngestionPipeline(params: {
         const parsedTopics = aiTopicExtractionOutputSchema.safeParse(rawTopicOutput);
         if (parsedTopics.success) {
           await db.documents.update(currentDocId, {
-            summary: parsedTopics.data.documentSummary || docRecord.summary,
+            summary:
+              parsedTopics.data.documentSummary ||
+              existingDoc?.summary ||
+              'Đã bóc tách tri thức đa phương thức.',
             updatedAt: Date.now(),
           });
           currentTopicRecords = parsedTopics.data.topics.map((t, idx) => ({
@@ -507,7 +567,7 @@ export async function runIngestionPipeline(params: {
             {
               id: createId('topic'),
               documentId: currentDocId,
-              title: `Chủ đề tổng hợp: ${docRecord.title}`,
+              title: `Chủ đề tổng hợp: ${docTitle}`,
               orderIndex: 0,
               priorityTag: 'core',
               keyFormulasLatex: [],
@@ -584,7 +644,9 @@ export async function runIngestionPipeline(params: {
           parts: [...chunkParts, { type: 'text', text: basePrompt }],
           systemInstruction: buildQuestionSystemInstruction(
             config.questionsPerChunk,
-            config.includeFeynmanChecks
+            config.includeFeynmanChecks,
+            config.difficultyPreset ?? 'balanced',
+            config.customOrder
           ),
           geminiSchema: questionBatchResponseSchema,
           jsonSchemaHint: QUESTION_BATCH_JSON_HINT,
@@ -611,7 +673,9 @@ export async function runIngestionPipeline(params: {
             parts: [...chunkParts, { type: 'text', text: retryPrompt }],
             systemInstruction: buildQuestionSystemInstruction(
               config.questionsPerChunk,
-              config.includeFeynmanChecks
+              config.includeFeynmanChecks,
+              config.difficultyPreset ?? 'balanced',
+              config.customOrder
             ),
             geminiSchema: questionBatchResponseSchema,
             jsonSchemaHint: QUESTION_BATCH_JSON_HINT,
@@ -654,6 +718,54 @@ export async function runIngestionPipeline(params: {
         processedChunks: currentChunks.length,
         updatedAt: Date.now(),
       });
+
+      const finishedDoc = await db.documents.get(currentDocId);
+      const localBlob = await db.pdfBlobs
+        .where('documentId')
+        .equals(currentDocId)
+        .first();
+      if (finishedDoc && localBlob) {
+        onProgress?.({
+          fileIndex: fileIdx,
+          totalFiles: activeFiles.length,
+          fileName: file.name,
+          currentChunk: currentChunks.length,
+          totalChunks: currentChunks.length,
+          pageRangeLabel: 'Đồng bộ file gốc lên Cloud',
+          topicsFound: totalTopicsCreated,
+          questionsSaved: totalQuestionsCreated,
+          statusText: 'Đang tải file lên Cloud...',
+          cloudStatus: 'uploading',
+        });
+
+        const uploadRes = await uploadStudyDocumentToSupabase({
+          doc: finishedDoc,
+          blobData: localBlob.data,
+          mimeType: localBlob.mimeType,
+          topics: currentTopicRecords,
+        });
+
+        if (uploadRes.warning) {
+          warnings.push(uploadRes.warning);
+        }
+
+        onProgress?.({
+          fileIndex: fileIdx,
+          totalFiles: activeFiles.length,
+          fileName: file.name,
+          currentChunk: currentChunks.length,
+          totalChunks: currentChunks.length,
+          pageRangeLabel:
+            uploadRes.status === 'synced' ? 'Đã lưu Cloud' : 'Lưu cục bộ',
+          topicsFound: totalTopicsCreated,
+          questionsSaved: totalQuestionsCreated,
+          statusText:
+            uploadRes.status === 'synced'
+              ? 'Đã lưu file gốc lên Cloud!'
+              : 'Đã lưu tài liệu trên thiết bị.',
+          cloudStatus: uploadRes.status,
+        });
+      }
     }
 
     scheduleBackgroundCloudSync();
@@ -683,6 +795,7 @@ export async function runIngestionPipeline(params: {
           updatedAt: Date.now(),
         });
       }
+      scheduleBackgroundCloudSync();
 
       const resumeStatePayload: IngestionResumeState = {
         remainingFiles: activeFiles,
@@ -690,6 +803,7 @@ export async function runIngestionPipeline(params: {
         documentId: currentDocId,
         fileType: currentFileType,
         pdfBuffer: currentPdfBuffer,
+        outlineTitles: currentOutlineTitles,
         preparedChunks: currentChunks,
         nextChunkIndex: currentChunkIdx,
         topicRecords: currentTopicRecords,
@@ -739,19 +853,66 @@ export async function runIngestionPipeline(params: {
   }
 }
 
+async function ensureLocalDocumentBlob(
+  doc: DocumentRecord,
+  onStatus?: (msg: string) => void
+): Promise<{ data: ArrayBuffer; mimeType: string; fileName: string } | null> {
+  const existing = await db.pdfBlobs
+    .where('documentId')
+    .equals(doc.id)
+    .first();
+  if (existing) {
+    return {
+      data: existing.data,
+      mimeType: existing.mimeType,
+      fileName: existing.fileName,
+    };
+  }
+
+  if (doc.storagePath) {
+    onStatus?.('Đang tải file gốc từ Cloud về máy...');
+    const downloaded = await downloadStudyFileFromSupabase(
+      doc.storagePath,
+      doc.id,
+      doc.fileName,
+      doc.mimeType || inferDocumentMimeType(doc.fileName, doc.fileType)
+    );
+    if (!downloaded) {
+      throw new Error(
+        'Không thể tải tệp gốc từ Cloud (kiểm tra kết nối mạng hoặc đăng nhập Supabase).'
+      );
+    }
+    return {
+      data: downloaded.buffer,
+      mimeType: downloaded.mimeType,
+      fileName: doc.fileName,
+    };
+  }
+
+  return null;
+}
+
 export async function generateMoreQuestionsForChunk(params: {
   documentId: string;
-  startPage: number;
-  endPage: number;
+  startPage?: number;
+  endPage?: number;
+  targetTopicId?: string;
   count?: number;
   includeFeynmanChecks?: boolean;
+  difficultyPreset?: GenerationDifficultyPreset;
+  customOrder?: string;
+  onStatus?: (msg: string) => void;
 }): Promise<{ addedCount: number; message: string }> {
   const {
     documentId,
-    startPage,
-    endPage,
+    startPage = 1,
+    endPage = 10,
+    targetTopicId,
     count = 6,
     includeFeynmanChecks = true,
+    difficultyPreset = 'balanced',
+    customOrder,
+    onStatus,
   } = params;
 
   if (!hasAnyConfiguredProvider()) {
@@ -759,45 +920,101 @@ export async function generateMoreQuestionsForChunk(params: {
   }
 
   const profile = getActiveProviderProfile();
-  const docTopics = await db.topics
-    .where('documentId')
-    .equals(documentId)
-    .toArray();
+  const [doc, docTopics] = await Promise.all([
+    db.documents.get(documentId),
+    db.topics.where('documentId').equals(documentId).sortBy('orderIndex'),
+  ]);
+  if (!doc) {
+    throw new Error('Không tìm thấy thông tin tài liệu.');
+  }
   if (docTopics.length === 0) {
     throw new Error('Không tìm thấy chương mục cho tài liệu này.');
   }
 
-  const pdfBlob = await db.pdfBlobs.where('documentId').equals(documentId).first();
-  if (!pdfBlob) {
-    throw new Error(
-      'Không tìm thấy tệp PDF gốc cục bộ cho tài liệu này (tài liệu văn bản/demo không thể cắt trang PDF).'
-    );
+  const targetTopic = targetTopicId
+    ? docTopics.find((t) => t.id === targetTopicId)
+    : undefined;
+  const scopedTopics = targetTopic ? [targetTopic] : docTopics;
+
+  const localBlob = await ensureLocalDocumentBlob(doc, onStatus);
+  onStatus?.(`${profile.label} đang sinh thêm ${count} câu hỏi...`);
+
+  let prepared: PreparedChunkItem;
+  let pdfBuffer: ArrayBuffer | undefined;
+  let resolvedStartPage = startPage;
+  let resolvedEndPage = endPage;
+
+  if (localBlob && doc.fileType === 'pdf') {
+    pdfBuffer = localBlob.data;
+    const sliced = await slicePdfRange(localBlob.data, startPage, endPage);
+    resolvedStartPage = sliced.startPage;
+    resolvedEndPage = sliced.endPage;
+    prepared = {
+      label: `Trang ${sliced.startPage}–${sliced.endPage}`,
+      startPage: sliced.startPage,
+      endPage: sliced.endPage,
+      kind: 'pdf_chunk',
+      pdfBase64: sliced.base64,
+    };
+  } else if (localBlob && doc.fileType === 'image') {
+    resolvedStartPage = 1;
+    resolvedEndPage = 1;
+    prepared = {
+      label: `Ảnh ${doc.fileName}`,
+      startPage: 1,
+      endPage: 1,
+      kind: 'image',
+      imageBase64: arrayBufferToBase64(localBlob.data),
+      imageMimeType: localBlob.mimeType || 'image/png',
+    };
+  } else if (localBlob) {
+    const rawText = new TextDecoder().decode(localBlob.data);
+    const slices = splitTextIntoChunks(rawText);
+    const sliceIdx = Math.min(Math.max(0, startPage - 1), slices.length - 1);
+    resolvedStartPage = sliceIdx + 1;
+    resolvedEndPage = sliceIdx + 1;
+    prepared = {
+      label: `${doc.fileName} (Phần ${sliceIdx + 1}/${slices.length})`,
+      startPage: resolvedStartPage,
+      endPage: resolvedEndPage,
+      kind: 'text',
+      textContent: slices[sliceIdx],
+    };
+  } else {
+    const contextDigest = scopedTopics
+      .map(
+        (t) =>
+          `## ${t.title}\nTóm tắt: ${t.summary}\nCông thức: ${t.keyFormulasLatex.join('; ')}`
+      )
+      .join('\n\n');
+    resolvedStartPage = 1;
+    resolvedEndPage = 1;
+    prepared = {
+      label: targetTopic ? targetTopic.title : doc.title,
+      startPage: 1,
+      endPage: 1,
+      kind: 'text',
+      textContent: `Tài liệu: ${doc.title}\n${doc.summary}\n\n${contextDigest}`,
+    };
   }
 
-  const sliced = await slicePdfRange(pdfBlob.data, startPage, endPage);
-  const prepared: PreparedChunkItem = {
-    label: `Trang ${sliced.startPage}–${sliced.endPage}`,
-    startPage: sliced.startPage,
-    endPage: sliced.endPage,
-    kind: 'pdf_chunk',
-    pdfBase64: sliced.base64,
-  };
-
-  const parts = await buildUnifiedPartsForChunk(prepared, profile, pdfBlob.data);
+  const parts = await buildUnifiedPartsForChunk(prepared, profile, pdfBuffer);
   const topicMapByTitle = new Map<string, string>();
   for (const t of docTopics) {
     topicMapByTitle.set(t.title.trim().toLowerCase(), t.id);
   }
-  const topicTitlesList = docTopics.map((t) => `- ${t.title}`).join('\n');
+  const topicTitlesList = scopedTopics.map((t) => `- ${t.title}`).join('\n');
 
-  const prompt = `Hãy sinh thêm ${count} câu hỏi MỚI (không trùng ý câu cơ bản) từ ${prepared.label}, gán topicTitle phù hợp từ:\n${topicTitlesList}\nVà điền chính xác sourcePage trong [${sliced.startPage}..${sliced.endPage}].`;
+  const prompt = `Hãy sinh thêm ${count} câu hỏi MỚI (không trùng ý câu cơ bản) từ ${prepared.label}, gán topicTitle phù hợp từ:\n${topicTitlesList}\nVà điền chính xác sourcePage trong [${resolvedStartPage}..${resolvedEndPage}].`;
 
   const rawBatch = await callProviderStructuredJson<{ questions?: unknown[] }>({
     profile,
     parts: [...parts, { type: 'text', text: prompt }],
     systemInstruction: buildQuestionSystemInstruction(
       count,
-      includeFeynmanChecks
+      includeFeynmanChecks,
+      difficultyPreset,
+      customOrder
     ),
     geminiSchema: questionBatchResponseSchema,
     jsonSchemaHint: QUESTION_BATCH_JSON_HINT,
@@ -808,13 +1025,14 @@ export async function generateMoreQuestionsForChunk(params: {
     {
       documentId,
       topicMapByTitle,
-      fallbackTopicId: docTopics[0].id,
-      fallbackSourcePage: sliced.startPage,
+      fallbackTopicId: targetTopic?.id ?? docTopics[0].id,
+      fallbackSourcePage: resolvedStartPage,
     }
   );
 
   if (validated.validQuestions.length > 0) {
     await db.questions.bulkPut(validated.validQuestions);
+    scheduleBackgroundCloudSync();
   }
 
   return {
@@ -824,10 +1042,44 @@ export async function generateMoreQuestionsForChunk(params: {
 }
 
 export async function deleteDocumentCascade(documentId: string): Promise<void> {
+  let topicIds: string[] = [];
+  let questionIds: string[] = [];
+  let mistakeIds: string[] = [];
+  let attemptIds: string[] = [];
+  let storagePath: string | undefined;
+
   await db.transaction(
     'rw',
-    [db.documents, db.topics, db.questions, db.mistakes, db.pdfBlobs],
+    [
+      db.documents,
+      db.topics,
+      db.questions,
+      db.mistakes,
+      db.attempts,
+      db.pdfBlobs,
+    ],
     async () => {
+      const [docRecord, topics, questions, mistakes] = await Promise.all([
+        db.documents.get(documentId),
+        db.topics.where('documentId').equals(documentId).toArray(),
+        db.questions.where('documentId').equals(documentId).toArray(),
+        db.mistakes.where('documentId').equals(documentId).toArray(),
+      ]);
+
+      storagePath = docRecord?.storagePath;
+      topicIds = topics.map((t) => t.id);
+      questionIds = questions.map((q) => q.id);
+      mistakeIds = mistakes.map((m) => m.id);
+
+      if (questionIds.length > 0) {
+        const attempts = await db.attempts
+          .where('questionId')
+          .anyOf(questionIds)
+          .toArray();
+        attemptIds = attempts.map((a) => a.id);
+        await db.attempts.where('questionId').anyOf(questionIds).delete();
+      }
+
       await db.questions.where('documentId').equals(documentId).delete();
       await db.mistakes.where('documentId').equals(documentId).delete();
       await db.topics.where('documentId').equals(documentId).delete();
@@ -835,4 +1087,17 @@ export async function deleteDocumentCascade(documentId: string): Promise<void> {
       await db.documents.delete(documentId);
     }
   );
+
+  try {
+    await deleteDocumentFromSupabase({
+      documentId,
+      topicIds,
+      questionIds,
+      mistakeIds,
+      attemptIds,
+      storagePath,
+    });
+  } catch {
+    // Giữ hoạt động xóa cục bộ an toàn kể cả khi offline hoặc chưa cấu hình cloud
+  }
 }

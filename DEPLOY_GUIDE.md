@@ -7,9 +7,34 @@
 ## Bước 1: Tạo Dự Án Supabase & Chạy `schema.sql`
 1. Truy cập [https://supabase.com](https://supabase.com), tạo dự án mới (chọn vùng Singapore cho tốc độ nhanh tại Việt Nam).
 2. Vào mục **SQL Editor** → bấm **New Query**.
-3. Copy toàn bộ nội dung tệp [`supabase/schema.sql`](./supabase/schema.sql) dán vào và bấm **Run** (tạo sẵn 3 bảng `subjects`, `questions`, `review_progress`, bật Row Level Security và bucket `study-pdfs`).
-4. Vào **Authentication → Providers → Email**: bật đăng nhập Email/Password (và tùy chọn **Magic Link**; nếu muốn vào nhanh khi test cá nhân có thể tắt *Confirm email*).
-5. Vào **Project Settings → API**, sao chép:
+3. Copy toàn bộ nội dung tệp [`supabase/schema.sql`](./supabase/schema.sql) dán vào và bấm **Run** (tạo sẵn 4 bảng `subjects`, `questions`, `review_progress`, `study_documents`, bật Row Level Security và bucket `study-pdfs`).
+4. **Nếu bạn đã chạy schema từ phiên bản trước** và muốn bật đồng bộ file tài liệu gốc đa thiết bị, chỉ cần chạy thêm đoạn SQL an toàn (không mất dữ liệu) sau trong **SQL Editor**:
+```sql
+create table if not exists public.study_documents (
+  id text not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  subject_id text not null,
+  file_name text not null,
+  mime_type text not null,
+  file_size bigint not null default 0,
+  page_count integer not null default 1,
+  storage_path text not null,
+  chapters_json jsonb not null default '[]'::jsonb,
+  updated_at bigint not null,
+  primary key (user_id, id)
+);
+create index if not exists idx_study_documents_user_updated
+  on public.study_documents (user_id, updated_at desc);
+alter table public.study_documents enable row level security;
+drop policy if exists "Users manage own study_documents" on public.study_documents;
+create policy "Users manage own study_documents"
+  on public.study_documents
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+```
+5. Vào **Authentication → Providers → Email**: bật đăng nhập Email/Password (và tùy chọn **Magic Link**; nếu muốn vào nhanh khi test cá nhân có thể tắt *Confirm email*).
+6. Vào **Project Settings → API**, sao chép:
    - `Project URL` → giá trị cho `NEXT_PUBLIC_SUPABASE_URL`
    - `anon public` key → giá trị cho `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 

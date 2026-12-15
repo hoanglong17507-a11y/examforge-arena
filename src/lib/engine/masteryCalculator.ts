@@ -20,6 +20,32 @@ export function getComboMultiplier(combo: number): number {
   return 1;
 }
 
+export function computeNextDailyStreak(
+  lastStudyDate: string,
+  currentDailyStreak: number,
+  todayIso: string
+): number {
+  if (lastStudyDate === todayIso) {
+    return Math.max(1, currentDailyStreak);
+  }
+  const match = todayIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    const yesterday = new Date(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3])
+    );
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayIso = `${yesterday.getFullYear()}-${String(
+      yesterday.getMonth() + 1
+    ).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+    if (lastStudyDate === yesterdayIso) {
+      return Math.max(1, currentDailyStreak) + 1;
+    }
+  }
+  return 1;
+}
+
 export function calculateAttemptPoints(params: {
   isCorrect: boolean;
   difficulty: DifficultyTier;
@@ -155,16 +181,18 @@ export async function recordAttemptAndUpdateStats(params: {
       const stats = await db.userStats.get('singleton');
       if (stats) {
         const today = getTodayIsoDate();
-        const nextDailyStreak =
-          stats.lastStudyDate === today
-            ? Math.max(1, stats.currentDailyStreak)
-            : stats.currentDailyStreak + 1;
+        const nextDailyStreak = computeNextDailyStreak(
+          stats.lastStudyDate,
+          stats.currentDailyStreak,
+          today
+        );
 
         await db.userStats.update('singleton', {
           totalXp: Math.max(0, stats.totalXp + Math.max(0, pointsEarned)),
           bestCombo: Math.max(stats.bestCombo, comboAfterAnswer),
           currentDailyStreak: nextDailyStreak,
           lastStudyDate: today,
+          lastStudyAt: now,
           updatedAt: now,
         });
       }

@@ -21,8 +21,10 @@ import {
   ShieldAlert,
   Sparkles,
   Swords,
+  Zap,
 } from 'lucide-react';
-import { db } from '@/lib/db/dexie';
+import { db, ensureUserStats } from '@/lib/db/dexie';
+import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
 import {
   interleaveQuestionsByType,
   matchesSelectedTopic,
@@ -34,8 +36,12 @@ import {
   saveArenaLaunchConfig,
   type ArenaLaunchConfig,
 } from '@/lib/engine/sessionConfig';
-import { soundEngine } from '@/lib/audio/soundEngine';
-import { ComboFireHud } from '@/components/arena/ComboFireHud';
+import { soundEngine, triggerHaptic } from '@/lib/audio/soundEngine';
+import { useQuizKeyboardShortcuts } from '@/hooks/useQuizKeyboardShortcuts';
+import {
+  ComboFireHud,
+  type TimeDeltaPopup,
+} from '@/components/arena/ComboFireHud';
 import { DiagnosticDrawer } from '@/components/arena/DiagnosticDrawer';
 import { PowerUpDock, type PowerUpCharges } from '@/components/arena/PowerUpDock';
 import { QuizCard } from '@/components/arena/QuizCard';
@@ -56,8 +62,6 @@ interface ArenaDbSnapshot {
   topics: TopicRecord[];
   activeMistakes: MistakeRecord[];
 }
-
-const OPTION_KEYS: OptionId[] = ['A', 'B', 'C', 'D'];
 
 function ArenaContent() {
   const searchParams = useSearchParams();
@@ -128,9 +132,32 @@ function ArenaContent() {
 
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [isFrozen, setIsFrozen] = useState(false);
+  const [timeDelta, setTimeDelta] = useState<TimeDeltaPopup | null>(null);
+  const [isNewBlitzRecord, setIsNewBlitzRecord] = useState(false);
+  const [previousBlitzHighScore, setPreviousBlitzHighScore] = useState(0);
+
   const questionStartRef = useRef<number>(0);
   const sessionSavedRef = useRef(false);
   const initializedSearchRef = useRef<string | null>(null);
+  const timeoutHandledRef = useRef(false);
+  const blitzAdvanceTimerRef = useRef<number | null>(null);
+  const timeDeltaTimerRef = useRef<number | null>(null);
+  const advanceQuestionRef = useRef<() => void>(() => {});
+
+  const clearBlitzTimers = useCallback(() => {
+    if (blitzAdvanceTimerRef.current !== null) {
+      window.clearTimeout(blitzAdvanceTimerRef.current);
+      blitzAdvanceTimerRef.current = null;
+    }
+    if (timeDeltaTimerRef.current !== null) {
+      window.clearTimeout(timeDeltaTimerRef.current);
+      timeDeltaTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => clearBlitzTimers();
+  }, [clearBlitzTimers]);
 
   // Khởi tạo bộ câu hỏi cho trận đấu khi đồng thời cả questions, topics và mistakes sẵn sàng
   useEffect(() => {
@@ -182,6 +209,10 @@ function ArenaContent() {
       pool = interleaveQuestionsByType(
         allQuestions.filter((q) => targetIds.includes(q.id))
       );
+    } else if (config.mode === 'blitz') {
+      const base = allQuestions.filter((q) => !q.parentQuestionId);
+      const userQs = base.filter((q) => !q.id.startsWith('q-demo-'));
+      pool = interleaveQuestionsByType(userQs.length > 0 ? userQs : base);
     } else {
       const filtered = allQuestions.filter((q) => {
         if (q.parentQuestionId) return false;
@@ -194,7 +225,9 @@ function ArenaContent() {
       pool = interleaveQuestionsByType(filtered);
     }
 
+    clearBlitzTimers();
     sessionSavedRef.current = false;
+    timeoutHandledRef.current = false;
     setSessionId(createId('sess'));
     setSessionStartedAt(Date.now());
     setDeckIds(pool.map((q) => q.id));
@@ -217,9 +250,14 @@ function ArenaContent() {
     setMissedQuestionIds([]);
     setSessionFinished(false);
     setIsFrozen(false);
+    setTimeDelta(null);
+    setIsNewBlitzRecord(false);
+    setPreviousBlitzHighScore(0);
     questionStartRef.current = Date.now();
 
-    if (config.mode === 'sudden_death') {
+    if (config.mode === 'blitz') {
+      setSecondsLeft(60);
+    } else if (config.mode === 'sudden_death') {
       setSecondsLeft(90);
     } else if (config.pace === 'exam_pressure') {
       setSecondsLeft(config.secondsPerQuestion);
@@ -234,6 +272,7 @@ function ArenaContent() {
     activeMistakes,
     searchParams,
     searchKey,
+    clearBlitzTimers,
   ]);
 
   const deckQuestions = useMemo(() => {
@@ -244,12 +283,23 @@ function ArenaContent() {
       .filter((q): q is QuestionRecord => Boolean(q));
   }, [deckIds, allQuestions]);
 
-  const currentQuestion = deckQuestions[currentIndex] ?? null;
+  const currentQuestion =
+    deckQuestions.length > 0
+      ? launchConfig?.mode === 'blitz'
+        ? deckQuestions[currentIndex % deckQuestions.length]
+        : (deckQuestions[currentIndex] ?? null)
+      : null;
 
   const finalizeSession = useCallback(
-    async (finalCorrect: number, finalTotal: number, finalMaxCombo: number, finalScore: number) => {
+    async (
+      finalCorrect: number,
+      finalTotal: number,
+      finalMaxCombo: number,
+      finalScore: number
+    ) => {
       if (sessionSavedRef.current || !launchConfig) return;
       sessionSavedRef.current = true;
+      clearBlitzTimers();
       setSessionFinished(true);
 
       const durationMs = Math.max(1000, Date.now() - sessionStartedAt);
@@ -267,16 +317,45 @@ function ArenaContent() {
       };
       await db.studySessions.put(record);
 
-      if (finalTotal > 0 && finalCorrect / finalTotal >= 0.6) {
+      let brokeBlitzRecord = false;
+      if (launchConfig.mode === 'blitz') {
+        const stats = await ensureUserStats();
+        const prevHigh = stats.blitzHighScore ?? 0;
+        setPreviousBlitzHighScore(prevHigh);
+        if (finalScore > prevHigh && finalScore > 0) {
+          brokeBlitzRecord = true;
+          await db.userStats.update('singleton', {
+            blitzHighScore: finalScore,
+            updatedAt: Date.now(),
+          });
+          setIsNewBlitzRecord(true);
+          soundEngine.playNewRecord();
+        }
+      }
+
+      scheduleBackgroundCloudSync();
+
+      if (brokeBlitzRecord || (finalTotal > 0 && finalCorrect / finalTotal >= 0.6)) {
         void confetti({
-          particleCount: 90,
-          spread: 75,
+          particleCount: brokeBlitzRecord ? 120 : 90,
+          spread: brokeBlitzRecord ? 85 : 75,
           origin: { y: 0.65 },
         });
       }
     },
-    [launchConfig, sessionId, sessionStartedAt]
+    [launchConfig, sessionId, sessionStartedAt, clearBlitzTimers]
   );
+
+  const showBlitzTimeDelta = useCallback((deltaText: '+5s' | '-3s') => {
+    if (timeDeltaTimerRef.current !== null) {
+      window.clearTimeout(timeDeltaTimerRef.current);
+    }
+    setTimeDelta({ id: Date.now(), text: deltaText });
+    timeDeltaTimerRef.current = window.setTimeout(() => {
+      timeDeltaTimerRef.current = null;
+      setTimeDelta(null);
+    }, 850);
+  }, []);
 
   const submitAnswer = useCallback(
     async (overrideOptionIds?: OptionId[], timedOut = false) => {
@@ -321,7 +400,11 @@ function ArenaContent() {
 
       if (evalResult.isCorrect) {
         setCorrectCount((c) => c + 1);
+        triggerHaptic(15);
         soundEngine.playCorrect(nextCombo);
+        if (nextCombo === 5) {
+          soundEngine.playOnFire();
+        }
         if (nextCombo === 3 || nextCombo === 5 || nextCombo === 7) {
           void confetti({
             particleCount: 55,
@@ -329,21 +412,40 @@ function ArenaContent() {
             origin: { y: 0.7 },
           });
         }
-        if (launchConfig.mode === 'sudden_death') {
+        if (launchConfig.mode === 'blitz') {
+          setSecondsLeft((prev) => (prev !== null ? prev + 5 : prev));
+          showBlitzTimeDelta('+5s');
+          blitzAdvanceTimerRef.current = window.setTimeout(() => {
+            blitzAdvanceTimerRef.current = null;
+            advanceQuestionRef.current();
+          }, 550);
+        } else if (launchConfig.mode === 'sudden_death') {
           setSecondsLeft((prev) => (prev !== null ? prev + 3 : prev));
         }
       } else {
+        triggerHaptic([20, 30, 20]);
         soundEngine.playWrong();
-        setIsDiagnosticOpen(true);
         setMissedQuestionIds((prev) =>
           prev.includes(currentQuestion.id)
             ? prev
             : [...prev, currentQuestion.id]
         );
-        if (launchConfig.mode === 'sudden_death') {
+        if (launchConfig.mode === 'blitz') {
           setSecondsLeft((prev) =>
-            prev !== null ? Math.max(0, prev - 5) : prev
+            prev !== null ? Math.max(0, prev - 3) : prev
           );
+          showBlitzTimeDelta('-3s');
+          blitzAdvanceTimerRef.current = window.setTimeout(() => {
+            blitzAdvanceTimerRef.current = null;
+            advanceQuestionRef.current();
+          }, 800);
+        } else {
+          setIsDiagnosticOpen(true);
+          if (launchConfig.mode === 'sudden_death') {
+            setSecondsLeft((prev) =>
+              prev !== null ? Math.max(0, prev - 5) : prev
+            );
+          }
         }
       }
     },
@@ -358,44 +460,60 @@ function ArenaContent() {
       sessionId,
       activePowerUps,
       score,
+      showBlitzTimeDelta,
     ]
   );
 
-  // Đồng hồ đếm ngược
-  useEffect(() => {
-    if (
-      sessionFinished ||
-      secondsLeft === null ||
-      isFrozen ||
-      !launchConfig ||
-      !currentQuestion
-    ) {
-      return;
-    }
-    if (launchConfig.mode !== 'sudden_death' && submitted) {
-      return;
-    }
+  const hasRemainingSeconds = secondsLeft !== null && secondsLeft > 0;
+  const isTimerRunning =
+    !sessionFinished &&
+    hasRemainingSeconds &&
+    !isFrozen &&
+    Boolean(launchConfig) &&
+    Boolean(currentQuestion) &&
+    (launchConfig?.mode === 'sudden_death' ||
+      launchConfig?.mode === 'blitz' ||
+      !submitted);
 
+  useEffect(() => {
+    if (hasRemainingSeconds) {
+      timeoutHandledRef.current = false;
+    }
+  }, [hasRemainingSeconds]);
+
+  // Đồng hồ đếm ngược thuần React 19 (không side-effect trong state updater)
+  useEffect(() => {
+    if (!isTimerRunning) return;
     const interval = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev === null) return null;
-        if (prev <= 1) {
-          if (launchConfig.mode === 'sudden_death') {
-            void finalizeSession(correctCount, answeredCount, maxCombo, score);
-            return 0;
-          }
-          void submitAnswer([], true);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => (prev === null ? null : Math.max(0, prev - 1)));
     }, 1000);
 
     return () => window.clearInterval(interval);
+  }, [isTimerRunning]);
+
+  // Xử lý hết giờ tập trung ở effect riêng để tránh chạy đúp trong StrictMode
+  useEffect(() => {
+    if (
+      secondsLeft !== 0 ||
+      sessionFinished ||
+      !launchConfig ||
+      !currentQuestion ||
+      timeoutHandledRef.current
+    ) {
+      return;
+    }
+    timeoutHandledRef.current = true;
+    if (
+      launchConfig.mode === 'sudden_death' ||
+      launchConfig.mode === 'blitz'
+    ) {
+      void finalizeSession(correctCount, answeredCount, maxCombo, score);
+    } else if (!submitted) {
+      void submitAnswer([], true);
+    }
   }, [
-    sessionFinished,
     secondsLeft,
-    isFrozen,
+    sessionFinished,
     launchConfig,
     currentQuestion,
     submitted,
@@ -432,13 +550,23 @@ function ArenaContent() {
 
   const handleNextQuestion = useCallback(() => {
     if (!deckQuestions.length) return;
-    soundEngine.playClick();
+    if (blitzAdvanceTimerRef.current !== null) {
+      window.clearTimeout(blitzAdvanceTimerRef.current);
+      blitzAdvanceTimerRef.current = null;
+    }
 
-    if (currentIndex + 1 >= deckQuestions.length) {
+    if (
+      launchConfig?.mode !== 'blitz' &&
+      currentIndex + 1 >= deckQuestions.length
+    ) {
+      soundEngine.playClick();
       void finalizeSession(correctCount, answeredCount, maxCombo, score);
       return;
     }
 
+    if (launchConfig?.mode !== 'blitz') {
+      soundEngine.playClick();
+    }
     setCurrentIndex((i) => i + 1);
     setSelectedIds([]);
     setShortAnswerText('');
@@ -450,9 +578,14 @@ function ArenaContent() {
     setIsDiagnosticOpen(false);
     setIsSourceOpen(false);
     setIsFrozen(false);
+    timeoutHandledRef.current = false;
     questionStartRef.current = Date.now();
 
-    if (launchConfig && launchConfig.mode !== 'sudden_death') {
+    if (
+      launchConfig &&
+      launchConfig.mode !== 'sudden_death' &&
+      launchConfig.mode !== 'blitz'
+    ) {
       setSecondsLeft(
         launchConfig.pace === 'exam_pressure'
           ? launchConfig.secondsPerQuestion
@@ -469,6 +602,65 @@ function ArenaContent() {
     score,
     launchConfig,
   ]);
+
+  useEffect(() => {
+    advanceQuestionRef.current = handleNextQuestion;
+  }, [handleNextQuestion]);
+
+  const restartBlitz = useCallback(() => {
+    clearBlitzTimers();
+    soundEngine.playPowerUp();
+    const base = allQuestions.filter((q) => !q.parentQuestionId);
+    const userQs = base.filter((q) => !q.id.startsWith('q-demo-'));
+    const pool = interleaveQuestionsByType(userQs.length > 0 ? userQs : base);
+
+    sessionSavedRef.current = false;
+    timeoutHandledRef.current = false;
+    setSessionId(createId('sess'));
+    setSessionStartedAt(Date.now());
+    setDeckIds(pool.map((q) => q.id));
+    setCurrentIndex(0);
+    setSelectedIds([]);
+    setShortAnswerText('');
+    setEliminatedIds([]);
+    setActivePowerUps([]);
+    setSubmitted(false);
+    setLastIsCorrect(null);
+    setLastPoints(0);
+    setIsDiagnosticOpen(false);
+    setScore(0);
+    setCombo(0);
+    setMaxCombo(0);
+    setCorrectCount(0);
+    setAnsweredCount(0);
+    setMissedQuestionIds([]);
+    setSessionFinished(false);
+    setSecondsLeft(60);
+    setIsFrozen(false);
+    setTimeDelta(null);
+    setIsNewBlitzRecord(false);
+    questionStartRef.current = Date.now();
+  }, [allQuestions, clearBlitzTimers]);
+
+  useEffect(() => {
+    if (
+      !sessionFinished ||
+      launchConfig?.mode !== 'blitz' ||
+      isEditorOpen
+    ) {
+      return;
+    }
+    const onReplayKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName ?? '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key.toUpperCase() === 'R') {
+        e.preventDefault();
+        restartBlitz();
+      }
+    };
+    window.addEventListener('keydown', onReplayKey);
+    return () => window.removeEventListener('keydown', onReplayKey);
+  }, [sessionFinished, launchConfig?.mode, isEditorOpen, restartBlitz]);
 
   const handleUsePowerUp = useCallback(
     (type: PowerUpType) => {
@@ -493,76 +685,19 @@ function ArenaContent() {
     [currentQuestion, submitted, activePowerUps, charges]
   );
 
-  // Hệ thống phím tắt 1-4, A-D, Enter, H (Gợi ý), E (Sửa trực tiếp)
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName ?? '';
-      const isTyping =
-        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-
-      if (e.key === 'Enter') {
-        if (isEditorOpen) return;
-        if (submitted) {
-          e.preventDefault();
-          handleNextQuestion();
-        } else if (
-          currentQuestion?.type === 'short_answer' ||
-          (currentQuestion?.type === 'multi_choice' && selectedIds.length > 0)
-        ) {
-          e.preventDefault();
-          void submitAnswer();
-        }
-        return;
-      }
-
-      if (isTyping || isEditorOpen || sessionFinished || !currentQuestion) return;
-
-      const upper = e.key.toUpperCase();
-      if (upper === 'E') {
-        e.preventDefault();
-        setIsEditorOpen(true);
-        return;
-      }
-      if (['1', '2', '3', '4'].includes(e.key)) {
-        const optId = OPTION_KEYS[Number(e.key) - 1];
-        if (
-          optId &&
-          currentQuestion.type !== 'short_answer' &&
-          !eliminatedIds.includes(optId)
-        ) {
-          e.preventDefault();
-          handleToggleOption(optId);
-        }
-      } else if (['A', 'B', 'C', 'D'].includes(upper)) {
-        const optId = upper as OptionId;
-        if (
-          currentQuestion.type !== 'short_answer' &&
-          !eliminatedIds.includes(optId)
-        ) {
-          e.preventDefault();
-          handleToggleOption(optId);
-        }
-      } else if (upper === 'H') {
-        e.preventDefault();
-        handleUsePowerUp('hint');
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
+  useQuizKeyboardShortcuts({
+    disabled: sessionFinished,
     submitted,
-    currentQuestion,
-    selectedIds.length,
     isEditorOpen,
-    sessionFinished,
+    currentQuestion,
+    selectedIdsLength: selectedIds.length,
     eliminatedIds,
-    handleNextQuestion,
-    submitAnswer,
-    handleToggleOption,
-    handleUsePowerUp,
-  ]);
+    onNext: handleNextQuestion,
+    onSubmit: submitAnswer,
+    onToggleOption: handleToggleOption,
+    onOpenEditor: () => setIsEditorOpen(true),
+    onHint: () => handleUsePowerUp('hint'),
+  });
 
   const startRedemptionWithMissed = () => {
     if (missedQuestionIds.length === 0) return;
@@ -585,6 +720,7 @@ function ArenaContent() {
     };
     saveArenaLaunchConfig(nextConfig);
     sessionSavedRef.current = false;
+    timeoutHandledRef.current = false;
     setSessionId(createId('sess'));
     setSessionStartedAt(Date.now());
     setLaunchConfig(nextConfig);
@@ -607,6 +743,7 @@ function ArenaContent() {
     setSessionFinished(false);
     setSecondsLeft(null);
     setIsFrozen(false);
+    timeoutHandledRef.current = false;
     questionStartRef.current = Date.now();
   };
 
@@ -650,6 +787,8 @@ function ArenaContent() {
       answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
     const elapsedMinutes = Math.max(0.1, (Date.now() - sessionStartedAt) / 60000);
     const speedPerMin = Math.round((answeredCount / elapsedMinutes) * 10) / 10;
+    const isBlitzSummary = launchConfig?.mode === 'blitz';
+    const displayHighScore = Math.max(previousBlitzHighScore, score);
 
     return (
       <div
@@ -658,46 +797,73 @@ function ArenaContent() {
       >
         <div className="text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#18181B] bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm">
-            <Award className="h-8 w-8" />
+            {isBlitzSummary ? (
+              <Zap className="h-8 w-8" />
+            ) : (
+              <Award className="h-8 w-8" />
+            )}
           </div>
+
+          {isBlitzSummary && isNewBlitzRecord ? (
+            <div
+              data-testid="blitz-new-record-badge"
+              className="mb-2 inline-flex animate-bounce items-center gap-1 rounded-full border-2 border-[#18181B] bg-[#FFBE0B] px-3 py-1 text-xs font-black text-[#18181B] shadow-tactile-sm"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#EA580C]" />
+              KỶ LỤC MỚI!
+            </div>
+          ) : null}
+
           <h1 className="text-2xl font-black text-[#18181B]">
-            Tổng Kết Trận Đấu
+            {isBlitzSummary
+              ? 'Bảng Tổng Kết 60s Cấp Tốc'
+              : 'Tổng Kết Trận Đấu'}
           </h1>
           <p className="mt-1 text-xs font-medium text-[#52525B]">
-            Kết quả đã được ghi nhận vào IndexedDB &amp; Bản đồ Nhiệt độ Thành thạo.
+            {isBlitzSummary
+              ? `Kỷ lục cao nhất hiện tại: ${displayHighScore} điểm · Đã lưu vào IndexedDB.`
+              : 'Kết quả đã được ghi nhận vào IndexedDB & Bản đồ Nhiệt độ Thành thạo.'}
           </p>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] p-3 text-center">
-            <div className="text-[11px] font-bold text-[#854D0E]">Điểm số</div>
+            <div className="text-[11px] font-bold text-[#854D0E]">Tổng điểm</div>
             <div className="mt-1 font-mono text-xl font-black text-[#18181B]">
               {score}
             </div>
           </div>
           <div className="rounded-2xl border-2 border-[#18181B] bg-[#ECFDF5] p-3 text-center">
-            <div className="text-[11px] font-bold text-[#065F46]">Chính xác</div>
+            <div className="text-[11px] font-bold text-[#065F46]">
+              {isBlitzSummary ? 'Số câu đúng' : 'Chính xác'}
+            </div>
             <div className="mt-1 font-mono text-xl font-black text-[#059669]">
-              {accuracy}% ({correctCount}/{answeredCount})
+              {isBlitzSummary
+                ? `${correctCount}/${answeredCount}`
+                : `${accuracy}% (${correctCount}/${answeredCount})`}
             </div>
           </div>
           <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFF0E6] p-3 text-center">
-            <div className="text-[11px] font-bold text-[#EA580C]">Combo Tối đa</div>
+            <div className="text-[11px] font-bold text-[#EA580C]">
+              Combo dài nhất
+            </div>
             <div className="mt-1 font-mono text-xl font-black text-[#EA580C]">
               <Flame className="mr-1 inline h-4 w-4 fill-current" />
               {maxCombo}
             </div>
           </div>
           <div className="rounded-2xl border-2 border-[#18181B] bg-[#EFF6FF] p-3 text-center">
-            <div className="text-[11px] font-bold text-[#1D4ED8]">Tốc độ</div>
+            <div className="text-[11px] font-bold text-[#1D4ED8]">
+              {isBlitzSummary ? 'Kỷ lục Blitz' : 'Tốc độ'}
+            </div>
             <div className="mt-1 font-mono text-xl font-black text-[#2563EB]">
-              {speedPerMin} câu/p
+              {isBlitzSummary ? `${displayHighScore}` : `${speedPerMin} câu/p`}
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          {missedQuestionIds.length > 0 ? (
+          {missedQuestionIds.length > 0 && !isBlitzSummary ? (
             <button
               type="button"
               onClick={startRedemptionWithMissed}
@@ -708,19 +874,31 @@ function ArenaContent() {
             </button>
           ) : null}
 
-          <Link
-            href="/lobby"
-            className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-5 py-2.5 text-xs font-black text-white shadow-tactile-sm"
-          >
-            <RotateCcw className="h-4 w-4" />
-            Chơi Ván Mới
-          </Link>
+          {isBlitzSummary ? (
+            <button
+              type="button"
+              onClick={restartBlitz}
+              data-testid="blitz-replay-btn"
+              className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFBE0B] px-5 py-2.5 text-xs font-black text-[#18181B] shadow-tactile-sm transition hover:brightness-105"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Chơi lại ngay (R)
+            </button>
+          ) : (
+            <Link
+              href="/lobby"
+              className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-5 py-2.5 text-xs font-black text-white shadow-tactile-sm"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Chơi Ván Mới
+            </Link>
+          )}
 
           <Link
             href="/"
             className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile-sm"
           >
-            Xem Bản Đồ Nhiệt
+            {isBlitzSummary ? 'Về Dashboard' : 'Xem Bản Đồ Nhiệt'}
           </Link>
         </div>
       </div>
@@ -728,7 +906,11 @@ function ArenaContent() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div
+      className={`mx-auto max-w-4xl space-y-4 transition ${
+        combo >= 5 ? 'rounded-3xl ring-2 ring-[#F97316]/60 p-1 sm:p-2' : ''
+      }`}
+    >
       <ComboFireHud
         currentIndex={currentIndex}
         totalQuestions={deckQuestions.length}
@@ -737,6 +919,8 @@ function ArenaContent() {
         secondsLeft={secondsLeft}
         isFrozen={isFrozen}
         isSuddenDeath={launchConfig?.mode === 'sudden_death'}
+        isBlitz={launchConfig?.mode === 'blitz'}
+        timeDelta={timeDelta}
         onOpenEditor={() => setIsEditorOpen(true)}
       />
 

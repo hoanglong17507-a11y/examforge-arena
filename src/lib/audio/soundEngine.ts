@@ -217,16 +217,36 @@ class ArenaSoundEngine {
   }
 
   public playCorrect(combo = 1): void {
-    const semitoneShift = Math.min(combo - 1, 8);
-    const multiplier = Math.pow(2, semitoneShift / 12);
-    this.playTone(523.25 * multiplier, 523.25 * multiplier, 0.11, 'sine', 0.13, 0);
-    this.playTone(659.25 * multiplier, 659.25 * multiplier, 0.12, 'sine', 0.14, 0.07);
-    this.playTone(783.99 * multiplier, 783.99 * multiplier, 0.18, 'triangle', 0.13, 0.14);
+    // Ngũ cung leo thang theo Combo 1 → 6+: C5 → D5 → E5 → G5 → A5 → C6
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    const root = scale[Math.min(Math.max(1, combo) - 1, scale.length - 1)];
+    this.playTone(root, root, 0.11, 'sine', 0.13, 0);
+    this.playTone(root * 1.5, root * 1.5, 0.16, 'triangle', 0.1, 0.06);
   }
 
   public playWrong(): void {
-    this.playTone(220, 175, 0.16, 'sawtooth', 0.09, 0);
-    this.playTone(165, 120, 0.22, 'sawtooth', 0.08, 0.11);
+    this.playTone(220, 155, 0.18, 'triangle', 0.09, 0);
+  }
+
+  public playOnFire(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((hz, idx) => {
+      this.playTone(hz, hz, 0.12, 'triangle', 0.13, idx * 0.055);
+    });
+  }
+
+  public playNewRecord(): void {
+    const notes = [523.25, 659.25, 783.99, 880.0, 1046.5];
+    notes.forEach((hz, idx) => {
+      this.playTone(
+        hz,
+        hz,
+        idx === notes.length - 1 ? 0.28 : 0.12,
+        'sine',
+        0.14,
+        idx * 0.07
+      );
+    });
   }
 
   public playPowerUp(): void {
@@ -249,3 +269,15 @@ class ArenaSoundEngine {
 }
 
 export const soundEngine = new ArenaSoundEngine();
+
+/**
+ * Rung xúc giác nhẹ trên thiết bị hỗ trợ, an toàn tuyệt đối trên iOS Safari.
+ */
+export function triggerHaptic(pattern: number | number[] = 15): void {
+  if (typeof navigator === 'undefined') return;
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // Ignore devices without vibration support
+  }
+}

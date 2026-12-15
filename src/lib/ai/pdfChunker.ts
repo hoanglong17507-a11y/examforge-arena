@@ -1,4 +1,4 @@
-import { PDFDocument } from 'pdf-lib';
+import type { PDFDocument } from 'pdf-lib';
 
 export interface PdfChunkItem {
   chunkIndex: number;
@@ -36,6 +36,7 @@ async function buildSubPdfBase64(
   sourceDoc: PDFDocument,
   zeroBasedIndices: number[]
 ): Promise<{ bytes: Uint8Array; base64: string }> {
+  const { PDFDocument } = await import('pdf-lib');
   const subDoc = await PDFDocument.create();
   const copiedPages = await subDoc.copyPages(sourceDoc, zeroBasedIndices);
   for (const page of copiedPages) {
@@ -56,6 +57,7 @@ export async function slicePdfRange(
   startPage: number,
   endPage: number
 ): Promise<PdfChunkItem> {
+  const { PDFDocument } = await import('pdf-lib');
   const sourceDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const totalPages = sourceDoc.getPageCount();
   const safeStart = Math.max(1, Math.min(totalPages, startPage));
@@ -103,6 +105,7 @@ export async function inspectAndChunkPdf(
     opts?.fileName ??
     (fileOrBuffer instanceof File ? fileOrBuffer.name : 'document.pdf');
 
+  const { PDFDocument } = await import('pdf-lib');
   const sourceDoc = await PDFDocument.load(buffer, {
     ignoreEncryption: true,
   });

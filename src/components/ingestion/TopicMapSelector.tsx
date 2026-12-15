@@ -8,21 +8,27 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronUp,
+  Cloud,
   FileText,
+  HardDrive,
   Loader2,
   PlusCircle,
+  Sparkles,
   Square,
   Swords,
   Trash2,
+  X,
 } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
 import {
   deleteDocumentCascade,
   generateMoreQuestionsForChunk,
 } from '@/lib/ai/ingestionPipeline';
+import { GenerationOrderControls } from '@/components/ingestion/GenerationOrderControls';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { soundEngine } from '@/lib/audio/soundEngine';
-import type { TopicPriorityTag } from '@/types/arena';
+import type { GenerationDifficultyPreset } from '@/lib/ai/generationOrder';
+import type { DocumentRecord, TopicPriorityTag } from '@/types/arena';
 
 const PRIORITY_META: Record<
   TopicPriorityTag,
@@ -71,7 +77,18 @@ export function TopicMapSelector() {
   const [chunkActionState, setChunkActionState] = useState<{
     busyKey: string | null;
     message: string | null;
+    isError?: boolean;
   }>({ busyKey: null, message: null });
+
+  const [generateModal, setGenerateModal] = useState<{
+    doc: DocumentRecord;
+    startPage: number;
+    endPage: number;
+    targetTopicId: string;
+    count: number;
+    difficultyPreset: GenerationDifficultyPreset;
+    customOrder: string;
+  } | null>(null);
 
   const questionCountByTopic = useMemo(() => {
     const map = new Map<string, number>();
@@ -128,30 +145,66 @@ export function TopicMapSelector() {
     void title;
   };
 
-  const handleGenerateMoreChunk = async (
-    docId: string,
-    startPage: number,
-    endPage: number
+  const openGenerateModal = (
+    doc: DocumentRecord,
+    startPage = 1,
+    endPage = Math.min(10, Math.max(1, doc.pageCount)),
+    targetTopicId = ''
   ) => {
-    const key = `${docId}:${startPage}-${endPage}`;
-    setChunkActionState({ busyKey: key, message: null });
+    soundEngine.playClick();
+    setChunkActionState((prev) => ({ ...prev, message: null, isError: false }));
+    setGenerateModal({
+      doc,
+      startPage,
+      endPage,
+      targetTopicId,
+      count: 6,
+      difficultyPreset: 'balanced',
+      customOrder: '',
+    });
+  };
+
+  const handleConfirmGenerateMore = async () => {
+    if (!generateModal) return;
+    const {
+      doc,
+      startPage,
+      endPage,
+      targetTopicId,
+      count,
+      difficultyPreset,
+      customOrder,
+    } = generateModal;
+    const key = `${doc.id}:${startPage}-${endPage}`;
+    setChunkActionState({
+      busyKey: key,
+      message: 'Đang chuẩn bị tài liệu & gọi AI...',
+      isError: false,
+    });
     try {
       const res = await generateMoreQuestionsForChunk({
-        documentId: docId,
+        documentId: doc.id,
         startPage,
         endPage,
-        count: 5,
+        targetTopicId: targetTopicId || undefined,
+        count,
+        difficultyPreset,
+        customOrder,
+        onStatus: (msg) =>
+          setChunkActionState({ busyKey: key, message: msg, isError: false }),
       });
       soundEngine.playCorrect(2);
-      setChunkActionState({ busyKey: null, message: res.message });
+      setChunkActionState({ busyKey: null, message: res.message, isError: false });
+      setGenerateModal(null);
     } catch (err) {
       soundEngine.playWrong();
       setChunkActionState({
         busyKey: null,
+        isError: true,
         message:
           err instanceof Error
             ? err.message
-            : 'Không thể sinh thêm câu hỏi từ cụm trang này.',
+            : 'Không thể sinh thêm câu hỏi từ tài liệu này.',
       });
     }
   };
@@ -205,6 +258,18 @@ export function TopicMapSelector() {
         </div>
       </div>
 
+      {chunkActionState.message && !generateModal ? (
+        <div
+          className={`rounded-2xl border-2 border-[#18181B] px-3.5 py-2.5 text-xs font-bold ${
+            chunkActionState.isError
+              ? 'bg-[#FFE4E6] text-[#9F1239]'
+              : 'bg-[#D1FAE5] text-[#065F46]'
+          }`}
+        >
+          {chunkActionState.message}
+        </div>
+      ) : null}
+
       {documents.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-[#D4D4D8] bg-[#FFFDF7] p-8 text-center text-sm font-medium text-[#52525B]">
           Chưa có tài liệu nào. Hãy kéo-thả tệp ở trên hoặc nạp lại Bộ đề Demo
@@ -222,7 +287,7 @@ export function TopicMapSelector() {
                 key={doc.id}
                 className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4 shadow-tactile-sm"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1 rounded-lg border border-[#18181B] bg-[#EFF6FF] px-2 py-0.5 font-mono text-[11px] font-black uppercase text-[#1D4ED8]">
@@ -233,6 +298,30 @@ export function TopicMapSelector() {
                         {doc.pageCount} trang/phần · {docTopics.length} chương ·{' '}
                         {docQCount} câu hỏi
                       </span>
+                      {doc.fileType !== 'demo' ? (
+                        doc.cloudFileStatus === 'uploading' ? (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-[#18181B] bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E]">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            Đang tải file lên Cloud...
+                          </span>
+                        ) : doc.cloudFileStatus === 'synced' ||
+                          doc.storagePath ? (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-[#18181B] bg-[#D1FAE5] px-2 py-0.5 text-[10px] font-black text-[#065F46]">
+                            <Cloud className="h-3 w-3" />
+                            Đã lưu Cloud
+                          </span>
+                        ) : doc.cloudFileStatus === 'too_large' ? (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-[#18181B] bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E]">
+                            <HardDrive className="h-3 w-3" />
+                            Chỉ lưu cục bộ (&gt;45MB)
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-[#D4D4D8] bg-white px-2 py-0.5 text-[10px] font-bold text-[#52525B]">
+                            <HardDrive className="h-3 w-3" />
+                            Lưu cục bộ
+                          </span>
+                        )
+                      ) : null}
                       {doc.status === 'processing' ? (
                         <span className="rounded-lg border border-[#18181B] bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-black text-[#92400E]">
                           Đang bóc tách ({doc.processedChunks}/{doc.totalChunks})
@@ -247,7 +336,17 @@ export function TopicMapSelector() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {doc.fileType !== 'demo' ? (
+                      <button
+                        type="button"
+                        onClick={() => openGenerateModal(doc)}
+                        className="inline-flex items-center gap-1 rounded-xl border-2 border-[#18181B] bg-[#D1FAE5] px-2.5 py-1.5 text-[11px] font-black text-[#065F46] hover:brightness-95"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Sinh thêm câu hỏi
+                      </button>
+                    ) : null}
                     {doc.fileType !== 'demo' ? (
                       <button
                         type="button"
@@ -306,8 +405,8 @@ export function TopicMapSelector() {
                                 type="button"
                                 disabled={Boolean(chunkActionState.busyKey)}
                                 onClick={() =>
-                                  void handleGenerateMoreChunk(
-                                    doc.id,
+                                  openGenerateModal(
+                                    doc,
                                     range.startPage,
                                     range.endPage
                                   )
@@ -408,6 +507,159 @@ export function TopicMapSelector() {
           })}
         </div>
       )}
+
+      {/* Modal cấu hình "Sinh thêm câu hỏi" kèm Order Prompt */}
+      {generateModal ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/65 p-3 backdrop-blur-sm sm:p-5"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cấu hình sinh thêm câu hỏi"
+        >
+          <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border-2 border-[#18181B] bg-[#FFFDF7] shadow-2xl">
+            <div className="flex items-center justify-between border-b-2 border-[#18181B] bg-white px-4 py-3">
+              <div className="min-w-0 pr-2">
+                <h3 className="truncate text-sm font-black text-[#18181B] sm:text-base">
+                  Sinh thêm câu hỏi · {generateModal.doc.title}
+                </h3>
+                <p className="text-[11px] font-medium text-[#52525B]">
+                  {generateModal.doc.fileType === 'pdf'
+                    ? `Phạm vi: Trang ${generateModal.startPage}–${generateModal.endPage}`
+                    : `Tài liệu ${generateModal.doc.fileType.toUpperCase()}`}
+                  {generateModal.doc.storagePath
+                    ? ' · Tự động tải file gốc từ Cloud nếu máy chưa có cache'
+                    : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={Boolean(chunkActionState.busyKey)}
+                onClick={() => setGenerateModal(null)}
+                aria-label="Đóng hộp thoại sinh thêm câu hỏi"
+                className="rounded-xl border-2 border-[#18181B] bg-white p-1.5 text-[#18181B] hover:bg-[#F4F4F5] disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-4 overflow-y-auto p-4">
+              {(() => {
+                const modalDocTopics = topics.filter(
+                  (t) => t.documentId === generateModal.doc.id
+                );
+                return (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-black text-[#18181B]">
+                        Chương mục tiêu
+                      </label>
+                      <select
+                        value={generateModal.targetTopicId}
+                        disabled={Boolean(chunkActionState.busyKey)}
+                        onChange={(e) =>
+                          setGenerateModal((prev) =>
+                            prev ? { ...prev, targetTopicId: e.target.value } : prev
+                          )
+                        }
+                        className="w-full rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs font-bold text-[#18181B]"
+                      >
+                        <option value="">Toàn bộ chương của tài liệu</option>
+                        {modalDocTopics.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[11px] font-black text-[#18181B]">
+                        Số câu muốn sinh thêm
+                      </label>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {[5, 6, 8, 10].map((num) => (
+                          <button
+                            key={num}
+                            type="button"
+                            disabled={Boolean(chunkActionState.busyKey)}
+                            onClick={() =>
+                              setGenerateModal((prev) =>
+                                prev ? { ...prev, count: num } : prev
+                              )
+                            }
+                            className={`rounded-xl border-2 border-[#18181B] py-2 font-mono text-xs font-black ${
+                              generateModal.count === num
+                                ? 'bg-[#2563EB] text-white'
+                                : 'bg-white text-[#18181B]'
+                            }`}
+                          >
+                            {num}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <GenerationOrderControls
+                compact
+                difficultyPreset={generateModal.difficultyPreset}
+                customOrder={generateModal.customOrder}
+                disabled={Boolean(chunkActionState.busyKey)}
+                onChangePreset={(preset) =>
+                  setGenerateModal((prev) =>
+                    prev ? { ...prev, difficultyPreset: preset } : prev
+                  )
+                }
+                onChangeCustomOrder={(order) =>
+                  setGenerateModal((prev) =>
+                    prev ? { ...prev, customOrder: order } : prev
+                  )
+                }
+              />
+
+              {chunkActionState.message ? (
+                <div
+                  className={`rounded-xl border-2 border-[#18181B] px-3 py-2 text-xs font-bold ${
+                    chunkActionState.isError
+                      ? 'bg-[#FFE4E6] text-[#9F1239]'
+                      : 'bg-[#EFF6FF] text-[#1D4ED8]'
+                  }`}
+                >
+                  {chunkActionState.message}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t-2 border-[#18181B] bg-white px-4 py-3">
+              <button
+                type="button"
+                disabled={Boolean(chunkActionState.busyKey)}
+                onClick={() => setGenerateModal(null)}
+                className="rounded-xl border-2 border-[#18181B] bg-white px-4 py-2 text-xs font-black text-[#18181B] disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(chunkActionState.busyKey)}
+                onClick={() => void handleConfirmGenerateMore()}
+                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2 text-xs font-black text-[#18181B] shadow-tactile-sm disabled:opacity-60"
+              >
+                {chunkActionState.busyKey ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                {chunkActionState.busyKey
+                  ? 'Đang xử lý...'
+                  : `Sinh thêm ${generateModal.count} câu ngay`}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

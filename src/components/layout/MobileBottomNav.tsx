@@ -27,7 +27,7 @@ export function MobileBottomNav() {
     <nav
       aria-label="Điều hướng di động"
       data-testid="mobile-bottom-nav"
-      className="no-print fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#18181B] bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="no-print fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#18181B] bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <div className="grid grid-cols-5 px-1 py-1">
         {MOBILE_TABS.map((tab) => {

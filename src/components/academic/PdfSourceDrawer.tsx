@@ -13,7 +13,12 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
-import { renderPdfPageToCanvas } from '@/lib/ai/pdfRenderer';
+import {
+  openPdfDocument,
+  renderOpenedPdfPageToCanvas,
+  type OpenedPdfDocument,
+  type PdfPageRenderTask,
+} from '@/lib/ai/pdfRenderer';
 import { downloadPdfBlobFromSupabase } from '@/lib/cloud/syncEngine';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import type { DocumentRecord, TopicRecord } from '@/types/arena';
@@ -38,6 +43,9 @@ export function PdfSourceDrawer({
   const [docRecord, setDocRecord] = useState<DocumentRecord | null>(null);
   const [topicRecord, setTopicRecord] = useState<TopicRecord | null>(null);
   const [pdfData, setPdfData] = useState<ArrayBuffer | null>(null);
+  const [openedPdfDoc, setOpenedPdfDoc] = useState<OpenedPdfDocument | null>(
+    null
+  );
   const [pageNumber, setPageNumber] = useState(Math.max(1, initialPage));
   const [totalPages, setTotalPages] = useState(1);
   const [scale, setScale] = useState(1.25);
@@ -45,6 +53,7 @@ export function PdfSourceDrawer({
   const [renderError, setRenderError] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const activeRenderTaskRef = useRef<PdfPageRenderTask | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -63,8 +72,9 @@ export function PdfSourceDrawer({
         if (cancelled) return;
         setDocRecord(doc ?? null);
         setTopicRecord(topic ?? null);
-        let resolvedBuffer = blob?.data ?? null;
-        if (!resolvedBuffer && doc?.storagePath) {
+        const isPdfDoc = !doc || doc.fileType === 'pdf';
+        let resolvedBuffer = isPdfDoc ? (blob?.data ?? null) : null;
+        if (isPdfDoc && !resolvedBuffer && doc?.storagePath) {
           resolvedBuffer = await downloadPdfBlobFromSupabase(
             doc.storagePath,
             doc.id,
@@ -85,24 +95,77 @@ export function PdfSourceDrawer({
     };
   }, [isOpen, documentId, topicId, initialPage]);
 
+  // Mở PDFDocumentProxy 1 lần cho mỗi file PDF và luôn giải phóng qua doc.destroy()
   useEffect(() => {
-    if (!isOpen || !pdfData || !canvasRef.current) return;
+    if (!isOpen || !pdfData || (docRecord && docRecord.fileType !== 'pdf')) {
+      setOpenedPdfDoc(null);
+      return;
+    }
+
+    let cancelled = false;
+    let docInstance: OpenedPdfDocument | null = null;
+
+    const loadDoc = async () => {
+      try {
+        const doc = await openPdfDocument(pdfData);
+        if (cancelled) {
+          void doc.destroy();
+          return;
+        }
+        docInstance = doc;
+        setOpenedPdfDoc(doc);
+        setTotalPages(doc.numPages);
+      } catch (err) {
+        if (!cancelled) {
+          setRenderError(
+            err instanceof Error ? err.message : 'Không thể giải mã tệp PDF.'
+          );
+        }
+      }
+    };
+
+    void loadDoc();
+
+    return () => {
+      cancelled = true;
+      setOpenedPdfDoc(null);
+      if (docInstance) {
+        void docInstance.destroy();
+      }
+    };
+  }, [isOpen, pdfData]);
+
+  // Chỉ render lại trang canvas khi đổi trang hoặc zoom trên cùng PDFDocumentProxy
+  useEffect(() => {
+    if (!isOpen || !openedPdfDoc || !canvasRef.current) return;
     let cancelled = false;
     setRenderError(null);
+
+    if (activeRenderTaskRef.current) {
+      activeRenderTaskRef.current.cancel();
+      activeRenderTaskRef.current = null;
+    }
 
     const draw = async () => {
       if (!canvasRef.current) return;
       try {
-        const info = await renderPdfPageToCanvas(
-          pdfData,
+        const info = await renderOpenedPdfPageToCanvas(
+          openedPdfDoc,
           pageNumber,
           canvasRef.current,
-          scale
+          scale,
+          (task) => {
+            activeRenderTaskRef.current = task;
+          }
         );
         if (!cancelled) {
           setTotalPages(info.totalPages);
         }
       } catch (err) {
+        const errName = err instanceof Error ? err.name : '';
+        if (errName === 'RenderingCancelledException') {
+          return;
+        }
         if (!cancelled) {
           setRenderError(
             err instanceof Error
@@ -110,14 +173,20 @@ export function PdfSourceDrawer({
               : 'Không thể render trang PDF này.'
           );
         }
+      } finally {
+        activeRenderTaskRef.current = null;
       }
     };
 
     void draw();
     return () => {
       cancelled = true;
+      if (activeRenderTaskRef.current) {
+        activeRenderTaskRef.current.cancel();
+        activeRenderTaskRef.current = null;
+      }
     };
-  }, [isOpen, pdfData, pageNumber, scale]);
+  }, [isOpen, openedPdfDoc, pageNumber, scale]);
 
   return (
     <AnimatePresence>

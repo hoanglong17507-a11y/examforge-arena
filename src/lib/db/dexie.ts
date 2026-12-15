@@ -76,6 +76,7 @@ export async function ensureUserStats(): Promise<UserStatsRecord> {
       currentDailyStreak: 1,
       lastStudyDate: getTodayIsoDate(),
       pomodorosCompleted: 0,
+      blitzHighScore: 0,
     };
   }
   const existing = await db.userStats.get('singleton');
@@ -90,6 +91,7 @@ export async function ensureUserStats(): Promise<UserStatsRecord> {
     currentDailyStreak: 1,
     lastStudyDate: getTodayIsoDate(),
     pomodorosCompleted: 0,
+    blitzHighScore: 0,
     updatedAt: Date.now(),
   };
   await db.userStats.put(initial);

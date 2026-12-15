@@ -6,11 +6,14 @@ import { Flame, Gauge, Swords, Timer } from 'lucide-react';
 import { calculateExamReadiness } from '@/lib/engine/masteryCalculator';
 import { saveArenaLaunchConfig } from '@/lib/engine/sessionConfig';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import { StudyMascot } from '@/components/analytics/StudyMascot';
 import type { TopicPriorityTag, TopicRecord } from '@/types/arena';
 
 interface MasteryHeatmapProps {
   topics: TopicRecord[];
   activeMistakesCount: number;
+  questionCountByTopic?: Record<string, number>;
+  lastStudyAt?: number;
 }
 
 const PRIORITY_LABEL: Record<TopicPriorityTag, string> = {
@@ -60,6 +63,8 @@ function getHeatmapStyle(topic: TopicRecord): {
 export function MasteryHeatmap({
   topics,
   activeMistakesCount,
+  questionCountByTopic,
+  lastStudyAt,
 }: MasteryHeatmapProps) {
   const router = useRouter();
 
@@ -70,13 +75,17 @@ export function MasteryHeatmap({
 
   const weakestTopic = useMemo(() => {
     if (topics.length === 0) return null;
-    const sorted = [...topics].sort((a, b) => {
+    const candidates = questionCountByTopic
+      ? topics.filter((t) => (questionCountByTopic[t.id] ?? 0) > 0)
+      : topics;
+    const pool = candidates.length > 0 ? candidates : topics;
+    const sorted = [...pool].sort((a, b) => {
       if (a.totalAttempts > 0 && b.totalAttempts === 0) return -1;
       if (b.totalAttempts > 0 && a.totalAttempts === 0) return 1;
       return a.masteryScore - b.masteryScore;
     });
     return sorted[0];
-  }, [topics]);
+  }, [topics, questionCountByTopic]);
 
   const launchTopicDrill = (topicId: string) => {
     soundEngine.playPowerUp();
@@ -161,6 +170,8 @@ export function MasteryHeatmap({
             </div>
           </div>
 
+          <StudyMascot readiness={readiness} lastStudyAt={lastStudyAt} />
+
           {weakestTopic ? (
             <div className="mt-4 space-y-2 border-t-2 border-[#18181B] pt-4">
               <div className="text-[11px] font-semibold text-[#52525B]">
@@ -211,6 +222,10 @@ export function MasteryHeatmap({
           >
             {topics.map((topic) => {
               const style = getHeatmapStyle(topic);
+              const qCount = questionCountByTopic
+                ? (questionCountByTopic[topic.id] ?? 0)
+                : null;
+              const isEmpty = qCount === 0;
               const avgSec =
                 topic.avgResponseMs > 0
                   ? `${(topic.avgResponseMs / 1000).toFixed(1)}s/câu`
@@ -220,9 +235,19 @@ export function MasteryHeatmap({
                 <button
                   key={topic.id}
                   type="button"
+                  disabled={isEmpty}
+                  title={
+                    isEmpty
+                      ? 'Chương này chưa có câu hỏi — hãy sinh thêm ở Thư viện'
+                      : undefined
+                  }
                   onClick={() => launchTopicDrill(topic.id)}
                   data-testid={`heatmap-tile-${topic.id}`}
-                  className={`flex flex-col justify-between rounded-2xl border-2 border-[#18181B] p-4 text-left shadow-tactile-sm transition hover:-translate-y-0.5 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none ${style.card}`}
+                  className={`flex flex-col justify-between rounded-2xl border-2 border-[#18181B] p-4 text-left shadow-tactile-sm transition ${
+                    isEmpty
+                      ? 'cursor-not-allowed opacity-55'
+                      : 'hover:-translate-y-0.5 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none'
+                  } ${style.card}`}
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span
@@ -249,7 +274,10 @@ export function MasteryHeatmap({
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[#52525B]">
-                      <span>{PRIORITY_LABEL[topic.priorityTag]}</span>
+                      <span>
+                        {PRIORITY_LABEL[topic.priorityTag]}
+                        {qCount !== null ? ` · ${qCount} câu` : ''}
+                      </span>
                       <span className="inline-flex items-center gap-2 font-mono text-[#18181B]">
                         <span>{topic.totalAttempts} lượt</span>
                         <span className="inline-flex items-center gap-0.5">

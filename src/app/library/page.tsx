@@ -7,6 +7,7 @@ import {
   BookOpen,
   CheckCircle2,
   Cpu,
+  FileJson2,
   KeyRound,
   Sparkles,
   Swords,
@@ -15,12 +16,16 @@ import { DropzoneUploader } from '@/components/ingestion/DropzoneUploader';
 import { ChunkProgressPanel } from '@/components/ingestion/ChunkProgressPanel';
 import { TopicMapSelector } from '@/components/ingestion/TopicMapSelector';
 import { QuotaResumeModal } from '@/components/ingestion/QuotaResumeModal';
+import { GenerationOrderControls } from '@/components/ingestion/GenerationOrderControls';
+import { PrebuiltQuestionImporter } from '@/components/ingestion/PrebuiltQuestionImporter';
 import {
   runIngestionPipeline,
   type IngestionBatchResult,
   type IngestionProgress,
   type IngestionResumeState,
 } from '@/lib/ai/ingestionPipeline';
+import type { GenerationDifficultyPreset } from '@/lib/ai/generationOrder';
+import { MAX_CLOUD_FILE_BYTES } from '@/lib/cloud/syncEngine';
 import { useArena } from '@/components/providers/ArenaProvider';
 import { soundEngine } from '@/lib/audio/soundEngine';
 
@@ -31,9 +36,15 @@ export default function LibraryPage() {
     openSettingsModal,
   } = useArena();
 
+  const [activeStudioTab, setActiveStudioTab] = useState<'ai' | 'prebuilt'>(
+    'ai'
+  );
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [questionsPerChunk, setQuestionsPerChunk] = useState<number>(6);
   const [includeFeynmanChecks, setIncludeFeynmanChecks] = useState<boolean>(true);
+  const [difficultyPreset, setDifficultyPreset] =
+    useState<GenerationDifficultyPreset>('balanced');
+  const [customOrder, setCustomOrder] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState<IngestionProgress | null>(null);
   const [pausedResult, setPausedResult] = useState<IngestionBatchResult | null>(
@@ -87,6 +98,8 @@ export default function LibraryPage() {
       config: {
         questionsPerChunk,
         includeFeynmanChecks,
+        difficultyPreset,
+        customOrder,
       },
       resumeState: resumeFrom,
       signal: controller.signal,
@@ -186,111 +199,171 @@ export default function LibraryPage() {
         </div>
       </section>
 
-      {/* Ingestion Studio */}
-      <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-7">
-          <h2 className="mb-3 text-base font-black text-[#18181B]">
-            1. Nạp Tài Liệu Đa Phương Thức
-          </h2>
-          <DropzoneUploader
-            selectedFiles={selectedFiles}
-            disabled={isProcessing}
-            onAddFiles={handleAddFiles}
-            onRemoveFile={handleRemoveFile}
-            onClearFiles={() => setSelectedFiles([])}
-          />
-        </div>
+      {/* Mode Switcher Tabs */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            setActiveStudioTab('ai');
+          }}
+          className={`inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] px-4 py-2.5 text-xs font-black transition sm:text-sm ${
+            activeStudioTab === 'ai'
+              ? 'bg-[#2563EB] text-white shadow-tactile-sm'
+              : 'bg-white text-[#18181B] hover:bg-[#EFF6FF]'
+          }`}
+        >
+          <Sparkles className="h-4 w-4" />
+          Bóc Tách Bằng AI (PDF / Ảnh / MD)
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            setActiveStudioTab('prebuilt');
+          }}
+          className={`inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] px-4 py-2.5 text-xs font-black transition sm:text-sm ${
+            activeStudioTab === 'prebuilt'
+              ? 'bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm'
+              : 'bg-white text-[#18181B] hover:bg-[#FEF3C7]'
+          }`}
+        >
+          <FileJson2 className="h-4 w-4" />
+          Nhập Bộ Câu Hỏi Có Sẵn (0 Token)
+        </button>
+      </div>
 
-        <div className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-5">
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Cpu className="h-5 w-5 text-[#D97706]" />
-              <h2 className="text-base font-black text-[#18181B]">
-                2. Cấu Hình Bóc Tách &amp; Sinh Đề
-              </h2>
-            </div>
-
-            <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-3 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-[#52525B]">Cổng AI đang kích hoạt:</span>
-                <button
-                  type="button"
-                  onClick={() => openSettingsModal('api')}
-                  className="font-black text-[#2563EB] hover:underline"
-                >
-                  Đổi API / Key Pool
-                </button>
-              </div>
-              <div className="mt-1 font-black text-[#18181B]">
-                {activeProfile.label}
-              </div>
-              <div className="font-mono text-[11px] font-medium text-[#52525B]">
-                {activeProfile.kind === 'gemini_native'
-                  ? 'Gemini Native PDF/Vision'
-                  : `${activeProfile.baseUrl} (Vision PNG)`}{' '}
-                · {activeProfile.model}
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-extrabold text-[#18181B]">
-                <span>Mật độ câu hỏi / cụm trang (10 trang/cụm)</span>
-                <span className="shrink-0 whitespace-nowrap font-mono font-black text-[#2563EB]">
-                  {questionsPerChunk} câu / cụm
+      {/* Ingestion Studio OR Prebuilt Importer */}
+      {activeStudioTab === 'prebuilt' ? (
+        <PrebuiltQuestionImporter />
+      ) : (
+        <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="space-y-3 rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-7">
+            <h2 className="text-base font-black text-[#18181B]">
+              1. Nạp Tài Liệu Đa Phương Thức
+            </h2>
+            <DropzoneUploader
+              selectedFiles={selectedFiles}
+              disabled={isProcessing}
+              onAddFiles={handleAddFiles}
+              onRemoveFile={handleRemoveFile}
+              onClearFiles={() => setSelectedFiles([])}
+            />
+            {selectedFiles.some((f) => f.size > MAX_CLOUD_FILE_BYTES) ? (
+              <div className="flex items-start gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FEF3C7] p-3 text-xs font-bold text-[#92400E]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  Có tệp lớn hơn 45 MB (giới hạn Supabase Free): máy vẫn bóc tách
+                  và lưu cục bộ đầy đủ, nhưng chưa thể đồng bộ file gốc lên
+                  Cloud.
                 </span>
               </div>
-              <input
-                type="range"
-                min={5}
-                max={10}
-                step={1}
-                value={questionsPerChunk}
-                disabled={isProcessing}
-                onChange={(e) => setQuestionsPerChunk(Number(e.target.value))}
-                className="w-full accent-[#2563EB]"
-              />
-            </div>
-
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-3 text-xs">
-              <input
-                type="checkbox"
-                checked={includeFeynmanChecks}
-                disabled={isProcessing}
-                onChange={(e) => setIncludeFeynmanChecks(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#10B981]"
-              />
-              <span className="font-medium text-[#18181B]">
-                <strong className="font-black">Kèm câu hỏi &quot;Hiểu Bản Chất&quot; (Feynman Check):</strong>{' '}
-                Chèn câu định tính về xu hướng biến thiên khi tham số thay đổi.
-              </span>
-            </label>
-          </div>
-
-          <div className="mt-5 space-y-2">
-            <button
-              type="button"
-              disabled={selectedFiles.length === 0 || isProcessing}
-              onClick={() => void executeIngestion()}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-3 text-sm font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Sparkles className="h-4 w-4" />
-              {isProcessing
-                ? 'Đang bóc tách đa phương thức...'
-                : `Bóc Tách & Sinh Đề (${selectedFiles.length} tệp)`}
-            </button>
-            {resumeState ? (
-              <button
-                type="button"
-                disabled={isProcessing}
-                onClick={() => void executeIngestion(resumeState)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#18181B] bg-[#FEF3C7] px-3 py-2 text-xs font-black text-[#92400E] hover:bg-[#FDE68A]"
-              >
-                Tiếp tục xử lý từ điểm tạm dừng
-              </button>
             ) : null}
           </div>
-        </div>
-      </section>
+
+          <div className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-5">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <Cpu className="h-5 w-5 text-[#D97706]" />
+                <h2 className="text-base font-black text-[#18181B]">
+                  2. Cấu Hình Bóc Tách &amp; Sinh Đề
+                </h2>
+              </div>
+
+              <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[#52525B]">
+                    Cổng AI đang kích hoạt:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openSettingsModal('api')}
+                    className="font-black text-[#2563EB] hover:underline"
+                  >
+                    Đổi API / Key Pool
+                  </button>
+                </div>
+                <div className="mt-1 font-black text-[#18181B]">
+                  {activeProfile.label}
+                </div>
+                <div className="font-mono text-[11px] font-medium text-[#52525B]">
+                  {activeProfile.kind === 'gemini_native'
+                    ? 'Gemini Native PDF/Vision'
+                    : `${activeProfile.baseUrl} (Vision PNG)`}{' '}
+                  · {activeProfile.model}
+                </div>
+              </div>
+
+              <GenerationOrderControls
+                difficultyPreset={difficultyPreset}
+                customOrder={customOrder}
+                disabled={isProcessing}
+                onChangePreset={setDifficultyPreset}
+                onChangeCustomOrder={setCustomOrder}
+              />
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-extrabold text-[#18181B]">
+                  <span>Mật độ câu hỏi / cụm trang (10 trang/cụm)</span>
+                  <span className="shrink-0 whitespace-nowrap font-mono font-black text-[#2563EB]">
+                    {questionsPerChunk} câu / cụm
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={5}
+                  max={10}
+                  step={1}
+                  value={questionsPerChunk}
+                  disabled={isProcessing}
+                  onChange={(e) => setQuestionsPerChunk(Number(e.target.value))}
+                  className="w-full accent-[#2563EB]"
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-3 text-xs">
+                <input
+                  type="checkbox"
+                  checked={includeFeynmanChecks}
+                  disabled={isProcessing}
+                  onChange={(e) => setIncludeFeynmanChecks(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#10B981]"
+                />
+                <span className="font-medium text-[#18181B]">
+                  <strong className="font-black">
+                    Kèm câu hỏi &quot;Hiểu Bản Chất&quot; (Feynman Check):
+                  </strong>{' '}
+                  Chèn câu định tính về xu hướng biến thiên khi tham số thay đổi.
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-5 space-y-2">
+              <button
+                type="button"
+                disabled={selectedFiles.length === 0 || isProcessing}
+                onClick={() => void executeIngestion()}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-3 text-sm font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Sparkles className="h-4 w-4" />
+                {isProcessing
+                  ? 'Đang bóc tách đa phương thức...'
+                  : `Bóc Tách & Sinh Đề (${selectedFiles.length} tệp)`}
+              </button>
+              {resumeState ? (
+                <button
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={() => void executeIngestion(resumeState)}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#18181B] bg-[#FEF3C7] px-3 py-2 text-xs font-black text-[#92400E] hover:bg-[#FDE68A]"
+                >
+                  Tiếp tục xử lý từ điểm tạm dừng
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Progress Panel */}
       {isProcessing && progress ? (

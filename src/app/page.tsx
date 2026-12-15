@@ -39,6 +39,7 @@ import type { ArenaMode } from '@/types/arena';
 const MODE_LABEL: Record<ArenaMode, string> = {
   standard: 'Đấu Trường',
   sudden_death: 'Sinh Tồn 90s',
+  blitz: '60s Cấp Tốc',
   boss: 'Đấu Trùm',
   redemption: 'Xóa Điểm Mù',
 };
@@ -104,10 +105,28 @@ export default function DashboardPage() {
   );
 
   const daysUntilExam = getDaysUntilExam(userStats?.examDate);
+  const effectiveLastStudyAt = useMemo(() => {
+    if (userStats?.lastStudyAt) return userStats.lastStudyAt;
+    let latest = 0;
+    for (const att of attempts) {
+      if (att.createdAt > latest) latest = att.createdAt;
+    }
+    return latest > 0 ? latest : undefined;
+  }, [userStats?.lastStudyAt, attempts]);
   const srsRescueQueue = useMemo(
     () => buildSrsRescueQueue(questions, attempts, mistakes, topics, 10),
     [questions, attempts, mistakes, topics]
   );
+
+  const questionCountByTopic = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const q of questions) {
+      if (q.topicId) {
+        counts[q.topicId] = (counts[q.topicId] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [questions]);
 
   const handleLaunchExamRescue = () => {
     if (srsRescueQueue.length === 0) return;
@@ -152,6 +171,22 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/arena?mode=blitz"
+              data-testid="launch-blitz-btn"
+              className="inline-flex w-full items-center justify-between gap-2.5 rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:w-auto"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Zap className="h-4 w-4 fill-current text-[#FFBE0B]" />
+                ⚡ Chơi Nhanh 60 Giây
+              </span>
+              <span
+                data-testid="blitz-high-score"
+                className="rounded-lg border border-[#18181B] bg-white px-2 py-0.5 font-mono text-[11px] font-black text-[#18181B]"
+              >
+                Kỷ lục: {userStats?.blitzHighScore ?? 0}
+              </span>
+            </Link>
             <Link
               href="/lobby"
               className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
@@ -265,6 +300,8 @@ export default function DashboardPage() {
       <MasteryHeatmap
         topics={topics}
         activeMistakesCount={activeMistakes.length}
+        questionCountByTopic={questionCountByTopic}
+        lastStudyAt={effectiveLastStudyAt}
       />
 
       {/* Exam Countdown & SRS Rescue Mode */}

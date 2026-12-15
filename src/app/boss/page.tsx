@@ -25,6 +25,7 @@ import {
   Swords,
 } from 'lucide-react';
 import { db, ensureUserStats } from '@/lib/db/dexie';
+import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
 import {
   interleaveBossQuestions,
   matchesSelectedTopic,
@@ -35,7 +36,8 @@ import {
   recordAttemptAndUpdateStats,
 } from '@/lib/engine/masteryCalculator';
 import { loadArenaLaunchConfig } from '@/lib/engine/sessionConfig';
-import { soundEngine } from '@/lib/audio/soundEngine';
+import { soundEngine, triggerHaptic } from '@/lib/audio/soundEngine';
+import { useQuizKeyboardShortcuts } from '@/hooks/useQuizKeyboardShortcuts';
 import {
   BossHealthBar,
   type BossDamagePopup,
@@ -60,7 +62,6 @@ import type {
   StudySessionRecord,
 } from '@/types/arena';
 
-const OPTION_KEYS: OptionId[] = ['A', 'B', 'C', 'D'];
 const MAX_SHIELDS = 3;
 
 const BOSS_DIFFICULTIES: Array<{ tier: DifficultyTier; label: string }> = [
@@ -273,6 +274,7 @@ function BossBattleContent() {
           .modify((stats) => {
             stats.bossesDefeated += 1;
             stats.totalXp += 150;
+            stats.updatedAt = Date.now();
           });
         void confetti({
           particleCount: 120,
@@ -280,6 +282,7 @@ function BossBattleContent() {
           origin: { y: 0.6 },
         });
       }
+      scheduleBackgroundCloudSync();
       setPhase(outcome);
     },
     [sessionId, selectedTopicIds, sessionStart]
@@ -337,7 +340,11 @@ function BossBattleContent() {
         setBossHp(nextHp);
         setHitKey((k) => k + 1);
         setLastPopup({ id: Date.now(), amount: dmg, isCrit });
+        triggerHaptic(15);
         soundEngine.playBossHit(isCrit);
+        if (nextCombo === 5) {
+          soundEngine.playOnFire();
+        }
 
         if (nextHp <= 0) {
           window.setTimeout(() => {
@@ -351,6 +358,7 @@ function BossBattleContent() {
           }, 700);
         }
       } else {
+        triggerHaptic([20, 30, 20]);
         soundEngine.playWrong();
         const nextShields = Math.max(0, shields - 1);
         setShields(nextShields);
@@ -461,73 +469,19 @@ function BossBattleContent() {
     [currentQuestion, submitted, activePowerUps, charges]
   );
 
-  useEffect(() => {
-    if (phase !== 'battle') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName ?? '';
-      const isTyping =
-        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-
-      if (e.key === 'Enter') {
-        if (isEditorOpen) return;
-        if (submitted) {
-          e.preventDefault();
-          handleNext();
-        } else if (
-          currentQuestion?.type === 'short_answer' ||
-          (currentQuestion?.type === 'multi_choice' && selectedIds.length > 0)
-        ) {
-          e.preventDefault();
-          void submitAnswer();
-        }
-        return;
-      }
-
-      if (isTyping || isEditorOpen || !currentQuestion) return;
-
-      const upper = e.key.toUpperCase();
-      if (upper === 'E') {
-        e.preventDefault();
-        setIsEditorOpen(true);
-      } else if (['1', '2', '3', '4'].includes(e.key)) {
-        const optId = OPTION_KEYS[Number(e.key) - 1];
-        if (
-          optId &&
-          currentQuestion.type !== 'short_answer' &&
-          !eliminatedIds.includes(optId)
-        ) {
-          e.preventDefault();
-          handleToggleOption(optId);
-        }
-      } else if (['A', 'B', 'C', 'D'].includes(upper)) {
-        const optId = upper as OptionId;
-        if (
-          currentQuestion.type !== 'short_answer' &&
-          !eliminatedIds.includes(optId)
-        ) {
-          e.preventDefault();
-          handleToggleOption(optId);
-        }
-      } else if (upper === 'H') {
-        e.preventDefault();
-        handleUsePowerUp('hint');
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    phase,
-    isEditorOpen,
+  useQuizKeyboardShortcuts({
+    disabled: phase !== 'battle',
     submitted,
+    isEditorOpen,
     currentQuestion,
-    selectedIds.length,
+    selectedIdsLength: selectedIds.length,
     eliminatedIds,
-    handleNext,
-    submitAnswer,
-    handleToggleOption,
-    handleUsePowerUp,
-  ]);
+    onNext: handleNext,
+    onSubmit: submitAnswer,
+    onToggleOption: handleToggleOption,
+    onOpenEditor: () => setIsEditorOpen(true),
+    onHint: () => handleUsePowerUp('hint'),
+  });
 
   if (phase === 'setup') {
     return (

@@ -24,8 +24,32 @@ import {
 } from '@/lib/ai/socraticTutor';
 import { evaluateAnswer } from '@/lib/math/answerEvaluator';
 import { db, ensureUserStats } from '@/lib/db/dexie';
+import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import type { OptionId, QuestionRecord } from '@/types/arena';
+
+const FRIENDLY_ROAST_QUIPS: readonly string[] = [
+  'Trùm vừa lừa bạn pha đổi dấu kinh điển rồi — bấm Phục thù đập lại ngay!',
+  'Suýt nữa thì ăn trọn điểm, bẫy này năm nào đi thi cũng có đứa dính!',
+  'Ái chà, quên check điều kiện biên rồi kìa — vả lại câu biến thể gỡ danh dự thôi!',
+  'Đề đánh lừa thị giác đỉnh thật, đọc chậm nửa nhịp là né được ngay!',
+  'Dính chưởng hệ số rồi! Bình tĩnh bấm Phục thù lấy lại +80 XP nào.',
+  'Đổi đơn vị SI chưa đó bạn hiền? Trùm thích những pha thiếu số 10 mũ lắm!',
+  'Một giây lướt nhanh bằng ba trang nháp — xử đẹp câu biến thể liền đi!',
+  'Câu này sinh viên toàn trượt ở bước chuyển vế, may là mình dính trước khi thi thật!',
+  'Ơ kìa, công thức nhớ đúng mà dấu trừ lại đi du lịch mất rồi!',
+  'Không sao hết! Ngã ở bẫy nào thì đứng dậy gặt lại điểm ngay ở bẫy đó!',
+  'Bẫy kinh điển của giảng viên đây rồi — xem chẩn đoán 10s xong phục thù luôn!',
+  'Thần tốc rất tốt nhưng đừng để mất oan điểm ở trường hợp suy biến nhé!',
+];
+
+function pickStableQuip(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return FRIENDLY_ROAST_QUIPS[hash % FRIENDLY_ROAST_QUIPS.length];
+}
 
 interface DiagnosticDrawerProps {
   isOpen: boolean;
@@ -82,6 +106,9 @@ export function DiagnosticDrawer({
 
   const chosenOptions = question.options.filter((opt) =>
     chosenOptionIds.includes(opt.id)
+  );
+  const roastQuip = pickStableQuip(
+    `${question.id}:${chosenOptionIds.join(',')}:${chosenText}`
   );
 
   const handleAskTutor = async (promptText: string) => {
@@ -146,7 +173,7 @@ export function DiagnosticDrawer({
   };
 
   const handleSubmitVariant = async (overrideIds?: OptionId[]) => {
-    if (!redemptionVariant) return;
+    if (!redemptionVariant || variantResult?.passed) return;
     const ids = overrideIds ?? variantSelectedIds;
     const res = evaluateAnswer(redemptionVariant, {
       selectedOptionIds: ids,
@@ -161,7 +188,9 @@ export function DiagnosticDrawer({
         .equals('singleton')
         .modify((s) => {
           s.totalXp += 80;
+          s.updatedAt = Date.now();
         });
+      scheduleBackgroundCloudSync();
       setVariantResult({
         checked: true,
         passed: true,
@@ -249,6 +278,27 @@ export function DiagnosticDrawer({
               </button>
             </div>
           </div>
+
+          {/* Witty teammate quip banner when wrong */}
+          {!isCorrect ? (
+            <div
+              data-testid="roast-quip-banner"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] px-3.5 py-2.5 text-xs shadow-tactile-sm"
+            >
+              <span className="font-extrabold text-[#854D0E]">
+                💬 {roastQuip}
+              </span>
+              <button
+                type="button"
+                disabled={isGeneratingVariant}
+                onClick={() => void handleTriggerRedemption()}
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-[#18181B] bg-[#FFBE0B] px-3 py-1 text-[11px] font-black text-[#18181B] hover:brightness-105 disabled:opacity-50"
+              >
+                <Swords className="h-3.5 w-3.5" />
+                Phục thù ngay
+              </button>
+            </div>
+          ) : null}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Left: Section 1 (Trap Diagnosis) + Section 2 (Step-by-step Solution) */}
@@ -462,14 +512,16 @@ export function DiagnosticDrawer({
                         <input
                           type="text"
                           value={variantShortText}
+                          disabled={Boolean(variantResult?.passed)}
                           onChange={(e) => setVariantShortText(e.target.value)}
                           placeholder="Nhập đáp án biến thể..."
-                          className="flex-1 rounded-xl border-2 border-[#18181B] bg-white px-2.5 py-1.5 font-mono text-xs text-[#18181B]"
+                          className="flex-1 rounded-xl border-2 border-[#18181B] bg-white px-2.5 py-1.5 font-mono text-xs text-[#18181B] disabled:opacity-60"
                         />
                         <button
                           type="button"
+                          disabled={Boolean(variantResult?.passed)}
                           onClick={() => void handleSubmitVariant()}
-                          className="rounded-xl border-2 border-[#18181B] bg-[#10B981] px-3 py-1.5 text-xs font-black text-[#18181B]"
+                          className="rounded-xl border-2 border-[#18181B] bg-[#10B981] px-3 py-1.5 text-xs font-black text-[#18181B] disabled:opacity-50"
                         >
                           Chấm
                         </button>
@@ -482,6 +534,7 @@ export function DiagnosticDrawer({
                             <button
                               key={opt.id}
                               type="button"
+                              disabled={Boolean(variantResult?.passed)}
                               onClick={() => {
                                 if (redemptionVariant.type === 'multi_choice') {
                                   setVariantSelectedIds((prev) =>
@@ -517,7 +570,10 @@ export function DiagnosticDrawer({
                         {redemptionVariant.type === 'multi_choice' ? (
                           <button
                             type="button"
-                            disabled={variantSelectedIds.length === 0}
+                            disabled={
+                              Boolean(variantResult?.passed) ||
+                              variantSelectedIds.length === 0
+                            }
                             onClick={() => void handleSubmitVariant()}
                             className="w-full rounded-xl border-2 border-[#18181B] bg-[#10B981] py-1.5 text-xs font-black text-[#18181B] disabled:opacity-50"
                           >

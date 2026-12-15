@@ -102,7 +102,7 @@ const attemptRecordSchema = z
     sessionId: z.string().min(1),
     questionId: z.string().min(1),
     topicId: z.string(),
-    mode: z.enum(['standard', 'sudden_death', 'boss', 'redemption']),
+    mode: z.enum(['standard', 'sudden_death', 'blitz', 'boss', 'redemption']),
     submittedOptionIds: z.array(optionIdSchema).optional(),
     submittedText: z.string().optional(),
     isCorrect: z.boolean(),
@@ -135,7 +135,7 @@ const mistakeRecordSchema = z
 const studySessionRecordSchema = z
   .object({
     id: z.string().min(1),
-    mode: z.enum(['standard', 'sudden_death', 'boss', 'redemption']),
+    mode: z.enum(['standard', 'sudden_death', 'blitz', 'boss', 'redemption']),
     topicIds: z.array(z.string()),
     totalQuestions: z.number().int().nonnegative(),
     correctCount: z.number().int().nonnegative(),
@@ -158,6 +158,8 @@ const userStatsRecordSchema = z
     lastStudyDate: z.string(),
     pomodorosCompleted: z.number().int().nonnegative(),
     examDate: z.string().optional(),
+    blitzHighScore: z.number().nonnegative().optional(),
+    lastStudyAt: z.number().optional(),
     updatedAt: z.number().optional(),
   })
   .passthrough();

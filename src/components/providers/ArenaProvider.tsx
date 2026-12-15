@@ -8,41 +8,38 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { ensureDemoDataSeeded } from '@/lib/db/demoSeed';
+import dynamic from 'next/dynamic';
+import { db, ensureUserStats, isIndexedDbAvailable } from '@/lib/db/dexie';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import {
+  DEFAULT_GEMINI_PROFILE,
   DEFAULT_PROVIDER_STORE,
-  getActiveProviderProfile,
   loadProviderStore,
   saveProviderStore,
 } from '@/lib/settings/aiProviders';
-import {
-  DEFAULT_BYOK_SETTINGS,
-  loadByokSettings,
-  saveByokSettings,
-} from '@/lib/settings/byok';
 import {
   getCurrentCloudUser,
   getStoredLastSyncAt,
   syncAllWithSupabase,
 } from '@/lib/cloud/syncEngine';
 import { isSupabaseConfigured } from '@/lib/cloud/supabaseClient';
-import type {
-  AiProviderProfile,
-  AiProviderStore,
-  ByokSettings,
-} from '@/types/arena';
-import { ApiKeySettingsModal } from '@/components/layout/ApiKeySettingsModal';
+import type { AiProviderProfile, AiProviderStore } from '@/types/arena';
+
+const LazyApiKeySettingsModal = dynamic(
+  () =>
+    import('@/components/layout/ApiKeySettingsModal').then(
+      (m) => m.ApiKeySettingsModal
+    ),
+  { ssr: false }
+);
 
 export type CloudSyncState = 'local' | 'syncing' | 'synced' | 'error';
 
 interface ArenaContextValue {
   isDbReady: boolean;
-  byokSettings: ByokSettings;
   providerStore: AiProviderStore;
   activeProvider: AiProviderProfile;
   hasApiKey: boolean;
-  updateByokSettings: (next: ByokSettings) => void;
   updateProviderStore: (next: AiProviderStore) => void;
   refreshProviderStore: () => void;
   isSettingsModalOpen: boolean;
@@ -57,15 +54,17 @@ interface ArenaContextValue {
   cloudUserEmail: string | null;
   lastSyncedAt: number | null;
   triggerCloudSync: () => Promise<void>;
-  setCloudAuthState: (email: string | null, state: CloudSyncState, syncedAt?: number | null) => void;
+  setCloudAuthState: (
+    email: string | null,
+    state: CloudSyncState,
+    syncedAt?: number | null
+  ) => void;
 }
 
 const ArenaContext = createContext<ArenaContextValue | null>(null);
 
 export function ArenaProvider({ children }: { children: React.ReactNode }) {
   const [isDbReady, setIsDbReady] = useState(false);
-  const [byokSettings, setByokSettings] =
-    useState<ByokSettings>(DEFAULT_BYOK_SETTINGS);
   const [providerStore, setProviderStore] = useState<AiProviderStore>(
     DEFAULT_PROVIDER_STORE
   );
@@ -82,7 +81,6 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
 
   const refreshProviderStore = useCallback(() => {
     setProviderStore(loadProviderStore());
-    setByokSettings(loadByokSettings());
   }, []);
 
   useEffect(() => {
@@ -90,7 +88,17 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
     setIsMuted(soundEngine.isMuted());
 
     let cancelled = false;
-    void ensureDemoDataSeeded()
+    void (async () => {
+      if (isIndexedDbAvailable()) {
+        const existingDocs = await db.documents.count();
+        if (existingDocs === 0) {
+          const { ensureDemoDataSeeded } = await import('@/lib/db/demoSeed');
+          await ensureDemoDataSeeded();
+        } else {
+          await ensureUserStats();
+        }
+      }
+    })()
       .catch((err) => {
         console.error('Demo seed error:', err);
       })
@@ -105,19 +113,9 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshProviderStore]);
 
-  const updateByokSettings = useCallback(
-    (next: ByokSettings) => {
-      const saved = saveByokSettings(next);
-      setByokSettings(saved);
-      setProviderStore(loadProviderStore());
-    },
-    []
-  );
-
   const updateProviderStore = useCallback((next: AiProviderStore) => {
     const saved = saveProviderStore(next);
     setProviderStore(saved);
-    setByokSettings(loadByokSettings());
   }, []);
 
   const openSettingsModal = useCallback(
@@ -202,7 +200,8 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
       providerStore.profiles.find(
         (p) => p.id === providerStore.activeProfileId
       ) ??
-      getActiveProviderProfile(),
+      providerStore.profiles[0] ??
+      DEFAULT_GEMINI_PROFILE,
     [providerStore]
   );
 
@@ -225,11 +224,9 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<ArenaContextValue>(
     () => ({
       isDbReady,
-      byokSettings,
       providerStore,
       activeProvider,
       hasApiKey,
-      updateByokSettings,
       updateProviderStore,
       refreshProviderStore,
       isSettingsModalOpen,
@@ -248,11 +245,9 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       isDbReady,
-      byokSettings,
       providerStore,
       activeProvider,
       hasApiKey,
-      updateByokSettings,
       updateProviderStore,
       refreshProviderStore,
       isSettingsModalOpen,
@@ -274,15 +269,15 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
   return (
     <ArenaContext.Provider value={value}>
       {children}
-      <ApiKeySettingsModal
-        isOpen={isSettingsModalOpen}
-        defaultTab={settingsDefaultTab}
-        settings={byokSettings}
-        providerStore={providerStore}
-        onSave={updateByokSettings}
-        onSaveProviderStore={updateProviderStore}
-        onClose={closeSettingsModal}
-      />
+      {isSettingsModalOpen ? (
+        <LazyApiKeySettingsModal
+          isOpen={isSettingsModalOpen}
+          defaultTab={settingsDefaultTab}
+          providerStore={providerStore}
+          onSaveProviderStore={updateProviderStore}
+          onClose={closeSettingsModal}
+        />
+      ) : null}
     </ArenaContext.Provider>
   );
 }

@@ -80,7 +80,34 @@ create policy "Users manage own review_progress"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
--- 4. Storage Bucket 'study-pdfs' để đồng bộ file PDF gốc giữa Laptop & Điện thoại
+-- 4. Bảng study_documents: Metadata tài liệu gốc & ánh xạ file trên Storage
+create table if not exists public.study_documents (
+  id text not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  subject_id text not null,
+  file_name text not null,
+  mime_type text not null,
+  file_size bigint not null default 0,
+  page_count integer not null default 1,
+  storage_path text not null,
+  chapters_json jsonb not null default '[]'::jsonb,
+  updated_at bigint not null,
+  primary key (user_id, id)
+);
+
+create index if not exists idx_study_documents_user_updated
+  on public.study_documents (user_id, updated_at desc);
+
+alter table public.study_documents enable row level security;
+
+drop policy if exists "Users manage own study_documents" on public.study_documents;
+create policy "Users manage own study_documents"
+  on public.study_documents
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 5. Storage Bucket 'study-pdfs' để đồng bộ file tài liệu gốc giữa Laptop & Điện thoại
 insert into storage.buckets (id, name, public)
 values ('study-pdfs', 'study-pdfs', false)
 on conflict (id) do nothing;

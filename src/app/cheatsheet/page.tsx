@@ -2,13 +2,27 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CheckSquare, FileText, Printer, Square } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  Printer,
+  Square,
+} from 'lucide-react';
 import { db } from '@/lib/db/dexie';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import type { QuestionRecord } from '@/types/arena';
 
 export default function CheatSheetPage() {
+  const documents = useSafeLiveQuery(
+    () => db.documents.orderBy('createdAt').reverse().toArray(),
+    [],
+    []
+  );
   const topics = useSafeLiveQuery(
     () => db.topics.orderBy('orderIndex').toArray(),
     [],
@@ -23,6 +37,33 @@ export default function CheatSheetPage() {
 
   const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>([]);
   const [includePersonalTraps, setIncludePersonalTraps] = useState(true);
+  const [expandedDocIds, setExpandedDocIds] = useState<Record<string, boolean>>(
+    {}
+  );
+
+  // Pre-index questions by topicId once in O(Q) instead of O(T * Q) on render
+  const questionsByTopicId = useMemo(() => {
+    const map = new Map<string, QuestionRecord[]>();
+    for (const q of questions) {
+      if (!q.topicId) continue;
+      const list = map.get(q.topicId);
+      if (list) {
+        list.push(q);
+      } else {
+        map.set(q.topicId, [q]);
+      }
+    }
+    return map;
+  }, [questions]);
+
+  const docGroups = useMemo(() => {
+    return documents
+      .map((doc) => ({
+        doc,
+        docTopics: topics.filter((t) => t.documentId === doc.id),
+      }))
+      .filter((g) => g.docTopics.length > 0);
+  }, [documents, topics]);
 
   const effectiveTopicIds = useMemo(
     () =>
@@ -47,6 +88,21 @@ export default function CheatSheetPage() {
     setSelectedTopicIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
+  };
+
+  const handleToggleDocTopics = (docTopicIds: string[]) => {
+    soundEngine.playClick();
+    setSelectedTopicIds((prev) => {
+      const base = prev.length === 0 ? topics.map((t) => t.id) : prev;
+      const allSelected = docTopicIds.every((id) => base.includes(id));
+      if (allSelected) {
+        const removeSet = new Set(docTopicIds);
+        return base.filter((id) => !removeSet.has(id));
+      }
+      const merged = new Set(base);
+      for (const id of docTopicIds) merged.add(id);
+      return Array.from(merged);
+    });
   };
 
   const handlePrint = () => {
@@ -94,30 +150,118 @@ export default function CheatSheetPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {topics.map((t) => {
-            const active =
-              selectedTopicIds.length === 0 || selectedTopicIds.includes(t.id);
-            return (
+        {/* Grouped Document -> Chapter Selector */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-black text-[#18181B]">
+              Chọn chương đưa vào tờ A4 ({visibleTopics.length}/{topics.length}{' '}
+              chương)
+            </span>
+            <div className="flex flex-wrap gap-1.5">
               <button
-                key={t.id}
                 type="button"
-                onClick={() => handleToggleTopic(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] px-3 py-1.5 text-xs font-bold transition ${
-                  active
-                    ? 'bg-[#EFF6FF] text-[#1D4ED8] shadow-tactile-sm'
-                    : 'bg-[#FFFDF7] text-[#52525B]'
-                }`}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setSelectedTopicIds([]);
+                }}
+                className="rounded-lg border-2 border-[#18181B] bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-black text-[#1D4ED8]"
               >
-                {active ? (
-                  <CheckSquare className="h-3.5 w-3.5 text-[#2563EB]" />
-                ) : (
-                  <Square className="h-3.5 w-3.5" />
-                )}
-                <span className="max-w-[200px] truncate">{t.title}</span>
+                Hiện tất cả
               </button>
-            );
-          })}
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  if (topics[0]) setSelectedTopicIds([topics[0].id]);
+                }}
+                className="rounded-lg border-2 border-[#18181B] bg-[#FFFDF7] px-2.5 py-1 text-[11px] font-black text-[#18181B]"
+              >
+                Thu gọn 1 chương
+              </button>
+            </div>
+          </div>
+
+          <div className="max-h-[260px] space-y-2 overflow-y-auto pr-1">
+            {docGroups.map((group) => {
+              const docTopicIds = group.docTopics.map((t) => t.id);
+              const selectedCount = docTopicIds.filter((id) =>
+                effectiveTopicIds.includes(id)
+              ).length;
+              const allSelected = selectedCount === docTopicIds.length;
+              const expanded = Boolean(expandedDocIds[group.doc.id]);
+
+              return (
+                <div
+                  key={group.doc.id}
+                  className="overflow-hidden rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7]"
+                >
+                  <div className="flex items-center justify-between gap-2 px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleDocTopics(docTopicIds)}
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-black text-[#18181B]"
+                    >
+                      {allSelected ? (
+                        <CheckSquare className="h-4 w-4 shrink-0 text-[#2563EB]" />
+                      ) : (
+                        <Square className="h-4 w-4 shrink-0 text-[#71717A]" />
+                      )}
+                      <span className="truncate">{group.doc.title}</span>
+                      <span className="shrink-0 font-mono text-[11px] font-bold text-[#52525B]">
+                        ({selectedCount}/{docTopicIds.length})
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedDocIds((prev) => ({
+                          ...prev,
+                          [group.doc.id]: !prev[group.doc.id],
+                        }))
+                      }
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#18181B] bg-white px-2 py-1 text-[11px] font-bold text-[#18181B]"
+                    >
+                      <span>{expanded ? 'Ẩn' : 'Chương'}</span>
+                      {expanded ? (
+                        <ChevronUp className="h-3 w-3" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3" />
+                      )}
+                    </button>
+                  </div>
+
+                  {expanded ? (
+                    <div className="flex flex-wrap gap-1.5 border-t-2 border-[#18181B] bg-white p-2.5">
+                      {group.docTopics.map((t) => {
+                        const active = effectiveTopicIds.includes(t.id);
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => handleToggleTopic(t.id)}
+                            className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] px-2.5 py-1 text-xs font-bold transition ${
+                              active
+                                ? 'bg-[#EFF6FF] text-[#1D4ED8]'
+                                : 'bg-[#FFFDF7] text-[#52525B]'
+                            }`}
+                          >
+                            {active ? (
+                              <CheckSquare className="h-3.5 w-3.5 text-[#2563EB]" />
+                            ) : (
+                              <Square className="h-3.5 w-3.5" />
+                            )}
+                            <span className="max-w-[200px] truncate">
+                              {t.title}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-[#18181B]">
@@ -151,8 +295,8 @@ export default function CheatSheetPage() {
 
         <div className="a4-print-columns space-y-3 md:columns-2 md:gap-4">
           {visibleTopics.map((topic) => {
-            const topicTraps = questions.filter((q) => {
-              if (q.topicId !== topic.id) return false;
+            const topicQuestions = questionsByTopicId.get(topic.id) ?? [];
+            const topicTraps = topicQuestions.filter((q) => {
               if (
                 includePersonalTraps &&
                 personalMistakeQuestionIds.has(q.id)

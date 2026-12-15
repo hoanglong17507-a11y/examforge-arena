@@ -7,11 +7,19 @@ export interface DocumentChunkRange {
   completed: boolean;
 }
 
+export type DocumentCloudFileStatus =
+  | 'local'
+  | 'uploading'
+  | 'synced'
+  | 'too_large'
+  | 'error';
+
 export interface DocumentRecord {
   id: string;
   title: string;
   fileName: string;
   fileType: DocumentFileType;
+  mimeType?: string;
   fileSizeBytes: number;
   pageCount: number;
   status: DocumentStatus;
@@ -19,6 +27,7 @@ export interface DocumentRecord {
   totalChunks: number;
   summary: string;
   storagePath?: string;
+  cloudFileStatus?: DocumentCloudFileStatus;
   chunkRanges?: DocumentChunkRange[];
   updatedAt?: number;
   createdAt: number;
@@ -93,7 +102,12 @@ export interface QuestionRecord {
   updatedAt: number;
 }
 
-export type ArenaMode = 'standard' | 'sudden_death' | 'boss' | 'redemption';
+export type ArenaMode =
+  | 'standard'
+  | 'sudden_death'
+  | 'blitz'
+  | 'boss'
+  | 'redemption';
 export type PowerUpType = 'fifty_fifty' | 'hint' | 'freeze' | 'double';
 
 export interface AttemptRecord {
@@ -153,16 +167,12 @@ export interface UserStatsRecord {
   lastStudyDate: string; // YYYY-MM-DD
   pomodorosCompleted: number;
   examDate?: string; // YYYY-MM-DD
+  blitzHighScore?: number;
+  lastStudyAt?: number;
   updatedAt?: number;
 }
 
 export type GeminiModelOption = string;
-
-export interface ByokSettings {
-  apiKey: string;
-  defaultModel: GeminiModelOption;
-  highDifficultyModel: GeminiModelOption;
-}
 
 export type AiProviderKind = 'gemini_native' | 'openai_compatible';
 
