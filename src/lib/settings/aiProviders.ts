@@ -5,7 +5,7 @@ const PROVIDER_POOL_STORAGE_KEY = 'examforge_ai_provider_pool_v2';
 const LEGACY_BYOK_KEY = 'examforge_byok_settings';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
-export const DEFAULT_GEMINI_PRO_MODEL = 'gemini-2.5-pro';
+const DEFAULT_GEMINI_PRO_MODEL = 'gemini-2.5-pro';
 
 export interface ProviderPreset {
   id: string;
@@ -223,20 +223,5 @@ export function upsertProviderProfile(
   return saveProviderStore({
     activeProfileId: setActive ? profile.id : store.activeProfileId,
     profiles: nextProfiles,
-  });
-}
-
-export function deleteProviderProfile(profileId: string): AiProviderStore {
-  const store = loadProviderStore();
-  const remaining = store.profiles.filter((p) => p.id !== profileId);
-  if (remaining.length === 0) {
-    return saveProviderStore(DEFAULT_PROVIDER_STORE);
-  }
-  return saveProviderStore({
-    activeProfileId:
-      store.activeProfileId === profileId
-        ? remaining[0].id
-        : store.activeProfileId,
-    profiles: remaining,
   });
 }

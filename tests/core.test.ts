@@ -26,6 +26,7 @@ import {
 } from '@/lib/engine/srsEngine';
 import { arenaBackupSchema } from '@/lib/db/backup';
 import { buildGenerationOrderPrompt } from '@/lib/ai/generationOrder';
+import { uint8ArrayToBase64 } from '@/lib/ai/pdfChunker';
 import {
   parsePrebuiltQuestionsInput,
   SAMPLE_PREBUILT_JSON,
@@ -466,4 +467,26 @@ test('buildGenerationOrderPrompt prioritizes custom order over difficulty preset
   assert.equal(withCustom.startsWith('ƯU TIÊN CAO NHẤT'), true);
   assert.equal(withCustom.includes('Laplace'), true);
   assert.equal(withCustom.includes('Mức 1'), true);
+});
+
+test('Markdown text short_answer avoids Number("") === 0 bug and uint8ArrayToBase64 encodes cleanly', () => {
+  const mdTextShort = [
+    '## Chương 1: Mạch xoay chiều',
+    '### Câu 1: Khi $Z_L > Z_C$, mạch RLC nối tiếp có tính gì?',
+    'Đáp án: Cảm kháng',
+    'Giải thích: $Z_L > Z_C$ nên điện áp sớm pha hơn dòng điện.',
+  ].join('\n');
+
+  const res = parsePrebuiltQuestionsInput(mdTextShort);
+  assert.equal(res.validItems.length, 1);
+  assert.equal(res.validItems[0].type, 'short_answer');
+  assert.equal(res.validItems[0].numericValue, null);
+  assert.deepEqual(res.validItems[0].acceptedTexts, ['Cảm kháng']);
+
+  const bytes = new TextEncoder().encode('ExamForge Arena SI 2026');
+  const encoded = uint8ArrayToBase64(bytes);
+  assert.equal(
+    Buffer.from(encoded, 'base64').toString('utf8'),
+    'ExamForge Arena SI 2026'
+  );
 });

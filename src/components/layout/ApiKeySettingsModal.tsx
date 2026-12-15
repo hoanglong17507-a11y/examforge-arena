@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, KeyRound, X } from 'lucide-react';
 import {
   ApiProviderTab,
@@ -35,15 +35,20 @@ export function ApiKeySettingsModal({
   const [statusMessage, setStatusMessage] =
     useState<SettingsStatusMessage | null>(null);
   const [busy, setBusy] = useState(false);
+  const providerStoreRef = useRef(providerStore);
+
+  useEffect(() => {
+    providerStoreRef.current = providerStore;
+  }, [providerStore]);
 
   useEffect(() => {
     if (isOpen) {
+      const latestStore = providerStoreRef.current;
       setActiveTab(defaultTab);
-      setLocalStore(providerStore);
-      setEditingId(providerStore.activeProfileId);
+      setLocalStore(latestStore);
+      setEditingId(latestStore.activeProfileId);
       setStatusMessage(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, defaultTab]);
 
   if (!isOpen) return null;

@@ -147,6 +147,15 @@ function BossBattleContent() {
   const [answeredCount, setAnsweredCount] = useState(0);
 
   const questionStartRef = useRef<number>(0);
+  const victoryTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (victoryTimerRef.current !== null) {
+        window.clearTimeout(victoryTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (initializedTopics) return;
@@ -212,6 +221,10 @@ function BossBattleContent() {
 
   const startBossBattle = () => {
     if (bossPool.length === 0) return;
+    if (victoryTimerRef.current !== null) {
+      window.clearTimeout(victoryTimerRef.current);
+      victoryTimerRef.current = null;
+    }
     soundEngine.playPowerUp();
     const ordered = interleaveBossQuestions(bossPool);
     const computedMaxHp = Math.min(900, Math.max(420, ordered.length * 95));
@@ -347,7 +360,11 @@ function BossBattleContent() {
         }
 
         if (nextHp <= 0) {
-          window.setTimeout(() => {
+          if (victoryTimerRef.current !== null) {
+            window.clearTimeout(victoryTimerRef.current);
+          }
+          victoryTimerRef.current = window.setTimeout(() => {
+            victoryTimerRef.current = null;
             void finishBossSession(
               'victory',
               nextCorrect,

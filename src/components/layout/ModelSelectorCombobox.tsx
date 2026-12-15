@@ -64,12 +64,12 @@ export function ModelSelectorCombobox({
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      setSearchQuery('');
-      window.setTimeout(() => {
-        searchInputRef.current?.focus();
-      }, 20);
-    }
+    if (!isOpen) return;
+    setSearchQuery('');
+    const timer = window.setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 20);
+    return () => window.clearTimeout(timer);
   }, [isOpen]);
 
   const activeModel = useMemo(

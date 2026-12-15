@@ -1,13 +1,9 @@
 import type { QuestionRecord, QuestionType } from '@/types/arena';
 
-export const UNASSIGNED_TOPIC_PREFIX = '__doc_unassigned__:';
+const UNASSIGNED_TOPIC_PREFIX = '__doc_unassigned__:';
 
 export function makeUnassignedTopicId(documentId: string): string {
   return `${UNASSIGNED_TOPIC_PREFIX}${documentId}`;
-}
-
-export function isUnassignedTopicId(topicId: string): boolean {
-  return topicId.startsWith(UNASSIGNED_TOPIC_PREFIX);
 }
 
 /**

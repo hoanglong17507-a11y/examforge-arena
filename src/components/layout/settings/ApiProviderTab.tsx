@@ -57,6 +57,11 @@ export function ApiProviderTab({
   const [modelTestResult, setModelTestResult] =
     useState<ModelTestResult | null>(null);
   const discoveryAbortRef = useRef<AbortController | null>(null);
+  const localStoreRef = useRef<AiProviderStore>(localStore);
+
+  useEffect(() => {
+    localStoreRef.current = localStore;
+  }, [localStore]);
 
   const editingProfile =
     localStore.profiles.find((p) => p.id === editingId) ??
@@ -95,16 +100,16 @@ export function ApiProviderTab({
           const existsInPool = res.models.some((m) => m.id === currentClean);
           if (!existsInPool) {
             const recommended = res.models[0].id;
-            setLocalStore((prev) => {
-              const nextStore: AiProviderStore = {
-                ...prev,
-                profiles: prev.profiles.map((p) =>
-                  p.id === profileSnapshot.id ? { ...p, model: recommended } : p
-                ),
-              };
-              onSaveProviderStore(nextStore);
-              return nextStore;
-            });
+            const currentStore = localStoreRef.current;
+            const nextStore: AiProviderStore = {
+              ...currentStore,
+              profiles: currentStore.profiles.map((p) =>
+                p.id === profileSnapshot.id ? { ...p, model: recommended } : p
+              ),
+            };
+            localStoreRef.current = nextStore;
+            setLocalStore(nextStore);
+            onSaveProviderStore(nextStore);
             setMigrationToast(
               `Model cũ "${currentClean || 'trống'}" không còn khả dụng — đã tự động chuyển sang "${recommended}".`
             );

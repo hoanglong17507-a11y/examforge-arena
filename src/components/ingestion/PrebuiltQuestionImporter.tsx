@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -61,6 +61,20 @@ export function PrebuiltQuestionImporter({
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const revokeTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const revokeTimers = revokeTimersRef.current;
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      for (const timer of revokeTimers) {
+        window.clearTimeout(timer);
+      }
+    };
+  }, []);
 
   const parsed = useMemo(() => {
     if (!rawInput.trim()) return null;
@@ -88,8 +102,11 @@ export function PrebuiltQuestionImporter({
     const a = document.createElement('a');
     a.href = url;
     a.download = 'examforge_mau_bo_de.json';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+    const timer = window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    revokeTimersRef.current.push(timer);
   };
 
   const handleCopyPrompt = async () => {
@@ -97,7 +114,13 @@ export function PrebuiltQuestionImporter({
     try {
       await navigator.clipboard.writeText(EXTERNAL_AI_PROMPT_TEMPLATE);
       setCopiedPrompt(true);
-      window.setTimeout(() => setCopiedPrompt(false), 2200);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedPrompt(false);
+        copyTimerRef.current = null;
+      }, 2200);
     } catch {
       setSaveFeedback({
         type: 'error',

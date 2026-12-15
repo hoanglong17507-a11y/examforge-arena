@@ -157,17 +157,3 @@ export async function renderOpenedPdfPageToCanvas(
 
   return { totalPages: doc.numPages };
 }
-
-export async function renderPdfPageToCanvas(
-  bytes: ArrayBuffer,
-  pageNumber: number,
-  canvas: HTMLCanvasElement,
-  scale = 1.35
-): Promise<{ totalPages: number }> {
-  const doc = await openPdfDocument(bytes);
-  try {
-    return await renderOpenedPdfPageToCanvas(doc, pageNumber, canvas, scale);
-  } finally {
-    await doc.destroy();
-  }
-}

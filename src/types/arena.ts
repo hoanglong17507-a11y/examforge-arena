@@ -172,8 +172,6 @@ export interface UserStatsRecord {
   updatedAt?: number;
 }
 
-export type GeminiModelOption = string;
-
 export type AiProviderKind = 'gemini_native' | 'openai_compatible';
 
 export interface AiProviderProfile {

@@ -677,10 +677,12 @@ function parseMarkdownPayload(cleaned: string): ParsedPrebuiltResult {
       trapDiagnosis: o.trapDiagnosis,
     }));
 
-    const numericCandidate =
+    const rawNumToken =
       d.shortAnswerRaw !== undefined
-        ? Number(d.shortAnswerRaw.replace(/[^\deE.+\-]/g, ''))
-        : NaN;
+        ? d.shortAnswerRaw.replace(/[^\deE.+\-]/g, '')
+        : '';
+    const numericCandidate =
+      rawNumToken.length > 0 ? Number(rawNumToken) : NaN;
 
     const normalized = normalizeCandidateQuestion(
       {

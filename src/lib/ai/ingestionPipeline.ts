@@ -21,6 +21,7 @@ import {
   fileToBase64,
   inspectAndChunkPdf,
   slicePdfRange,
+  uint8ArrayToBase64,
 } from '@/lib/ai/pdfChunker';
 import {
   getPdfInfoAndOutline,
@@ -183,16 +184,6 @@ function splitTextIntoChunks(text: string, maxChars = 14000): string[] {
     cursor = end;
   }
   return chunks;
-}
-
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  const step = 0x8000;
-  for (let i = 0; i < bytes.length; i += step) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + step));
-  }
-  return btoa(binary);
 }
 
 const TOPIC_SYSTEM_INSTRUCTION = `Bạn là Giáo sư Đại học & Chuyên gia Thiết kế Đề thi Cuối kì.
@@ -964,7 +955,7 @@ export async function generateMoreQuestionsForChunk(params: {
       startPage: 1,
       endPage: 1,
       kind: 'image',
-      imageBase64: arrayBufferToBase64(localBlob.data),
+      imageBase64: uint8ArrayToBase64(new Uint8Array(localBlob.data)),
       imageMimeType: localBlob.mimeType || 'image/png',
     };
   } else if (localBlob) {
