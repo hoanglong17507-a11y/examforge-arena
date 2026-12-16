@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import confetti from 'canvas-confetti';
 import { Flame, ShoppingBag, Sparkles } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
@@ -13,6 +12,7 @@ import {
 } from '@/data/pets';
 import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
 import { PetAvatarStage } from '@/components/pets/PetAvatarStage';
+import { launchPetCelebrationConfetti } from '@/components/pets/petConfetti';
 
 export function VictoryPetShowcase() {
   const userStats = useSafeLiveQuery(
@@ -21,23 +21,20 @@ export function VictoryPetShowcase() {
     undefined
   );
 
-  const confettiFiredRef = useRef(false);
+  const [lineIdx, setLineIdx] = useState(0);
   const equippedPet = getPetById(userStats?.equippedPetId);
   const spendableXp = getEffectiveSpendableXp(userStats);
   const ownedIds = userStats?.ownedPetIds ?? [];
   const nextGoal = getNextUnownedPetGoal(ownedIds, spendableXp);
 
+  const rarityAccent = equippedPet
+    ? PET_RARITY_META[equippedPet.rarity].hex
+    : null;
+
   useEffect(() => {
-    if (!equippedPet || confettiFiredRef.current) return;
-    confettiFiredRef.current = true;
-    const accent = PET_RARITY_META[equippedPet.rarity].hex;
-    void confetti({
-      particleCount: 85,
-      spread: 80,
-      colors: [accent, '#FFBE0B', '#10B981', '#FFFFFF'],
-      origin: { y: 0.55 },
-    });
-  }, [equippedPet]);
+    if (!rarityAccent) return;
+    return launchPetCelebrationConfetti(rarityAccent);
+  }, [rarityAccent]);
 
   if (!equippedPet) {
     return (
@@ -75,7 +72,9 @@ export function VictoryPetShowcase() {
   }
 
   const meta = PET_RARITY_META[equippedPet.rarity];
-  const victoryLine = equippedPet.victoryLines[0] ?? equippedPet.tagline;
+  const victoryLine =
+    equippedPet.victoryLines[lineIdx % equippedPet.victoryLines.length] ??
+    equippedPet.tagline;
   const progressPct = nextGoal
     ? Math.min(100, Math.round((spendableXp / nextGoal.nextPet.price) * 100))
     : 100;
@@ -83,7 +82,10 @@ export function VictoryPetShowcase() {
   return (
     <div
       data-testid="victory-pet-showcase"
-      style={{ borderColor: meta.hex }}
+      style={{
+        borderColor: meta.hex,
+        backgroundImage: `radial-gradient(circle at 20% 25%, ${meta.hex}24, transparent 60%)`,
+      }}
       className="rounded-3xl border-[3px] bg-[#0F172A] p-4 text-left text-white shadow-tactile"
     >
       <div className="flex flex-col items-center gap-4 sm:flex-row">
@@ -91,28 +93,38 @@ export function VictoryPetShowcase() {
           pet={equippedPet}
           size="lg"
           celebrating
+          interactive
+          onInteract={() => setLineIdx((i) => i + 1)}
           className="shrink-0"
         />
 
         <div className="min-w-0 flex-1 space-y-2.5 text-center sm:text-left">
           <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFBE0B] px-2.5 py-0.5 text-[10px] font-black text-[#18181B]">
+              <Sparkles className="h-3 w-3" />
+              ĂN MỪNG CHIẾN THẮNG!
+            </span>
             <span
               className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${meta.badgeClass}`}
             >
               {meta.label}
             </span>
-            <span className="text-sm font-black text-white">
-              {equippedPet.name} ăn mừng chiến thắng!
-            </span>
+          </div>
+
+          <div className="text-base font-black text-white">
+            {equippedPet.name}
           </div>
 
           <div className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-100">
             &ldquo;{victoryLine}&rdquo;
+            <span className="ml-2 text-[10px] font-bold text-slate-400">
+              (Chạm pet để ăn mừng thêm)
+            </span>
           </div>
 
           {nextGoal ? (
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] font-bold">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
                 <span className="inline-flex items-center gap-1 text-[#FDE047]">
                   <Flame className="h-3.5 w-3.5 fill-current text-[#EA580C]" />
                   {nextGoal.missingXp === 0

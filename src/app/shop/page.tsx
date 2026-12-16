@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import confetti from 'canvas-confetti';
 import {
   ArrowLeft,
   Backpack,
@@ -12,6 +11,7 @@ import {
   ShoppingBag,
   Sparkles,
   Swords,
+  X,
 } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
@@ -19,6 +19,7 @@ import {
   getNextUnownedPetGoal,
   PET_CATALOG,
   PET_RARITY_META,
+  type PetDefinition,
   type PetRarity,
 } from '@/data/pets';
 import {
@@ -27,6 +28,8 @@ import {
   getEffectiveSpendableXp,
 } from '@/lib/engine/petEconomy';
 import { PetAvatarStage } from '@/components/pets/PetAvatarStage';
+import { launchPetCelebrationConfetti } from '@/components/pets/petConfetti';
+import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { soundEngine } from '@/lib/audio/soundEngine';
 
 const RARITY_FILTERS: Array<{ id: 'all' | PetRarity; label: string }> = [
@@ -50,12 +53,22 @@ export default function PetShopPage() {
   const [lineIdx, setLineIdx] = useState(0);
   const [previewCelebrating, setPreviewCelebrating] = useState(false);
   const [confirmBuyPetId, setConfirmBuyPetId] = useState<string | null>(null);
+  const [purchasedPet, setPurchasedPet] = useState<PetDefinition | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
   const showcaseRef = useRef<HTMLElement | null>(null);
+  const confettiCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      confettiCleanupRef.current?.();
+    };
+  }, []);
+
+  useEscapeKey(Boolean(purchasedPet), () => setPurchasedPet(null));
 
   const spendableXp = getEffectiveSpendableXp(userStats);
   const totalXp = userStats?.totalXp ?? 0;
@@ -88,7 +101,7 @@ export default function PetShopPage() {
 
   const handleBuy = async () => {
     if (busyAction || isActiveOwned) return;
-    if (activePet.price >= 1200 && confirmBuyPetId !== activePet.id) {
+    if (activePet.rarity !== 'common' && confirmBuyPetId !== activePet.id) {
       soundEngine.playClick();
       setConfirmBuyPetId(activePet.id);
       return;
@@ -110,12 +123,10 @@ export default function PetShopPage() {
     }
 
     soundEngine.playNewRecord();
-    void confetti({
-      particleCount: 75,
-      spread: 70,
-      colors: [activeMeta.hex, '#FFBE0B', '#FFFFFF'],
-      origin: { y: 0.55 },
-    });
+    confettiCleanupRef.current?.();
+    confettiCleanupRef.current = launchPetCelebrationConfetti(activeMeta.hex);
+    setPreviewCelebrating(true);
+    setPurchasedPet(activePet);
     setFeedback({
       type: 'success',
       message: `Đã rước ${activePet.name} vào Túi Đồ! Dùng ngay không cần cày cấp.`,
@@ -532,6 +543,91 @@ export default function PetShopPage() {
           )}
         </section>
       </div>
+
+      {/* Purchase Celebration Modal */}
+      {purchasedPet ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Chúc mừng mở khóa ${purchasedPet.name}`}
+        >
+          {(() => {
+            const modalMeta = PET_RARITY_META[purchasedPet.rarity];
+            const isNowEquipped = equippedPetId === purchasedPet.id;
+            return (
+              <div
+                style={{
+                  borderColor: modalMeta.hex,
+                  backgroundImage: `radial-gradient(circle at 50% 28%, ${modalMeta.hex}2e, transparent 65%)`,
+                }}
+                className="relative w-full max-w-md space-y-4 rounded-3xl border-[3px] bg-[#0F172A] p-6 text-center text-white shadow-2xl"
+              >
+                <button
+                  type="button"
+                  onClick={() => setPurchasedPet(null)}
+                  aria-label="Đóng thông báo chúc mừng"
+                  className="absolute right-4 top-4 rounded-xl border border-white/20 bg-white/10 p-1.5 text-white hover:bg-white/20"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FFBE0B] px-3 py-1 text-xs font-black text-[#18181B]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  MỞ KHÓA THÀNH CÔNG!
+                </div>
+
+                <div className="flex justify-center py-2">
+                  <PetAvatarStage
+                    pet={purchasedPet}
+                    size="xl"
+                    celebrating
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <span
+                    className={`inline-block rounded-full border px-3 py-0.5 text-[11px] font-black ${modalMeta.badgeClass}`}
+                  >
+                    {modalMeta.label}
+                  </span>
+                  <h3 className="text-2xl font-black text-white">
+                    {purchasedPet.name}
+                  </h3>
+                  <p className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-semibold italic text-slate-100">
+                    &ldquo;
+                    {purchasedPet.victoryLines[0] ?? purchasedPet.tagline}
+                    &rdquo;
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+                  {!isNowEquipped ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void equipPet(purchasedPet.id);
+                        soundEngine.playPowerUp();
+                        setPurchasedPet(null);
+                      }}
+                      className="flex-1 rounded-2xl border-2 border-[#18181B] bg-[#3B82F6] px-4 py-2.5 text-xs font-black text-white shadow-tactile-sm hover:brightness-105"
+                    >
+                      Trang bị ngay
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setPurchasedPet(null)}
+                    className="flex-1 rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile-sm hover:brightness-105"
+                  >
+                    {isNowEquipped ? 'Tuyệt vời! (Đang trang bị)' : 'Xong'}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      ) : null}
     </div>
   );
 }

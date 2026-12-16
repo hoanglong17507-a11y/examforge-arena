@@ -55,7 +55,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '01-capybara',
     name: 'Capybara Thư Thái',
     rarity: 'common',
-    price: 300,
+    price: 1800,
     image: '/pets/01-capybara.webp',
     tagline: 'Bình tĩnh trước mọi đề thi cuối kì dài 6 trang.',
     idleLines: [
@@ -72,7 +72,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '02-tabby-cat',
     name: 'Mèo Mướp Học Bá',
     rarity: 'common',
-    price: 400,
+    price: 2400,
     image: '/pets/02-tabby-cat.webp',
     tagline: 'Soi kỹ từng bước biến đổi toán học không trượt nét nào.',
     idleLines: [
@@ -89,7 +89,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '03-shiba',
     name: 'Shiba Khăn Len',
     rarity: 'common',
-    price: 500,
+    price: 3000,
     image: '/pets/03-shiba.webp',
     tagline: 'Nhiệt huyết cày đêm giữ lửa chuỗi Combo bất bại.',
     idleLines: [
@@ -106,7 +106,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '04-snowy-owl',
     name: 'Cú Tuyết Thông Thái',
     rarity: 'rare',
-    price: 1200,
+    price: 7200,
     image: '/pets/04-snowy-owl.webp',
     tagline: 'Nhìn thấu bản chất vật lý và định lý ẩn sau cuộn giấy cổ.',
     idleLines: [
@@ -123,7 +123,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '05-arctic-fox',
     name: 'Cáo Bắc Cực Pha Lê',
     rarity: 'rare',
-    price: 1500,
+    price: 9000,
     image: '/pets/05-arctic-fox.webp',
     tagline: 'Phản xạ chớp nhoáng trong các vòng Đấu Trường áp lực giờ.',
     idleLines: [
@@ -140,7 +140,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '06-cyber-turtle',
     name: 'Rùa Công Nghệ',
     rarity: 'rare',
-    price: 1800,
+    price: 10800,
     image: '/pets/06-cyber-turtle.webp',
     tagline: 'Mai giáp chuẩn xác cơ học — chậm mà chắc từng con số SI.',
     idleLines: [
@@ -157,7 +157,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '07-pegasus',
     name: 'Kỳ Lân Tinh Tú',
     rarity: 'epic',
-    price: 3500,
+    price: 21000,
     image: '/pets/07-pegasus.webp',
     tagline: 'Sải cánh ánh sao nâng điểm Sẵn sàng thi vượt mốc 85%.',
     idleLines: [
@@ -174,7 +174,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '08-spirit-fox',
     name: 'Cáo Tinh Linh Đa Vĩ',
     rarity: 'epic',
-    price: 4500,
+    price: 27000,
     image: '/pets/08-spirit-fox.webp',
     tagline: 'Bậc thầy đọc vị mọi bẫy nhiễu và ngụy biện trong đề AI.',
     idleLines: [
@@ -191,7 +191,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '09-celestial-dragon',
     name: 'Thiên Long Ngọc Lục Bảo',
     rarity: 'legendary',
-    price: 8000,
+    price: 48000,
     image: '/pets/09-celestial-dragon.webp',
     tagline: 'Hộ thần tối thượng của Đấu Trùm Cuối Kì hệ Vận dụng cao.',
     idleLines: [
@@ -208,7 +208,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '10-solar-phoenix',
     name: 'Phượng Hoàng Thái Dương',
     rarity: 'legendary',
-    price: 10000,
+    price: 60000,
     image: '/pets/10-solar-phoenix.webp',
     tagline: 'Tái sinh rực rỡ từ Kho Lỗi Sai — biểu tượng bất bại mọi kỳ thi.',
     idleLines: [

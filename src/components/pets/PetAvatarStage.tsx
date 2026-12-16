@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Star } from 'lucide-react';
 import { PET_RARITY_META, type PetDefinition } from '@/data/pets';
 import { soundEngine } from '@/lib/audio/soundEngine';
 
@@ -38,6 +38,22 @@ const LEGENDARY_PARTICLES = [
   { bottom: '10%', right: '20%', delay: 1.5 },
 ];
 
+const CELEBRATE_STARS = [
+  { x: -58, y: -62, delay: 0 },
+  { x: 58, y: -56, delay: 0.14 },
+  { x: -72, y: 12, delay: 0.28 },
+  { x: 72, y: 18, delay: 0.42 },
+  { x: -42, y: 66, delay: 0.56 },
+  { x: 46, y: 62, delay: 0.7 },
+];
+
+const TAP_BURST_VECTORS = [
+  { x: -44, y: -42 },
+  { x: 44, y: -42 },
+  { x: -48, y: 26 },
+  { x: 48, y: 26 },
+];
+
 export function PetAvatarStage({
   pet,
   size = 'md',
@@ -58,9 +74,10 @@ export function PetAvatarStage({
 
   const idleAnimate = celebrating
     ? {
-        y: [0, -18, 0, -12, 0],
-        rotate: [0, -5, 5, -3, 0],
-        scale: [1, 1.07, 1, 1.04, 1],
+        y: [0, -22, 0, -13, 0],
+        rotate: [0, -8, 8, -4, 4, 0],
+        scaleX: [1, 0.94, 1.07, 0.96, 1.03, 1],
+        scaleY: [1, 1.08, 0.94, 1.05, 0.98, 1],
       }
     : pet.rarity === 'common'
       ? {
@@ -187,22 +204,75 @@ export function PetAvatarStage({
         </>
       ) : null}
 
+      {/* Celebration Shockwave Ring & Floating Stars */}
       {celebrating ? (
-        <motion.div
+        <>
+          <motion.div
+            aria-hidden="true"
+            animate={{ opacity: [0.3, 0.85, 0.3], scale: [0.92, 1.14, 0.92] }}
+            transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+            style={{ backgroundColor: `${meta.hex}36` }}
+            className="pointer-events-none absolute inset-0 rounded-full blur-2xl"
+          />
+          <motion.div
+            aria-hidden="true"
+            animate={{ scale: [0.65, 1.45], opacity: [0.8, 0] }}
+            transition={{ duration: 1.35, repeat: Infinity, ease: 'easeOut' }}
+            style={{ borderColor: meta.hex }}
+            className="pointer-events-none absolute inset-2 rounded-full border-2"
+          />
+          {CELEBRATE_STARS.map((vec, idx) => (
+            <motion.span
+              key={idx}
+              aria-hidden="true"
+              animate={{
+                x: [0, vec.x],
+                y: [0, vec.y],
+                opacity: [0, 1, 0],
+                scale: [0.4, 1.15, 0.5],
+                rotate: [0, 90],
+              }}
+              transition={{
+                duration: 1.4,
+                delay: vec.delay,
+                repeat: Infinity,
+                ease: 'easeOut',
+              }}
+              className="pointer-events-none absolute z-20 text-[#FDE047]"
+            >
+              <Star className="h-3.5 w-3.5 fill-current" />
+            </motion.span>
+          ))}
+        </>
+      ) : null}
+
+      {/* Interactive Tap Star Burst */}
+      {tapCount > 0 ? (
+        <div
+          key={`burst-${tapCount}`}
           aria-hidden="true"
-          animate={{ opacity: [0.3, 0.85, 0.3], scale: [0.92, 1.12, 0.92] }}
-          transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
-          style={{ backgroundColor: `${meta.hex}33` }}
-          className="pointer-events-none absolute inset-0 rounded-full blur-2xl"
-        />
+          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
+        >
+          {TAP_BURST_VECTORS.map((vec, idx) => (
+            <motion.span
+              key={idx}
+              initial={{ x: 0, y: 0, opacity: 1, scale: 0.6 }}
+              animate={{ x: vec.x, y: vec.y, opacity: 0, scale: 1.25 }}
+              transition={{ duration: 0.5, ease: 'easeOut' }}
+              className="absolute text-[#FDE047]"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+            </motion.span>
+          ))}
+        </div>
       ) : null}
 
       {/* Sprite Image */}
       <motion.div
         key={tapCount}
-        initial={tapCount > 0 ? { scale: 0.88, y: -12 } : false}
+        initial={tapCount > 0 ? { scale: 0.86, y: -14 } : false}
         animate={{ scale: 1, y: 0 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 18 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 16 }}
         className="relative z-10 h-full w-full"
       >
         <motion.img

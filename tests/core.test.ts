@@ -508,7 +508,8 @@ test('PET_CATALOG & petEconomy enforce 4 rarity tiers, anti-farm dampening, and 
     ['common', 'epic', 'legendary', 'rare']
   );
   assert.ok(PET_CATALOG.every((p) => p.image.startsWith('/pets/') && p.image.endsWith('.webp')));
-  assert.equal(getPetById('09-celestial-dragon')?.price, 8000);
+  assert.equal(getPetById('09-celestial-dragon')?.price, 48000);
+  assert.equal(getPetById('10-solar-phoenix')?.price, 60000);
 
   // Legacy userStats without spendableXp safely migrates from totalXp
   assert.equal(getEffectiveSpendableXp({ totalXp: 1450 }), 1450);
@@ -562,7 +563,7 @@ test('PET_CATALOG & petEconomy enforce 4 rarity tiers, anti-farm dampening, and 
   // Next unowned pet goal
   const goal = getNextUnownedPetGoal(['01-capybara'], 350);
   assert.equal(goal?.nextPet.id, '02-tabby-cat');
-  assert.equal(goal?.missingXp, 50);
+  assert.equal(goal?.missingXp, 2050);
   assert.equal(
     getNextUnownedPetGoal(PET_CATALOG.map((p) => p.id), 5000),
     null
