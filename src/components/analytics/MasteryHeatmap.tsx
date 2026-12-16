@@ -6,14 +6,12 @@ import { Flame, Gauge, Swords, Timer } from 'lucide-react';
 import { calculateExamReadiness } from '@/lib/engine/masteryCalculator';
 import { saveArenaLaunchConfig } from '@/lib/engine/sessionConfig';
 import { soundEngine } from '@/lib/audio/soundEngine';
-import { StudyMascot } from '@/components/analytics/StudyMascot';
 import type { TopicPriorityTag, TopicRecord } from '@/types/arena';
 
 interface MasteryHeatmapProps {
   topics: TopicRecord[];
   activeMistakesCount: number;
   questionCountByTopic?: Record<string, number>;
-  lastStudyAt?: number;
 }
 
 const PRIORITY_LABEL: Record<TopicPriorityTag, string> = {
@@ -64,7 +62,6 @@ export function MasteryHeatmap({
   topics,
   activeMistakesCount,
   questionCountByTopic,
-  lastStudyAt,
 }: MasteryHeatmapProps) {
   const router = useRouter();
 
@@ -169,8 +166,6 @@ export function MasteryHeatmap({
               </p>
             </div>
           </div>
-
-          <StudyMascot readiness={readiness} lastStudyAt={lastStudyAt} />
 
           {weakestTopic ? (
             <div className="mt-4 space-y-2 border-t-2 border-[#18181B] pt-4">

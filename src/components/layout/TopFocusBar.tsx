@@ -19,6 +19,7 @@ import {
   RotateCcw,
   ShieldAlert,
   Skull,
+  Sparkles,
   Swords,
   Timer,
   Volume2,
@@ -30,6 +31,7 @@ import { db, incrementPomodoroCount } from '@/lib/db/dexie';
 import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
 import { useArena } from '@/components/providers/ArenaProvider';
 
 const NAV_ITEMS = [
@@ -38,6 +40,7 @@ const NAV_ITEMS = [
   { href: '/lobby', label: 'Sảnh Đấu', icon: Swords },
   { href: '/boss', label: 'Đấu Trùm', icon: Skull },
   { href: '/vault', label: 'Kho Lỗi Sai', icon: ShieldAlert },
+  { href: '/shop', label: 'Pet', icon: Sparkles },
 ];
 
 const FOCUS_DURATION_SEC = 25 * 60;
@@ -138,7 +141,7 @@ export function TopFocusBar() {
             <div className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#F59E0B] shadow-tactile-sm">
               <Zap className="h-4 w-4 text-[#18181B]" />
             </div>
-            <div className="hidden leading-tight xl:block">
+            <div className="hidden leading-tight 2xl:block">
               <span className="block text-sm font-black tracking-tight text-[#18181B]">
                 ExamForge
               </span>
@@ -250,14 +253,15 @@ export function TopFocusBar() {
             <span className="hidden 2xl:inline">Brown Noise</span>
           </button>
 
-          {/* XP Badge */}
-          <div
-            title="Tổng điểm XP tích lũy"
-            className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#18181B] bg-[#FEF9C3] px-3 py-1 text-xs font-black text-[#854D0E] xl:inline-flex"
+          {/* XP Badge (links to Pet Shop) */}
+          <Link
+            href="/shop"
+            title={`XP mua sắm: ${getEffectiveSpendableXp(userStats)} XP · Tổng thành tích: ${userStats?.totalXp ?? 0} XP`}
+            className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#18181B] bg-[#FEF9C3] px-3 py-1 text-xs font-black text-[#854D0E] transition hover:brightness-95 xl:inline-flex"
           >
             <Flame className="h-3.5 w-3.5 fill-current text-[#EA580C]" />
-            <span>{userStats?.totalXp ?? 0} XP</span>
-          </div>
+            <span>{getEffectiveSpendableXp(userStats)} XP</span>
+          </Link>
 
           {/* Cloud Sync Pill */}
           <button
@@ -321,14 +325,14 @@ export function TopFocusBar() {
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
-            <span className="hidden xl:inline">
+            <span className="hidden 2xl:inline">
               {hasApiKey
                 ? activeProvider.kind === 'gemini_native'
                   ? 'Gemini Ready'
                   : 'AI Ready'
                 : 'Demo Mode'}
             </span>
-            <span className="xl:hidden">{hasApiKey ? 'AI' : 'Demo'}</span>
+            <span className="2xl:hidden">{hasApiKey ? 'AI' : 'Demo'}</span>
           </button>
         </div>
       </div>
@@ -345,6 +349,15 @@ export function TopFocusBar() {
         </Link>
 
         <div className="flex items-center gap-1.5">
+          <Link
+            href="/shop"
+            aria-label="Cửa hàng Pet"
+            className="inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] bg-[#FEF9C3] px-2 py-1 text-[11px] font-black text-[#854D0E]"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#D97706]" />
+            <span>Pet</span>
+          </Link>
+
           <button
             type="button"
             onClick={() =>
@@ -463,10 +476,14 @@ export function TopFocusBar() {
             Tờ A4
           </Link>
 
-          <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#18181B] bg-[#FEF9C3] px-2 py-0.5 font-mono text-[11px] font-black text-[#854D0E]">
+          <Link
+            href="/shop"
+            onClick={() => setMobileToolsOpen(false)}
+            className="inline-flex items-center gap-1 rounded-full border-2 border-[#18181B] bg-[#FEF9C3] px-2 py-0.5 font-mono text-[11px] font-black text-[#854D0E]"
+          >
             <Flame className="h-3.5 w-3.5 fill-current text-[#EA580C]" />
-            {userStats?.totalXp ?? 0} XP
-          </span>
+            {getEffectiveSpendableXp(userStats)} XP
+          </Link>
         </div>
       ) : null}
     </header>

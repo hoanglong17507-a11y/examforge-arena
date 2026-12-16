@@ -1,0 +1,488 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import confetti from 'canvas-confetti';
+import {
+  ArrowLeft,
+  Backpack,
+  Check,
+  Flame,
+  Lock,
+  ShoppingBag,
+  Sparkles,
+  Swords,
+} from 'lucide-react';
+import { db } from '@/lib/db/dexie';
+import { useSafeLiveQuery } from '@/lib/db/hooks';
+import {
+  getNextUnownedPetGoal,
+  PET_CATALOG,
+  PET_RARITY_META,
+  type PetRarity,
+} from '@/data/pets';
+import {
+  buyPet,
+  equipPet,
+  getEffectiveSpendableXp,
+} from '@/lib/engine/petEconomy';
+import { PetAvatarStage } from '@/components/pets/PetAvatarStage';
+import { soundEngine } from '@/lib/audio/soundEngine';
+
+const RARITY_FILTERS: Array<{ id: 'all' | PetRarity; label: string }> = [
+  { id: 'all', label: 'Tất cả (10)' },
+  { id: 'common', label: 'Phổ thông' },
+  { id: 'rare', label: 'Hiếm' },
+  { id: 'epic', label: 'Sử thi' },
+  { id: 'legendary', label: 'Huyền thoại' },
+];
+
+export default function PetShopPage() {
+  const userStats = useSafeLiveQuery(
+    () => db.userStats.get('singleton'),
+    [],
+    undefined
+  );
+
+  const [activeTab, setActiveTab] = useState<'shop' | 'bag'>('shop');
+  const [rarityFilter, setRarityFilter] = useState<'all' | PetRarity>('all');
+  const [selectedPetId, setSelectedPetId] = useState<string>(PET_CATALOG[0].id);
+  const [lineIdx, setLineIdx] = useState(0);
+  const [busyAction, setBusyAction] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const spendableXp = getEffectiveSpendableXp(userStats);
+  const totalXp = userStats?.totalXp ?? 0;
+  const ownedIds = useMemo(() => userStats?.ownedPetIds ?? [], [userStats]);
+  const ownedSet = useMemo(() => new Set(ownedIds), [ownedIds]);
+  const equippedPetId = userStats?.equippedPetId ?? null;
+
+  const displayedPets = useMemo(() => {
+    const base =
+      activeTab === 'bag'
+        ? PET_CATALOG.filter((p) => ownedSet.has(p.id))
+        : PET_CATALOG;
+    if (rarityFilter === 'all') return base;
+    return base.filter((p) => p.rarity === rarityFilter);
+  }, [activeTab, ownedSet, rarityFilter]);
+
+  const activePet = useMemo(() => {
+    return (
+      PET_CATALOG.find((p) => p.id === selectedPetId) ??
+      displayedPets[0] ??
+      PET_CATALOG[0]
+    );
+  }, [selectedPetId, displayedPets]);
+
+  const activeMeta = PET_RARITY_META[activePet.rarity];
+  const isActiveOwned = ownedSet.has(activePet.id);
+  const isActiveEquipped = equippedPetId === activePet.id;
+  const canAffordActive = spendableXp >= activePet.price;
+  const nextGoal = getNextUnownedPetGoal(ownedIds, spendableXp);
+
+  const handleBuy = async () => {
+    if (busyAction || isActiveOwned) return;
+    setBusyAction(true);
+    setFeedback(null);
+    const res = await buyPet(activePet.id);
+    setBusyAction(false);
+
+    if (!res.ok) {
+      soundEngine.playWrong();
+      setFeedback({
+        type: 'error',
+        message: res.error ?? 'Không thể mở khóa pet.',
+      });
+      return;
+    }
+
+    soundEngine.playNewRecord();
+    void confetti({
+      particleCount: 75,
+      spread: 70,
+      colors: [activeMeta.hex, '#FFBE0B', '#FFFFFF'],
+      origin: { y: 0.55 },
+    });
+    setFeedback({
+      type: 'success',
+      message: `Đã rước ${activePet.name} vào Túi Đồ! Dùng ngay không cần cày cấp.`,
+    });
+  };
+
+  const handleToggleEquip = async () => {
+    if (busyAction || !isActiveOwned) return;
+    setBusyAction(true);
+    setFeedback(null);
+    const nextEquip = isActiveEquipped ? null : activePet.id;
+    const res = await equipPet(nextEquip);
+    setBusyAction(false);
+
+    if (!res.ok) {
+      soundEngine.playWrong();
+      setFeedback({
+        type: 'error',
+        message: res.error ?? 'Không thể đổi trạng thái trang bị.',
+      });
+      return;
+    }
+
+    soundEngine.playPowerUp();
+    setFeedback({
+      type: 'success',
+      message: nextEquip
+        ? `Đã trang bị ${activePet.name} lên Dashboard & Tổng kết chiến thắng!`
+        : `Đã tháo ${activePet.name} về Túi Đồ.`,
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <section className="rounded-3xl border-2 border-[#18181B] bg-[#EFF6FF] p-5 shadow-tactile-lg">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#18181B] bg-white px-2.5 py-1 text-xs font-black text-[#18181B] hover:bg-[#FFFDF7]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Dashboard
+              </Link>
+              <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#18181B] bg-[#FFBE0B] px-3 py-0.5 text-xs font-black text-[#18181B]">
+                <Sparkles className="h-3.5 w-3.5" />
+                Sưu Tầm 4 Bậc · Dùng Ngay
+              </span>
+            </div>
+            <h1 className="text-xl font-black text-[#18181B] sm:text-2xl">
+              Cửa Hàng Pet &amp; Túi Đồ Đồng Hành
+            </h1>
+            <p className="text-xs font-medium text-[#3F3F46] sm:text-sm">
+              Dùng XP kiếm từ luyện đề để mở khóa bạn đồng hành 4 bậc. Mua pet
+              không làm giảm Tổng XP thành tích! Thưởng{' '}
+              <strong>x2 XP</strong> khi Phục thù Kho Lỗi Sai / Ôn SRS và{' '}
+              <strong>x2.5 XP</strong> khi hạ Trùm Cuối Kì.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              data-testid="shop-spendable-xp"
+              className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] px-4 py-2.5 shadow-tactile-sm"
+            >
+              <div className="text-[10px] font-black uppercase text-[#854D0E]">
+                XP Mua Sắm Hiện Có
+              </div>
+              <div className="flex items-center gap-1.5 font-mono text-lg font-black text-[#18181B]">
+                <Flame className="h-4 w-4 fill-current text-[#EA580C]" />
+                <span>{spendableXp.toLocaleString('vi-VN')} XP</span>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border-2 border-[#18181B] bg-white px-4 py-2.5 shadow-tactile-sm">
+              <div className="text-[10px] font-black uppercase text-[#52525B]">
+                Tổng Thành Tích (Không Đổi)
+              </div>
+              <div className="font-mono text-sm font-black text-[#2563EB]">
+                {totalXp.toLocaleString('vi-VN')} XP · {ownedIds.length}/10 Pet
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Split Layout: Showcase Stage (Left) + Collection Grid (Right) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Large Showcase Card */}
+        <section className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#0F172A] p-5 text-white shadow-tactile-lg lg:col-span-5">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={`rounded-full border-2 px-3 py-0.5 text-xs font-black ${activeMeta.badgeClass}`}
+              >
+                {activeMeta.label}
+              </span>
+              <span className="font-mono text-xs font-black text-[#FDE047]">
+                {isActiveOwned
+                  ? isActiveEquipped
+                    ? 'ĐANG TRANG BỊ'
+                    : 'ĐÃ SỞ HỮU'
+                  : `${activePet.price.toLocaleString('vi-VN')} XP`}
+              </span>
+            </div>
+
+            {/* Interactive Preview */}
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#131B2E]/90 p-5">
+              <PetAvatarStage
+                pet={activePet}
+                size="xl"
+                interactive
+                onInteract={() => setLineIdx((i) => i + 1)}
+              />
+              <p className="mt-2 text-[11px] font-bold text-slate-400">
+                Chạm vào pet để xem hiệu ứng &amp; câu thoại cổ vũ
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <h2 className="text-xl font-black text-white">
+                {activePet.name}
+              </h2>
+              <p className="text-xs font-medium leading-relaxed text-slate-300">
+                {activePet.tagline}
+              </p>
+              <div className="rounded-2xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-semibold italic text-slate-200">
+                &ldquo;
+                {activePet.idleLines[lineIdx % activePet.idleLines.length]}
+                &rdquo;
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-2.5 border-t border-white/15 pt-4">
+            {feedback ? (
+              <div
+                className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                  feedback.type === 'success'
+                    ? 'border-[#10B981] bg-[#065F46]/60 text-[#D1FAE5]'
+                    : 'border-[#F43F5E] bg-[#9F1239]/60 text-[#FFE4E6]'
+                }`}
+              >
+                {feedback.message}
+              </div>
+            ) : null}
+
+            {!isActiveOwned ? (
+              <button
+                type="button"
+                disabled={!canAffordActive || busyAction}
+                onClick={() => void handleBuy()}
+                data-testid="buy-pet-btn"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-3 text-sm font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-300"
+              >
+                {canAffordActive ? (
+                  <>
+                    <ShoppingBag className="h-4 w-4" />
+                    Mua ngay · {activePet.price.toLocaleString('vi-VN')} XP
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-4 w-4" />
+                    Còn thiếu{' '}
+                    {(activePet.price - spendableXp).toLocaleString('vi-VN')} XP
+                  </>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={() => void handleToggleEquip()}
+                data-testid="equip-pet-btn"
+                className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] px-4 py-3 text-sm font-black shadow-tactile transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
+                  isActiveEquipped
+                    ? 'bg-[#FFBE0B] text-[#18181B] hover:brightness-105'
+                    : 'bg-[#3B82F6] text-white hover:brightness-105'
+                }`}
+              >
+                <Check className="h-4 w-4" />
+                {isActiveEquipped
+                  ? 'Đang trang bị (Bấm để tháo)'
+                  : 'Trang bị lên Dashboard ngay'}
+              </button>
+            )}
+
+            {nextGoal ? (
+              <p className="text-center text-[11px] font-semibold text-slate-300">
+                Mục tiêu gần nhất:{' '}
+                {nextGoal.missingXp === 0
+                  ? `Đã đủ XP rước ${nextGoal.nextPet.name}!`
+                  : `Còn thiếu ${nextGoal.missingXp.toLocaleString('vi-VN')} XP nữa để rước ${nextGoal.nextPet.name}`}
+              </p>
+            ) : (
+              <p className="text-center text-[11px] font-bold text-[#FDE047]">
+                Bạn đã sưu tầm trọn bộ 10/10 linh vật ExamForge Arena!
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Right: Tabs + Filter + 4-Tier Grid */}
+        <section className="space-y-4 rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile lg:col-span-7">
+          {/* 2 Tabs: Cửa Hàng / Túi Đồ */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setActiveTab('shop');
+                }}
+                data-testid="shop-tab-btn"
+                className={`inline-flex items-center gap-1.5 rounded-2xl border-2 border-[#18181B] px-4 py-2 text-xs font-black transition ${
+                  activeTab === 'shop'
+                    ? 'bg-[#2563EB] text-white shadow-tactile-sm'
+                    : 'bg-[#FFFDF7] text-[#18181B] hover:bg-[#EFF6FF]'
+                }`}
+              >
+                <ShoppingBag className="h-4 w-4" />
+                Cửa Hàng (10)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setActiveTab('bag');
+                }}
+                data-testid="bag-tab-btn"
+                className={`inline-flex items-center gap-1.5 rounded-2xl border-2 border-[#18181B] px-4 py-2 text-xs font-black transition ${
+                  activeTab === 'bag'
+                    ? 'bg-[#10B981] text-[#18181B] shadow-tactile-sm'
+                    : 'bg-[#FFFDF7] text-[#18181B] hover:bg-[#D1FAE5]'
+                }`}
+              >
+                <Backpack className="h-4 w-4" />
+                Túi Đồ ({ownedIds.length}/10)
+              </button>
+            </div>
+
+            <Link
+              href="/lobby"
+              className="inline-flex items-center gap-1 rounded-xl border-2 border-[#18181B] bg-[#FFE4E6] px-3 py-1.5 text-[11px] font-black text-[#BE123C] hover:brightness-95"
+            >
+              <Swords className="h-3.5 w-3.5" />
+              Cày XP ngay
+            </Link>
+          </div>
+
+          {/* Rarity Filter Chips */}
+          <div className="flex flex-wrap gap-1.5">
+            {RARITY_FILTERS.map((f) => {
+              const active = rarityFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setRarityFilter(f.id);
+                  }}
+                  className={`rounded-xl border-2 px-3 py-1 text-[11px] font-black transition ${
+                    active
+                      ? 'border-[#18181B] bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm'
+                      : 'border-[#D4D4D8] bg-[#FFFDF7] text-[#52525B] hover:border-[#18181B]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Grid */}
+          {displayedPets.length === 0 ? (
+            <div className="rounded-2xl border-2 border-dashed border-[#D4D4D8] bg-[#FFFDF7] p-8 text-center">
+              <p className="text-sm font-black text-[#18181B]">
+                Túi đồ đang trống
+              </p>
+              <p className="mt-1 text-xs font-medium text-[#52525B]">
+                Chuyển sang tab Cửa Hàng để rước người bạn đồng hành đầu tiên
+                bằng XP!
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('shop')}
+                className="mt-3 rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2 text-xs font-black text-white shadow-tactile-sm"
+              >
+                Mở Cửa Hàng
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {displayedPets.map((pet) => {
+                const meta = PET_RARITY_META[pet.rarity];
+                const isSelected = activePet.id === pet.id;
+                const isOwned = ownedSet.has(pet.id);
+                const isEquipped = equippedPetId === pet.id;
+                const affordable = spendableXp >= pet.price;
+
+                return (
+                  <button
+                    key={pet.id}
+                    type="button"
+                    data-testid={`pet-card-${pet.id}`}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSelectedPetId(pet.id);
+                      setLineIdx(0);
+                      setFeedback(null);
+                    }}
+                    style={{ borderColor: meta.hex }}
+                    className={`group relative flex flex-col items-center rounded-2xl border-[3px] p-3 text-center transition ${
+                      isSelected
+                        ? 'bg-[#0F172A] text-white shadow-tactile'
+                        : `${meta.cardClass} text-[#18181B] hover:-translate-y-0.5`
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span
+                        className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black uppercase ${meta.badgeClass}`}
+                      >
+                        {meta.label}
+                      </span>
+                      {isEquipped ? (
+                        <span className="rounded-md bg-[#FFBE0B] px-1.5 py-0.5 text-[9px] font-black text-[#18181B]">
+                          Đang đeo
+                        </span>
+                      ) : isOwned ? (
+                        <span className="rounded-md bg-[#10B981] px-1.5 py-0.5 text-[9px] font-black text-[#18181B]">
+                          Đã có
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="my-2 flex h-24 w-24 items-center justify-center rounded-xl bg-[#0F172A]/95 p-1.5">
+                      <img
+                        src={pet.image}
+                        alt={pet.name}
+                        width={512}
+                        height={512}
+                        loading="lazy"
+                        style={{ filter: meta.glowStyle }}
+                        className="h-full w-full object-contain transition group-hover:scale-105"
+                      />
+                    </div>
+
+                    <div className="line-clamp-1 text-xs font-black">
+                      {pet.name}
+                    </div>
+                    <div
+                      className={`mt-1 font-mono text-[11px] font-black ${
+                        isSelected
+                          ? 'text-[#FDE047]'
+                          : isOwned
+                            ? 'text-[#059669]'
+                            : affordable
+                              ? 'text-[#2563EB]'
+                              : 'text-[#71717A]'
+                      }`}
+                    >
+                      {isOwned
+                        ? isEquipped
+                          ? 'Đang đồng hành'
+                          : 'Bấm để trang bị'
+                        : `${pet.price.toLocaleString('vi-VN')} XP`}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

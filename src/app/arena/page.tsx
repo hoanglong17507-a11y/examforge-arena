@@ -43,6 +43,7 @@ import {
   type TimeDeltaPopup,
 } from '@/components/arena/ComboFireHud';
 import { DiagnosticDrawer } from '@/components/arena/DiagnosticDrawer';
+import { VictoryPetShowcase } from '@/components/pets/VictoryPetShowcase';
 import { PowerUpDock, type PowerUpCharges } from '@/components/arena/PowerUpDock';
 import { QuizCard } from '@/components/arena/QuizCard';
 import { InlineQuestionEditor } from '@/components/academic/InlineQuestionEditor';
@@ -789,6 +790,8 @@ function ArenaContent() {
     const speedPerMin = Math.round((answeredCount / elapsedMinutes) * 10) / 10;
     const isBlitzSummary = launchConfig?.mode === 'blitz';
     const displayHighScore = Math.max(previousBlitzHighScore, score);
+    const shouldCelebratePet =
+      accuracy >= 70 || (isBlitzSummary && isNewBlitzRecord);
 
     return (
       <div
@@ -825,6 +828,8 @@ function ArenaContent() {
               : 'Kết quả đã được ghi nhận vào IndexedDB & Bản đồ Nhiệt độ Thành thạo.'}
           </p>
         </div>
+
+        {shouldCelebratePet ? <VictoryPetShowcase /> : null}
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] p-3 text-center">

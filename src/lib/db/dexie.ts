@@ -71,6 +71,9 @@ export async function ensureUserStats(): Promise<UserStatsRecord> {
     return {
       id: 'singleton',
       totalXp: 0,
+      spendableXp: 0,
+      ownedPetIds: [],
+      equippedPetId: null,
       bestCombo: 0,
       bossesDefeated: 0,
       currentDailyStreak: 1,
@@ -81,11 +84,28 @@ export async function ensureUserStats(): Promise<UserStatsRecord> {
   }
   const existing = await db.userStats.get('singleton');
   if (existing) {
+    if (
+      existing.spendableXp === undefined ||
+      existing.ownedPetIds === undefined ||
+      existing.equippedPetId === undefined
+    ) {
+      const migrated: UserStatsRecord = {
+        ...existing,
+        spendableXp: existing.spendableXp ?? existing.totalXp,
+        ownedPetIds: existing.ownedPetIds ?? [],
+        equippedPetId: existing.equippedPetId ?? null,
+      };
+      await db.userStats.put(migrated);
+      return migrated;
+    }
     return existing;
   }
   const initial: UserStatsRecord = {
     id: 'singleton',
     totalXp: 0,
+    spendableXp: 0,
+    ownedPetIds: [],
+    equippedPetId: null,
     bestCombo: 0,
     bossesDefeated: 0,
     currentDailyStreak: 1,
@@ -107,6 +127,7 @@ export async function incrementPomodoroCount(): Promise<void> {
     .modify((stats) => {
       stats.pomodorosCompleted += 1;
       stats.totalXp += 50;
+      stats.spendableXp = (stats.spendableXp ?? stats.totalXp) + 50;
       stats.updatedAt = Date.now();
     });
 }

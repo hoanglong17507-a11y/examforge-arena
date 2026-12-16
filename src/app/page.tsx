@@ -26,6 +26,7 @@ import {
 import { db } from '@/lib/db/dexie';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { MasteryHeatmap } from '@/components/analytics/MasteryHeatmap';
+import { DashboardPetWidget } from '@/components/pets/DashboardPetWidget';
 import { useArena } from '@/components/providers/ArenaProvider';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import {
@@ -105,14 +106,6 @@ export default function DashboardPage() {
   );
 
   const daysUntilExam = getDaysUntilExam(userStats?.examDate);
-  const effectiveLastStudyAt = useMemo(() => {
-    if (userStats?.lastStudyAt) return userStats.lastStudyAt;
-    let latest = 0;
-    for (const att of attempts) {
-      if (att.createdAt > latest) latest = att.createdAt;
-    }
-    return latest > 0 ? latest : undefined;
-  }, [userStats?.lastStudyAt, attempts]);
   const srsRescueQueue = useMemo(
     () => buildSrsRescueQueue(questions, attempts, mistakes, topics, 10),
     [questions, attempts, mistakes, topics]
@@ -154,20 +147,24 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* Tactile Pop Hero Banner */}
       <section className="rounded-3xl border-2 border-[#18181B] bg-[#EFF6FF] p-5 shadow-tactile-lg sm:p-6">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#18181B] bg-[#FFBE0B] px-3 py-0.5 text-xs font-black text-[#18181B]">
-              <Zap className="h-3.5 w-3.5" />
-              <span>ExamForge Arena · Tốc Độ Cao</span>
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#18181B] bg-[#FFBE0B] px-3 py-0.5 text-xs font-black text-[#18181B]">
+                <Zap className="h-3.5 w-3.5" />
+                <span>ExamForge Arena · Tốc Độ Cao</span>
+              </div>
+              <h1 className="text-2xl font-black tracking-tight text-[#18181B] sm:text-3xl">
+                Trung Tâm Chỉ Huy Ôn Thi Cuối Kì
+              </h1>
+              <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3F3F46]">
+                Theo dõi Bản Đồ Nhiệt độ thành thạo từng chương, phát hiện điểm
+                mù tư duy và bứt tốc phản xạ phòng thi với Quizizz Arena &amp; Đấu
+                Trùm Cuối Kì.
+              </p>
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-[#18181B] sm:text-3xl">
-              Trung Tâm Chỉ Huy Ôn Thi Cuối Kì
-            </h1>
-            <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3F3F46]">
-              Theo dõi Bản Đồ Nhiệt độ thành thạo từng chương, phát hiện điểm
-              mù tư duy và bứt tốc phản xạ phòng thi với Quizizz Arena &amp; Đấu
-              Trùm Cuối Kì.
-            </p>
+
+            <DashboardPetWidget userStats={userStats} />
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -301,7 +298,6 @@ export default function DashboardPage() {
         topics={topics}
         activeMistakesCount={activeMistakes.length}
         questionCountByTopic={questionCountByTopic}
-        lastStudyAt={effectiveLastStudyAt}
       />
 
       {/* Exam Countdown & SRS Rescue Mode */}

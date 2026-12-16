@@ -152,6 +152,9 @@ const userStatsRecordSchema = z
   .object({
     id: z.literal('singleton'),
     totalXp: z.number().nonnegative(),
+    spendableXp: z.number().nonnegative().optional(),
+    ownedPetIds: z.array(z.string()).optional(),
+    equippedPetId: z.string().nullable().optional(),
     bestCombo: z.number().int().nonnegative(),
     bossesDefeated: z.number().int().nonnegative(),
     currentDailyStreak: z.number().int().nonnegative(),

@@ -161,6 +161,9 @@ export interface StudySessionRecord {
 export interface UserStatsRecord {
   id: 'singleton';
   totalXp: number;
+  spendableXp?: number;
+  ownedPetIds?: string[];
+  equippedPetId?: string | null;
   bestCombo: number;
   bossesDefeated: number;
   currentDailyStreak: number;

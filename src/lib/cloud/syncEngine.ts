@@ -857,16 +857,50 @@ async function executeSyncAllWithSupabase(userId: string): Promise<{
       }
     } else if (r.kind === 'user_stats') {
       const remoteStats = r.payload as UserStatsRecord;
+      const localTs = localStats?.updatedAt ?? 0;
+      const mergedOwnedPets = Array.from(
+        new Set([
+          ...(localStats?.ownedPetIds ?? []),
+          ...(remoteStats.ownedPetIds ?? []),
+        ])
+      );
+      const hasNewRemotePet =
+        mergedOwnedPets.length > (localStats?.ownedPetIds?.length ?? 0);
+
       if (
         !localStats ||
-        rTs > (localStats.updatedAt ?? 0) ||
+        rTs > localTs ||
         remoteStats.totalXp > localStats.totalXp ||
-        (remoteStats.blitzHighScore ?? 0) > (localStats.blitzHighScore ?? 0)
+        (remoteStats.blitzHighScore ?? 0) > (localStats.blitzHighScore ?? 0) ||
+        hasNewRemotePet
       ) {
+        const remoteWins = !localStats || rTs >= localTs;
+        const maxTotalXp = Math.max(
+          localStats?.totalXp ?? 0,
+          remoteStats.totalXp
+        );
+        const resolvedSpendableXp = remoteWins
+          ? (remoteStats.spendableXp ?? localStats?.spendableXp ?? maxTotalXp)
+          : (localStats?.spendableXp ?? remoteStats.spendableXp ?? maxTotalXp);
+        const resolvedEquippedPetId = remoteWins
+          ? remoteStats.equippedPetId !== undefined
+            ? remoteStats.equippedPetId
+            : (localStats?.equippedPetId ?? null)
+          : localStats?.equippedPetId !== undefined
+            ? localStats.equippedPetId
+            : (remoteStats.equippedPetId ?? null);
+
         statsToPut = {
           ...(localStats ?? remoteStats),
           ...remoteStats,
-          totalXp: Math.max(localStats?.totalXp ?? 0, remoteStats.totalXp),
+          totalXp: maxTotalXp,
+          spendableXp: Math.max(0, resolvedSpendableXp),
+          ownedPetIds: mergedOwnedPets,
+          equippedPetId:
+            resolvedEquippedPetId &&
+            mergedOwnedPets.includes(resolvedEquippedPetId)
+              ? resolvedEquippedPetId
+              : null,
           bestCombo: Math.max(
             localStats?.bestCombo ?? 0,
             remoteStats.bestCombo

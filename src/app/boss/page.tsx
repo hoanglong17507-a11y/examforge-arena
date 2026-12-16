@@ -49,6 +49,8 @@ import {
   type PowerUpCharges,
 } from '@/components/arena/PowerUpDock';
 import { DiagnosticDrawer } from '@/components/arena/DiagnosticDrawer';
+import { VictoryPetShowcase } from '@/components/pets/VictoryPetShowcase';
+import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
 import { InlineQuestionEditor } from '@/components/academic/InlineQuestionEditor';
 import { PdfSourceDrawer } from '@/components/academic/PdfSourceDrawer';
 import { DocumentChapterPicker } from '@/components/lobby/DocumentChapterPicker';
@@ -286,7 +288,8 @@ function BossBattleContent() {
           .equals('singleton')
           .modify((stats) => {
             stats.bossesDefeated += 1;
-            stats.totalXp += 150;
+            stats.totalXp += 375;
+            stats.spendableXp = getEffectiveSpendableXp(stats) + 375;
             stats.updatedAt = Date.now();
           });
         void confetti({
@@ -638,9 +641,11 @@ function BossBattleContent() {
         </h1>
         <p className="text-xs font-medium text-[#52525B]">
           {isVictory
-            ? 'Thưởng thêm +150 XP hạ Boss! Dữ liệu thành thạo đã cập nhật lên Bản đồ Nhiệt.'
+            ? 'Thưởng thêm +375 XP (x2.5 Hạ Boss)! Dữ liệu thành thạo đã cập nhật lên Bản đồ Nhiệt.'
             : 'Các câu bạn làm sai đã được lưu tự động vào Kho Lỗi Sai để ôn tập lại.'}
         </p>
+
+        {isVictory ? <VictoryPetShowcase /> : null}
 
         <div className="grid grid-cols-3 gap-3">
           <div className="rounded-2xl border-2 border-[#18181B] bg-[#ECFDF5] p-3">

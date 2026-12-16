@@ -1,5 +1,9 @@
 import { db, ensureUserStats, getTodayIsoDate } from '@/lib/db/dexie';
 import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
+import {
+  calculateBalancedXpGain,
+  getEffectiveSpendableXp,
+} from '@/lib/engine/petEconomy';
 import { createId } from '@/lib/utils/id';
 import type {
   ArenaMode,
@@ -130,10 +134,24 @@ export async function recordAttemptAndUpdateStats(params: {
     'rw',
     [db.attempts, db.topics, db.mistakes, db.userStats],
     async () => {
+      const [priorQuestionAttempts, existingMistake, topicBeforeUpdate] =
+        await Promise.all([
+          db.attempts.where('questionId').equals(question.id).toArray(),
+          db.mistakes.where('questionId').equals(question.id).first(),
+          db.topics.get(question.topicId),
+        ]);
+
+      const priorCorrectCount = priorQuestionAttempts.filter(
+        (a) => a.isCorrect
+      ).length;
+      const isMistakeOrSrs = Boolean(
+        existingMistake && existingMistake.status !== 'cleared'
+      );
+
       await db.attempts.put(attempt);
 
       // 1. Cập nhật độ thành thạo & tốc độ phản xạ của Topic
-      const topic = await db.topics.get(question.topicId);
+      const topic = topicBeforeUpdate;
       if (topic) {
         const recentAttempts = await db.attempts
           .where('topicId')
@@ -177,7 +195,7 @@ export async function recordAttemptAndUpdateStats(params: {
         });
       }
 
-      // 2. Cập nhật UserStats (XP, Best Combo, Daily Streak)
+      // 2. Cập nhật UserStats (Total XP, Spendable XP chống farm, Best Combo, Daily Streak)
       const stats = await db.userStats.get('singleton');
       if (stats) {
         const today = getTodayIsoDate();
@@ -186,9 +204,20 @@ export async function recordAttemptAndUpdateStats(params: {
           stats.currentDailyStreak,
           today
         );
+        const { xpEarned } = calculateBalancedXpGain({
+          rawPoints: Math.max(0, pointsEarned),
+          mode,
+          isMistakeOrSrs,
+          recentCorrectCountForQuestion: priorCorrectCount,
+          topicMasteryScore: topic?.masteryScore ?? 0,
+        });
+        const currentSpendable = getEffectiveSpendableXp(stats);
 
         await db.userStats.update('singleton', {
-          totalXp: Math.max(0, stats.totalXp + Math.max(0, pointsEarned)),
+          totalXp: Math.max(0, stats.totalXp + xpEarned),
+          spendableXp: Math.max(0, currentSpendable + xpEarned),
+          ownedPetIds: stats.ownedPetIds ?? [],
+          equippedPetId: stats.equippedPetId ?? null,
           bestCombo: Math.max(stats.bestCombo, comboAfterAnswer),
           currentDailyStreak: nextDailyStreak,
           lastStudyDate: today,
@@ -198,10 +227,6 @@ export async function recordAttemptAndUpdateStats(params: {
       }
 
       // 3. Cập nhật Kho Lỗi Sai (Mistake Vault) & SRS theo thời gian phản xạ
-      const existingMistake = await db.mistakes
-        .where('questionId')
-        .equals(question.id)
-        .first();
 
       if (!isCorrect) {
         const nextRecord: MistakeRecord = {

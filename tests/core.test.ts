@@ -28,6 +28,15 @@ import { arenaBackupSchema } from '@/lib/db/backup';
 import { buildGenerationOrderPrompt } from '@/lib/ai/generationOrder';
 import { uint8ArrayToBase64 } from '@/lib/ai/pdfChunker';
 import {
+  getNextUnownedPetGoal,
+  getPetById,
+  PET_CATALOG,
+} from '@/data/pets';
+import {
+  calculateBalancedXpGain,
+  getEffectiveSpendableXp,
+} from '@/lib/engine/petEconomy';
+import {
   parsePrebuiltQuestionsInput,
   SAMPLE_PREBUILT_JSON,
 } from '@/lib/import/prebuiltQuestionParser';
@@ -488,5 +497,74 @@ test('Markdown text short_answer avoids Number("") === 0 bug and uint8ArrayToBas
   assert.equal(
     Buffer.from(encoded, 'base64').toString('utf8'),
     'ExamForge Arena SI 2026'
+  );
+});
+
+test('PET_CATALOG & petEconomy enforce 4 rarity tiers, anti-farm dampening, and safe spendableXp migration', () => {
+  assert.equal(PET_CATALOG.length, 10);
+  const rarities = new Set(PET_CATALOG.map((p) => p.rarity));
+  assert.deepEqual(
+    Array.from(rarities).sort(),
+    ['common', 'epic', 'legendary', 'rare']
+  );
+  assert.ok(PET_CATALOG.every((p) => p.image.startsWith('/pets/') && p.image.endsWith('.webp')));
+  assert.equal(getPetById('09-celestial-dragon')?.price, 8000);
+
+  // Legacy userStats without spendableXp safely migrates from totalXp
+  assert.equal(getEffectiveSpendableXp({ totalXp: 1450 }), 1450);
+  assert.equal(
+    getEffectiveSpendableXp({ totalXp: 1450, spendableXp: 950 }),
+    950
+  );
+
+  // Balanced XP economy: Boss x2.5, SRS/Redemption x2, repeat farm dampened
+  assert.equal(
+    calculateBalancedXpGain({
+      rawPoints: 100,
+      mode: 'boss',
+      isMistakeOrSrs: false,
+      recentCorrectCountForQuestion: 2,
+      topicMasteryScore: 90,
+    }).xpEarned,
+    250
+  );
+  assert.equal(
+    calculateBalancedXpGain({
+      rawPoints: 100,
+      mode: 'redemption',
+      isMistakeOrSrs: true,
+      recentCorrectCountForQuestion: 1,
+      topicMasteryScore: 60,
+    }).xpEarned,
+    200
+  );
+  assert.equal(
+    calculateBalancedXpGain({
+      rawPoints: 100,
+      mode: 'standard',
+      isMistakeOrSrs: false,
+      recentCorrectCountForQuestion: 2,
+      topicMasteryScore: 70,
+    }).xpEarned,
+    50
+  );
+  assert.equal(
+    calculateBalancedXpGain({
+      rawPoints: 100,
+      mode: 'standard',
+      isMistakeOrSrs: false,
+      recentCorrectCountForQuestion: 3,
+      topicMasteryScore: 95,
+    }).xpEarned,
+    20
+  );
+
+  // Next unowned pet goal
+  const goal = getNextUnownedPetGoal(['01-capybara'], 350);
+  assert.equal(goal?.nextPet.id, '02-tabby-cat');
+  assert.equal(goal?.missingXp, 50);
+  assert.equal(
+    getNextUnownedPetGoal(PET_CATALOG.map((p) => p.id), 5000),
+    null
   );
 });
