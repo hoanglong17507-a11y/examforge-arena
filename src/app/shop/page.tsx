@@ -8,6 +8,7 @@ import {
   Check,
   Flame,
   Lock,
+  Search,
   ShoppingBag,
   Sparkles,
   Swords,
@@ -61,6 +62,8 @@ export default function PetShopPage() {
 
   const [activeTab, setActiveTab] = useState<'shop' | 'bag'>('shop');
   const [rarityFilter, setRarityFilter] = useState<'all' | PetRarity>('all');
+  const [petSearch, setPetSearch] = useState('');
+  const [onlyAffordable, setOnlyAffordable] = useState(false);
   const [selectedPetId, setSelectedPetId] = useState<string>(PET_CATALOG[0].id);
   const [lineIdx, setLineIdx] = useState(0);
   const [previewCelebrating, setPreviewCelebrating] = useState(false);
@@ -89,13 +92,30 @@ export default function PetShopPage() {
   const equippedPetId = userStats?.equippedPetId ?? null;
 
   const displayedPets = useMemo(() => {
+    const q = petSearch.trim().toLowerCase();
     const base =
       activeTab === 'bag'
         ? PET_CATALOG.filter((p) => ownedSet.has(p.id))
         : PET_CATALOG;
-    if (rarityFilter === 'all') return base;
-    return base.filter((p) => p.rarity === rarityFilter);
-  }, [activeTab, ownedSet, rarityFilter]);
+    return base.filter((p) => {
+      if (rarityFilter !== 'all' && p.rarity !== rarityFilter) return false;
+      if (
+        activeTab === 'shop' &&
+        onlyAffordable &&
+        (ownedSet.has(p.id) || spendableXp < p.price)
+      ) {
+        return false;
+      }
+      if (
+        q &&
+        !p.name.toLowerCase().includes(q) &&
+        !p.tagline.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [activeTab, ownedSet, rarityFilter, onlyAffordable, spendableXp, petSearch]);
 
   const activePet = useMemo(() => {
     return (
@@ -109,7 +129,10 @@ export default function PetShopPage() {
   const isActiveOwned = ownedSet.has(activePet.id);
   const isActiveEquipped = equippedPetId === activePet.id;
   const canAffordActive = spendableXp >= activePet.price;
-  const nextGoal = getNextUnownedPetGoal(ownedIds, spendableXp);
+  const nextGoal = useMemo(
+    () => getNextUnownedPetGoal(ownedIds, spendableXp),
+    [ownedIds, spendableXp]
+  );
 
   const handleBuy = async () => {
     if (busyAction || isActiveOwned) return;
@@ -233,7 +256,7 @@ export default function PetShopPage() {
         {/* Large Showcase Card */}
         <section
           ref={showcaseRef}
-          className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#0F172A] p-5 text-white shadow-tactile-lg lg:sticky lg:top-20 lg:col-span-5 lg:self-start"
+          className="scroll-mt-16 flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#0F172A] p-5 text-white shadow-tactile-lg lg:sticky lg:top-20 lg:col-span-5 lg:self-start"
         >
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
@@ -421,48 +444,107 @@ export default function PetShopPage() {
             </Link>
           </div>
 
-          {/* Rarity Filter Chips */}
-          <div className="flex flex-wrap gap-1.5">
-            {RARITY_FILTERS.map((f) => {
-              const active = rarityFilter === f.id;
-              return (
+          {/* Search + Affordable + Rarity Filter Chips */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[180px] flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#52525B]" />
+                <input
+                  type="text"
+                  value={petSearch}
+                  onChange={(e) => setPetSearch(e.target.value)}
+                  placeholder="Tìm tên pet hoặc rồng..."
+                  data-testid="pet-search-input"
+                  className="w-full rounded-xl border-2 border-[#18181B] bg-[#FFFDF7] py-1.5 pl-8 pr-3 text-xs font-semibold text-[#18181B] placeholder-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                />
+              </div>
+
+              {activeTab === 'shop' ? (
                 <button
-                  key={f.id}
                   type="button"
                   onClick={() => {
                     soundEngine.playClick();
-                    setRarityFilter(f.id);
+                    setOnlyAffordable((prev) => !prev);
                   }}
-                  className={`rounded-xl border-2 px-3 py-1 text-[11px] font-black transition ${
-                    active
-                      ? 'border-[#18181B] bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm'
+                  data-testid="pet-affordable-filter"
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-xl border-2 px-3 py-1.5 text-[11px] font-black transition ${
+                    onlyAffordable
+                      ? 'border-[#18181B] bg-[#10B981] text-[#18181B] shadow-tactile-sm'
                       : 'border-[#D4D4D8] bg-[#FFFDF7] text-[#52525B] hover:border-[#18181B]'
                   }`}
                 >
-                  {f.label}
+                  <Flame className="h-3.5 w-3.5 text-[#EA580C]" />
+                  Đủ XP mua ngay
                 </button>
-              );
-            })}
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {RARITY_FILTERS.map((f) => {
+                const active = rarityFilter === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setRarityFilter(f.id);
+                    }}
+                    className={`rounded-xl border-2 px-3 py-1 text-[11px] font-black transition ${
+                      active
+                        ? 'border-[#18181B] bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm'
+                        : 'border-[#D4D4D8] bg-[#FFFDF7] text-[#52525B] hover:border-[#18181B]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Grid */}
           {displayedPets.length === 0 ? (
-            <div className="rounded-2xl border-2 border-dashed border-[#D4D4D8] bg-[#FFFDF7] p-8 text-center">
-              <p className="text-sm font-black text-[#18181B]">
-                Túi đồ đang trống
-              </p>
-              <p className="mt-1 text-xs font-medium text-[#52525B]">
-                Chuyển sang tab Cửa Hàng để rước người bạn đồng hành đầu tiên
-                bằng XP!
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveTab('shop')}
-                className="mt-3 rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2 text-xs font-black text-white shadow-tactile-sm"
-              >
-                Mở Cửa Hàng
-              </button>
-            </div>
+            activeTab === 'bag' && ownedIds.length === 0 ? (
+              <div className="rounded-2xl border-2 border-dashed border-[#D4D4D8] bg-[#FFFDF7] p-8 text-center">
+                <p className="text-sm font-black text-[#18181B]">
+                  Túi đồ đang trống
+                </p>
+                <p className="mt-1 text-xs font-medium text-[#52525B]">
+                  Chuyển sang tab Cửa Hàng để rước người bạn đồng hành đầu tiên
+                  bằng XP!
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('shop')}
+                  className="mt-3 rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2 text-xs font-black text-white shadow-tactile-sm"
+                >
+                  Mở Cửa Hàng
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-2xl border-2 border-dashed border-[#D4D4D8] bg-[#FFFDF7] p-8 text-center">
+                <p className="text-sm font-black text-[#18181B]">
+                  Không tìm thấy pet phù hợp
+                </p>
+                <p className="mt-1 text-xs font-medium text-[#52525B]">
+                  Thử bỏ lọc Đủ XP hoặc đổi từ khóa tìm kiếm để xem toàn bộ 23
+                  linh vật.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setRarityFilter('all');
+                    setPetSearch('');
+                    setOnlyAffordable(false);
+                  }}
+                  className="mt-3 rounded-xl border-2 border-[#18181B] bg-[#FFBE0B] px-4 py-2 text-xs font-black text-[#18181B] shadow-tactile-sm"
+                >
+                  Xóa bộ lọc
+                </button>
+              </div>
+            )
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {displayedPets.map((pet) => {
@@ -490,7 +572,7 @@ export default function PetShopPage() {
                       ) {
                         showcaseRef.current?.scrollIntoView({
                           behavior: 'smooth',
-                          block: 'nearest',
+                          block: 'start',
                         });
                       }
                     }}
@@ -503,16 +585,16 @@ export default function PetShopPage() {
                   >
                     <div className="flex w-full items-center justify-between gap-1">
                       <span
-                        className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black uppercase ${meta.badgeClass}`}
+                        className={`shrink-0 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[9px] font-black uppercase ${meta.badgeClass}`}
                       >
                         {meta.label}
                       </span>
                       {isEquipped ? (
-                        <span className="rounded-md bg-[#FFBE0B] px-1.5 py-0.5 text-[9px] font-black text-[#18181B]">
+                        <span className="shrink-0 whitespace-nowrap rounded-md bg-[#FFBE0B] px-1.5 py-0.5 text-[9px] font-black text-[#18181B]">
                           Đang đeo
                         </span>
                       ) : isOwned ? (
-                        <span className="rounded-md bg-[#10B981] px-1.5 py-0.5 text-[9px] font-black text-[#18181B]">
+                        <span className="shrink-0 whitespace-nowrap rounded-md bg-[#10B981] px-1.5 py-0.5 text-[9px] font-black text-[#18181B]">
                           Đã có
                         </span>
                       ) : null}
@@ -530,7 +612,7 @@ export default function PetShopPage() {
                       />
                     </div>
 
-                    <div className="line-clamp-1 text-xs font-black">
+                    <div className="line-clamp-2 min-h-[2rem] text-xs font-black leading-tight">
                       {pet.name}
                     </div>
                     <div

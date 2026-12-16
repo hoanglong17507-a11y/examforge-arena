@@ -57,7 +57,7 @@ export function DashboardPetWidget({ userStats }: DashboardPetWidgetProps) {
                 ? 'Mở Túi Đồ để trang bị pet lên Dashboard & ăn mừng chiến thắng.'
                 : nextGoal
                   ? nextGoal.missingXp === 0
-                    ? `Đã đủ ${nextGoal.nextPet.price} XP để rước ${nextGoal.nextPet.name}!`
+                    ? `Đã đủ ${nextGoal.nextPet.price.toLocaleString('vi-VN')} XP để rước ${nextGoal.nextPet.name}!`
                     : `Còn thiếu ${nextGoal.missingXp.toLocaleString('vi-VN')} XP để rước ${nextGoal.nextPet.name}.`
                   : 'Ghé Cửa Hàng để mở khóa thú cưng 4 bậc!'}
             </p>

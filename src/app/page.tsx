@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -108,12 +108,19 @@ export default function DashboardPage() {
     undefined
   );
 
+  const [mounted, setMounted] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [customBrokenLatex, setCustomBrokenLatex] = useState(
     STRESS_TEST_BROKEN_LATEX
   );
 
-  const daysUntilExam = getDaysUntilExam(userStats?.examDate);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const daysUntilExam = mounted
+    ? getDaysUntilExam(userStats?.examDate)
+    : null;
   const srsRescueQueue = useMemo(
     () => buildSrsRescueQueue(questions, attempts, mistakes, topics, 10),
     [questions, attempts, mistakes, topics]
@@ -194,21 +201,21 @@ export default function DashboardPage() {
             </Link>
             <Link
               href="/lobby"
-              className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+              className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
             >
               <Swords className="h-4 w-4" />
               Vào Sảnh Đấu
             </Link>
             <Link
               href="/lobby?focus=sudden_death"
-              className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFBE0B] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+              className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#FFBE0B] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
             >
               <Zap className="h-4 w-4" />
               Sinh Tồn 90s
             </Link>
             <Link
               href="/boss"
-              className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#F43F5E] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+              className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#F43F5E] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
             >
               <Skull className="h-4 w-4" />
               Đấu Trùm
@@ -293,7 +300,7 @@ export default function DashboardPage() {
             data-testid="stat-xp"
             className="mt-1.5 font-mono text-2xl font-black text-[#18181B]"
           >
-            {userStats?.totalXp ?? 0}
+            {(userStats?.totalXp ?? 0).toLocaleString('vi-VN')}
             <span className="ml-1.5 text-xs font-bold text-[#854D0E]">
               ({userStats?.bossesDefeated ?? 0}💀)
             </span>

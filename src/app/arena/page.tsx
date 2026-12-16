@@ -9,6 +9,7 @@ import React, {
   useState,
 } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import { createId } from '@/lib/utils/id';
@@ -43,12 +44,33 @@ import {
   ComboFireHud,
   type TimeDeltaPopup,
 } from '@/components/arena/ComboFireHud';
-import { DiagnosticDrawer } from '@/components/arena/DiagnosticDrawer';
 import { VictoryPetShowcase } from '@/components/pets/VictoryPetShowcase';
 import { PowerUpDock, type PowerUpCharges } from '@/components/arena/PowerUpDock';
 import { QuizCard } from '@/components/arena/QuizCard';
-import { InlineQuestionEditor } from '@/components/academic/InlineQuestionEditor';
-import { PdfSourceDrawer } from '@/components/academic/PdfSourceDrawer';
+
+const DiagnosticDrawer = dynamic(
+  () =>
+    import('@/components/arena/DiagnosticDrawer').then(
+      (m) => m.DiagnosticDrawer
+    ),
+  { ssr: false }
+);
+
+const InlineQuestionEditor = dynamic(
+  () =>
+    import('@/components/academic/InlineQuestionEditor').then(
+      (m) => m.InlineQuestionEditor
+    ),
+  { ssr: false }
+);
+
+const PdfSourceDrawer = dynamic(
+  () =>
+    import('@/components/academic/PdfSourceDrawer').then(
+      (m) => m.PdfSourceDrawer
+    ),
+  { ssr: false }
+);
 import type {
   ArenaMode,
   MistakeRecord,
@@ -100,6 +122,7 @@ function ArenaContent() {
 
   const [sessionId, setSessionId] = useState('');
   const [sessionStartedAt, setSessionStartedAt] = useState(0);
+  const [sessionDurationMs, setSessionDurationMs] = useState(1000);
   const [deckIds, setDeckIds] = useState<string[] | null>(null);
   const [launchConfig, setLaunchConfig] = useState<ArenaLaunchConfig | null>(
     null
@@ -122,6 +145,7 @@ function ArenaContent() {
   const [lastPoints, setLastPoints] = useState(0);
   const [lastXpBadge, setLastXpBadge] = useState<string | null>(null);
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
+  const [hasOpenedDiagnostic, setHasOpenedDiagnostic] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isSourceOpen, setIsSourceOpen] = useState(false);
 
@@ -233,6 +257,7 @@ function ArenaContent() {
     timeoutHandledRef.current = false;
     setSessionId(createId('sess'));
     setSessionStartedAt(Date.now());
+    setSessionDurationMs(1000);
     setDeckIds(pool.map((q) => q.id));
     setCurrentIndex(0);
     setSelectedIds([]);
@@ -244,6 +269,7 @@ function ArenaContent() {
     setLastPoints(0);
     setLastXpBadge(null);
     setIsDiagnosticOpen(false);
+    setHasOpenedDiagnostic(false);
     setIsEditorOpen(false);
     setIsSourceOpen(false);
     setScore(0);
@@ -307,6 +333,7 @@ function ArenaContent() {
       setSessionFinished(true);
 
       const durationMs = Math.max(1000, Date.now() - sessionStartedAt);
+      setSessionDurationMs(durationMs);
       const record: StudySessionRecord = {
         id: sessionId,
         mode: launchConfig.mode,
@@ -450,6 +477,7 @@ function ArenaContent() {
             advanceQuestionRef.current();
           }, 800);
         } else {
+          setHasOpenedDiagnostic(true);
           setIsDiagnosticOpen(true);
           if (launchConfig.mode === 'sudden_death') {
             setSecondsLeft((prev) =>
@@ -587,6 +615,7 @@ function ArenaContent() {
     setLastPoints(0);
     setLastXpBadge(null);
     setIsDiagnosticOpen(false);
+    setHasOpenedDiagnostic(false);
     setIsSourceOpen(false);
     setIsFrozen(false);
     timeoutHandledRef.current = false;
@@ -629,6 +658,7 @@ function ArenaContent() {
     timeoutHandledRef.current = false;
     setSessionId(createId('sess'));
     setSessionStartedAt(Date.now());
+    setSessionDurationMs(1000);
     setDeckIds(pool.map((q) => q.id));
     setCurrentIndex(0);
     setSelectedIds([]);
@@ -640,6 +670,7 @@ function ArenaContent() {
     setLastPoints(0);
     setLastXpBadge(null);
     setIsDiagnosticOpen(false);
+    setHasOpenedDiagnostic(false);
     setScore(0);
     setCombo(0);
     setMaxCombo(0);
@@ -735,6 +766,7 @@ function ArenaContent() {
     timeoutHandledRef.current = false;
     setSessionId(createId('sess'));
     setSessionStartedAt(Date.now());
+    setSessionDurationMs(1000);
     setLaunchConfig(nextConfig);
     setDeckIds(missedQuestionIds);
     setCurrentIndex(0);
@@ -747,6 +779,7 @@ function ArenaContent() {
     setLastPoints(0);
     setLastXpBadge(null);
     setIsDiagnosticOpen(false);
+    setHasOpenedDiagnostic(false);
     setScore(0);
     setCombo(0);
     setMaxCombo(0);
@@ -798,7 +831,7 @@ function ArenaContent() {
   if (sessionFinished) {
     const accuracy =
       answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
-    const elapsedMinutes = Math.max(0.1, (Date.now() - sessionStartedAt) / 60000);
+    const elapsedMinutes = Math.max(0.1, sessionDurationMs / 60000);
     const speedPerMin = Math.round((answeredCount / elapsedMinutes) * 10) / 10;
     const isBlitzSummary = launchConfig?.mode === 'blitz';
     const displayHighScore = Math.max(previousBlitzHighScore, score);
@@ -981,7 +1014,10 @@ function ArenaContent() {
             {!isDiagnosticOpen ? (
               <button
                 type="button"
-                onClick={() => setIsDiagnosticOpen(true)}
+                onClick={() => {
+                  setHasOpenedDiagnostic(true);
+                  setIsDiagnosticOpen(true);
+                }}
                 className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFE4E6] px-4 py-3 text-xs font-black text-[#BE123C] shadow-tactile-sm hover:bg-[#FECDD3] sm:w-auto"
               >
                 Phân tích &amp; Sửa lỗi
@@ -1004,7 +1040,7 @@ function ArenaContent() {
         ) : null}
       </div>
 
-      {currentQuestion ? (
+      {currentQuestion && (isDiagnosticOpen || hasOpenedDiagnostic) ? (
         <DiagnosticDrawer
           isOpen={isDiagnosticOpen}
           question={currentQuestion}
@@ -1019,13 +1055,15 @@ function ArenaContent() {
         />
       ) : null}
 
-      <InlineQuestionEditor
-        question={currentQuestion}
-        isOpen={isEditorOpen}
-        onClose={() => setIsEditorOpen(false)}
-      />
+      {isEditorOpen && currentQuestion ? (
+        <InlineQuestionEditor
+          question={currentQuestion}
+          isOpen={isEditorOpen}
+          onClose={() => setIsEditorOpen(false)}
+        />
+      ) : null}
 
-      {currentQuestion ? (
+      {isSourceOpen && currentQuestion ? (
         <PdfSourceDrawer
           isOpen={isSourceOpen}
           documentId={currentQuestion.documentId}

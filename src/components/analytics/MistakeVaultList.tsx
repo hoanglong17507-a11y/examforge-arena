@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import {
@@ -14,11 +15,34 @@ import {
 } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
-import { InlineQuestionEditor } from '@/components/academic/InlineQuestionEditor';
-import { PdfSourceDrawer } from '@/components/academic/PdfSourceDrawer';
 import { saveArenaLaunchConfig } from '@/lib/engine/sessionConfig';
 import { soundEngine } from '@/lib/audio/soundEngine';
-import type { MistakeStatus, QuestionRecord } from '@/types/arena';
+import type { MistakeStatus, QuestionRecord, QuestionType } from '@/types/arena';
+
+const InlineQuestionEditor = dynamic(
+  () =>
+    import('@/components/academic/InlineQuestionEditor').then(
+      (m) => m.InlineQuestionEditor
+    ),
+  { ssr: false }
+);
+
+const PdfSourceDrawer = dynamic(
+  () =>
+    import('@/components/academic/PdfSourceDrawer').then(
+      (m) => m.PdfSourceDrawer
+    ),
+  { ssr: false }
+);
+
+const PAGE_SIZE = 20;
+
+const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
+  single_choice: '1 đáp án',
+  multi_choice: 'Nhiều đáp án',
+  short_answer: 'Điền kết quả',
+  spot_the_error: 'Tìm bước sai',
+};
 
 const STATUS_META: Record<
   MistakeStatus,
@@ -56,12 +80,18 @@ export function MistakeVaultList() {
   const [topicFilter, setTopicFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<MistakeStatus | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [editingQuestion, setEditingQuestion] = useState<QuestionRecord | null>(
     null
   );
   const [sourcePreview, setSourcePreview] = useState<QuestionRecord | null>(
     null
   );
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [activeTab, topicFilter, statusFilter, deferredSearch]);
 
   const topicById = useMemo(
     () => new Map(topics.map((t) => [t.id, t])),
@@ -81,7 +111,7 @@ export function MistakeVaultList() {
   );
 
   const filteredMistakes = useMemo(() => {
-    const qLower = searchQuery.trim().toLowerCase();
+    const qLower = deferredSearch.trim().toLowerCase();
     return mistakes.filter((m) => {
       const question = questionById.get(m.questionId);
       if (!question) return false;
@@ -93,10 +123,10 @@ export function MistakeVaultList() {
         question.trapCategory.toLowerCase().includes(qLower);
       return topicOk && statusOk && searchOk;
     });
-  }, [mistakes, questionById, topicFilter, statusFilter, searchQuery]);
+  }, [mistakes, questionById, topicFilter, statusFilter, deferredSearch]);
 
   const filteredBank = useMemo(() => {
-    const qLower = searchQuery.trim().toLowerCase();
+    const qLower = deferredSearch.trim().toLowerCase();
     return questions.filter((q) => {
       const topicOk = topicFilter === 'all' || q.topicId === topicFilter;
       const searchOk =
@@ -105,7 +135,17 @@ export function MistakeVaultList() {
         q.trapCategory.toLowerCase().includes(qLower);
       return topicOk && searchOk;
     });
-  }, [questions, topicFilter, searchQuery]);
+  }, [questions, topicFilter, deferredSearch]);
+
+  const visibleMistakes = useMemo(
+    () => filteredMistakes.slice(0, visibleCount),
+    [filteredMistakes, visibleCount]
+  );
+
+  const visibleBank = useMemo(
+    () => filteredBank.slice(0, visibleCount),
+    [filteredBank, visibleCount]
+  );
 
   const handleLaunchRedemption = () => {
     if (activeMistakeQuestionIds.length === 0) return;
@@ -246,7 +286,7 @@ export function MistakeVaultList() {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredMistakes.map((m) => {
+              {visibleMistakes.map((m) => {
                 const question = questionById.get(m.questionId);
                 if (!question) return null;
                 const topic = topicById.get(m.topicId);
@@ -306,25 +346,52 @@ export function MistakeVaultList() {
                   </div>
                 );
               })}
+
+              {filteredMistakes.length > visibleCount ? (
+                <div className="pt-1 text-center">
+                  <button
+                    type="button"
+                    data-testid="vault-load-more-mistakes"
+                    onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                    className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-5 py-2.5 text-xs font-black text-[#18181B] shadow-tactile-sm transition hover:bg-[#FEF3C7]"
+                  >
+                    Xem thêm{' '}
+                    {Math.min(
+                      PAGE_SIZE,
+                      filteredMistakes.length - visibleCount
+                    )}{' '}
+                    câu nữa (Đang hiển thị {visibleMistakes.length} /{' '}
+                    {filteredMistakes.length})
+                  </button>
+                </div>
+              ) : null}
             </div>
           )
+        ) : /* Tab 2: Question Bank */
+        filteredBank.length === 0 ? (
+          <div className="rounded-2xl border-2 border-dashed border-[#D4D4D8] bg-[#FFFDF7] p-8 text-center text-sm font-semibold text-[#52525B]">
+            Không tìm thấy câu hỏi nào trong Ngân hàng khớp bộ lọc hiện tại.
+          </div>
         ) : (
-          /* Tab 2: Question Bank */
           <div className="space-y-3">
-            {filteredBank.map((q) => {
+            {visibleBank.map((q) => {
               const topic = topicById.get(q.topicId);
               return (
                 <div
                   key={q.id}
+                  data-testid={`bank-card-${q.id}`}
                   className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4 shadow-tactile-sm"
                 >
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-lg border border-[#18181B] bg-[#EFF6FF] px-2 py-0.5 font-mono text-[11px] font-black text-[#1D4ED8]">
+                      <span
+                        title={q.id}
+                        className="max-w-[130px] truncate rounded-lg border border-[#18181B] bg-[#EFF6FF] px-2 py-0.5 font-mono text-[11px] font-black text-[#1D4ED8]"
+                      >
                         {q.id}
                       </span>
                       <span className="rounded-lg border border-[#18181B] bg-white px-2 py-0.5 text-[11px] font-extrabold text-[#18181B]">
-                        {q.type} · Mức {q.difficulty}
+                        {QUESTION_TYPE_LABEL[q.type]} · Mức {q.difficulty}
                       </span>
                       {topic ? (
                         <span className="text-[11px] font-semibold text-[#52525B]">
@@ -359,15 +426,32 @@ export function MistakeVaultList() {
                 </div>
               );
             })}
+
+            {filteredBank.length > visibleCount ? (
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  data-testid="vault-load-more-bank"
+                  onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                  className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-5 py-2.5 text-xs font-black text-[#18181B] shadow-tactile-sm transition hover:bg-[#EFF6FF]"
+                >
+                  Xem thêm{' '}
+                  {Math.min(PAGE_SIZE, filteredBank.length - visibleCount)} câu
+                  nữa (Đang hiển thị {visibleBank.length} / {filteredBank.length})
+                </button>
+              </div>
+            ) : null}
           </div>
         )}
       </section>
 
-      <InlineQuestionEditor
-        question={editingQuestion}
-        isOpen={Boolean(editingQuestion)}
-        onClose={() => setEditingQuestion(null)}
-      />
+      {editingQuestion ? (
+        <InlineQuestionEditor
+          question={editingQuestion}
+          isOpen={Boolean(editingQuestion)}
+          onClose={() => setEditingQuestion(null)}
+        />
+      ) : null}
 
       {sourcePreview ? (
         <PdfSourceDrawer

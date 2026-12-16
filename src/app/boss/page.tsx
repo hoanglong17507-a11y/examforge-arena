@@ -9,6 +9,7 @@ import React, {
   useState,
 } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import { createId } from '@/lib/utils/id';
@@ -48,16 +49,37 @@ import {
   PowerUpDock,
   type PowerUpCharges,
 } from '@/components/arena/PowerUpDock';
-import { DiagnosticDrawer } from '@/components/arena/DiagnosticDrawer';
 import { VictoryPetShowcase } from '@/components/pets/VictoryPetShowcase';
 import {
   formatXpRewardBadge,
   getEffectiveSpendableXp,
 } from '@/lib/engine/petEconomy';
-import { InlineQuestionEditor } from '@/components/academic/InlineQuestionEditor';
-import { PdfSourceDrawer } from '@/components/academic/PdfSourceDrawer';
 import { DocumentChapterPicker } from '@/components/lobby/DocumentChapterPicker';
 import { QuestionFormatSelector } from '@/components/lobby/QuestionFormatSelector';
+
+const DiagnosticDrawer = dynamic(
+  () =>
+    import('@/components/arena/DiagnosticDrawer').then(
+      (m) => m.DiagnosticDrawer
+    ),
+  { ssr: false }
+);
+
+const InlineQuestionEditor = dynamic(
+  () =>
+    import('@/components/academic/InlineQuestionEditor').then(
+      (m) => m.InlineQuestionEditor
+    ),
+  { ssr: false }
+);
+
+const PdfSourceDrawer = dynamic(
+  () =>
+    import('@/components/academic/PdfSourceDrawer').then(
+      (m) => m.PdfSourceDrawer
+    ),
+  { ssr: false }
+);
 import type {
   DifficultyTier,
   OptionId,
@@ -143,6 +165,7 @@ function BossBattleContent() {
   const [lastPoints, setLastPoints] = useState(0);
   const [lastXpBadge, setLastXpBadge] = useState<string | null>(null);
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
+  const [hasOpenedDiagnostic, setHasOpenedDiagnostic] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isSourceOpen, setIsSourceOpen] = useState(false);
 
@@ -154,6 +177,7 @@ function BossBattleContent() {
 
   const questionStartRef = useRef<number>(0);
   const victoryTimerRef = useRef<number | null>(null);
+  const bossSessionSavedRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -231,6 +255,7 @@ function BossBattleContent() {
       window.clearTimeout(victoryTimerRef.current);
       victoryTimerRef.current = null;
     }
+    bossSessionSavedRef.current = false;
     soundEngine.playPowerUp();
     const ordered = interleaveBossQuestions(bossPool);
     const computedMaxHp = Math.min(900, Math.max(420, ordered.length * 95));
@@ -254,6 +279,7 @@ function BossBattleContent() {
     setLastPoints(0);
     setLastXpBadge(null);
     setIsDiagnosticOpen(false);
+    setHasOpenedDiagnostic(false);
     setCombo(0);
     setMaxCombo(0);
     setScore(0);
@@ -271,6 +297,13 @@ function BossBattleContent() {
       finalMaxCombo: number,
       finalScore: number
     ) => {
+      if (bossSessionSavedRef.current) return;
+      bossSessionSavedRef.current = true;
+      if (victoryTimerRef.current !== null) {
+        window.clearTimeout(victoryTimerRef.current);
+        victoryTimerRef.current = null;
+      }
+
       const record: StudySessionRecord = {
         id: sessionId,
         mode: 'boss',
@@ -393,6 +426,7 @@ function BossBattleContent() {
         soundEngine.playWrong();
         const nextShields = Math.max(0, shields - 1);
         setShields(nextShields);
+        setHasOpenedDiagnostic(true);
         setIsDiagnosticOpen(true);
       }
     },
@@ -454,7 +488,7 @@ function BossBattleContent() {
         correctCount,
         answeredCount,
         maxCombo,
-        score
+        score + 150
       );
       return;
     }
@@ -469,6 +503,7 @@ function BossBattleContent() {
     setLastPoints(0);
     setLastXpBadge(null);
     setIsDiagnosticOpen(false);
+    setHasOpenedDiagnostic(false);
     setIsSourceOpen(false);
     questionStartRef.current = Date.now();
   }, [
@@ -774,25 +809,39 @@ function BossBattleContent() {
         </div>
 
         {submitted ? (
-          <button
-            type="button"
-            onClick={handleNext}
-            data-testid="boss-next-btn"
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-6 py-3 text-sm font-black text-white shadow-tactile transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:w-auto"
-          >
-            <span>
-              {shields <= 0
-                ? 'Hết Khiên — Xem Kết Quả'
-                : bossHp <= 0
-                  ? 'Kết Liễu Boss'
-                  : 'Đòn Tiếp Theo (Enter)'}
-            </span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            {!isDiagnosticOpen && bossHp > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setHasOpenedDiagnostic(true);
+                  setIsDiagnosticOpen(true);
+                }}
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#FFE4E6] px-4 py-3 text-xs font-black text-[#BE123C] shadow-tactile-sm hover:bg-[#FECDD3] sm:w-auto"
+              >
+                Phân tích &amp; Lời giải
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={handleNext}
+              data-testid="boss-next-btn"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-6 py-3 text-sm font-black text-white shadow-tactile transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:w-auto"
+            >
+              <span>
+                {shields <= 0
+                  ? 'Hết Khiên — Xem Kết Quả'
+                  : bossHp <= 0
+                    ? 'Kết Liễu Boss'
+                    : 'Đòn Tiếp Theo (Enter)'}
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
         ) : null}
       </div>
 
-      {currentQuestion ? (
+      {currentQuestion && (isDiagnosticOpen || hasOpenedDiagnostic) ? (
         <DiagnosticDrawer
           isOpen={isDiagnosticOpen}
           question={currentQuestion}
@@ -807,13 +856,15 @@ function BossBattleContent() {
         />
       ) : null}
 
-      <InlineQuestionEditor
-        question={currentQuestion}
-        isOpen={isEditorOpen}
-        onClose={() => setIsEditorOpen(false)}
-      />
+      {isEditorOpen && currentQuestion ? (
+        <InlineQuestionEditor
+          question={currentQuestion}
+          isOpen={isEditorOpen}
+          onClose={() => setIsEditorOpen(false)}
+        />
+      ) : null}
 
-      {currentQuestion ? (
+      {isSourceOpen && currentQuestion ? (
         <PdfSourceDrawer
           isOpen={isSourceOpen}
           documentId={currentQuestion.documentId}

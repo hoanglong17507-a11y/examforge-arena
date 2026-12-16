@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import type { PluggableList } from 'unified';
 import { AlertCircle, Pencil } from 'lucide-react';
 import { MathErrorBoundary } from '@/components/academic/MathErrorBoundary';
 import {
@@ -20,7 +21,183 @@ interface AcademicMarkdownProps {
   tone?: 'dark' | 'light';
 }
 
-export function AcademicMarkdown({
+const REMARK_PLUGINS: PluggableList = [remarkGfm, remarkMath];
+
+const REHYPE_PLUGINS_LIGHT: PluggableList = [
+  [
+    rehypeKatex,
+    {
+      throwOnError: false,
+      strict: 'ignore',
+      errorColor: '#B45309',
+    },
+  ],
+];
+
+const REHYPE_PLUGINS_DARK: PluggableList = [
+  [
+    rehypeKatex,
+    {
+      throwOnError: false,
+      strict: 'ignore',
+      errorColor: '#FFBE0B',
+    },
+  ],
+];
+
+function createMarkdownComponents(isLight: boolean): Components {
+  return {
+    p: ({ children }) => (
+      <p className="mb-2.5 leading-relaxed last:mb-0">{children}</p>
+    ),
+    h1: ({ children }) => (
+      <h1
+        className={`mb-2 mt-3 text-lg font-bold ${
+          isLight ? 'text-zinc-950' : 'text-white'
+        }`}
+      >
+        {children}
+      </h1>
+    ),
+    h2: ({ children }) => (
+      <h2
+        className={`mb-2 mt-3 text-base font-bold ${
+          isLight ? 'text-zinc-950' : 'text-slate-100'
+        }`}
+      >
+        {children}
+      </h2>
+    ),
+    h3: ({ children }) => (
+      <h3
+        className={`mb-1.5 mt-2 text-sm font-semibold ${
+          isLight ? 'text-zinc-800' : 'text-sky-300'
+        }`}
+      >
+        {children}
+      </h3>
+    ),
+    ul: ({ children }) => (
+      <ul
+        className={`mb-2.5 list-disc space-y-1 pl-5 ${
+          isLight ? 'text-zinc-800' : 'text-slate-200'
+        }`}
+      >
+        {children}
+      </ul>
+    ),
+    ol: ({ children }) => (
+      <ol
+        className={`mb-2.5 list-decimal space-y-1 pl-5 ${
+          isLight ? 'text-zinc-800' : 'text-slate-200'
+        }`}
+      >
+        {children}
+      </ol>
+    ),
+    strong: ({ children }) => (
+      <strong
+        className={`font-semibold ${
+          isLight ? 'text-zinc-950' : 'text-white'
+        }`}
+      >
+        {children}
+      </strong>
+    ),
+    code: ({ children, className: codeClass }) => {
+      const isBlock = Boolean(codeClass);
+      if (isBlock) {
+        return (
+          <code
+            className={`font-mono text-xs ${
+              isLight ? 'text-zinc-900' : 'text-emerald-300'
+            }`}
+          >
+            {children}
+          </code>
+        );
+      }
+      return (
+        <code
+          className={`rounded px-1.5 py-0.5 font-mono text-[0.85em] ${
+            isLight
+              ? 'bg-zinc-200/80 text-zinc-900'
+              : 'bg-[#1C2742] text-sky-300'
+          }`}
+        >
+          {children}
+        </code>
+      );
+    },
+    pre: ({ children }) => (
+      <pre
+        className={`my-2.5 max-w-full overflow-x-auto rounded-xl border p-3 text-xs leading-relaxed ${
+          isLight
+            ? 'border-zinc-300 bg-zinc-100 text-zinc-900'
+            : 'border-slate-700/60 bg-[#0B1020]'
+        }`}
+      >
+        {children}
+      </pre>
+    ),
+    table: ({ children }) => (
+      <div
+        className={`my-3 max-w-full overflow-x-auto rounded-xl border ${
+          isLight ? 'border-zinc-300' : 'border-slate-700/70'
+        }`}
+      >
+        <table className="min-w-full border-collapse text-left text-xs">
+          {children}
+        </table>
+      </div>
+    ),
+    thead: ({ children }) => (
+      <thead
+        className={
+          isLight ? 'bg-zinc-100 text-zinc-900' : 'bg-[#1C2742] text-slate-200'
+        }
+      >
+        {children}
+      </thead>
+    ),
+    th: ({ children }) => (
+      <th
+        className={`border-b px-3 py-2 font-semibold ${
+          isLight ? 'border-zinc-300' : 'border-slate-700'
+        }`}
+      >
+        {children}
+      </th>
+    ),
+    td: ({ children }) => (
+      <td
+        className={`border-b px-3 py-2 ${
+          isLight
+            ? 'border-zinc-200 text-zinc-800'
+            : 'border-slate-800/80 text-slate-300'
+        }`}
+      >
+        {children}
+      </td>
+    ),
+    blockquote: ({ children }) => (
+      <blockquote
+        className={`my-2.5 border-l-2 px-3 py-2 ${
+          isLight
+            ? 'border-amber-700/60 bg-amber-50/70 text-zinc-800'
+            : 'border-sky-400/70 bg-sky-950/20 text-slate-200'
+        }`}
+      >
+        {children}
+      </blockquote>
+    ),
+  };
+}
+
+const MARKDOWN_COMPONENTS_LIGHT = createMarkdownComponents(true);
+const MARKDOWN_COMPONENTS_DARK = createMarkdownComponents(false);
+
+export const AcademicMarkdown = React.memo(function AcademicMarkdown({
   content,
   className = '',
   onQuickEdit,
@@ -49,165 +226,11 @@ export function AcademicMarkdown({
         } ${className}`}
       >
         <ReactMarkdown
-          remarkPlugins={[remarkGfm, remarkMath]}
-          rehypePlugins={[
-            [
-              rehypeKatex,
-              {
-                throwOnError: false,
-                strict: 'ignore',
-                errorColor: isLight ? '#B45309' : '#FFBE0B',
-              },
-            ],
-          ]}
-          components={{
-            p: ({ children }) => (
-              <p className="mb-2.5 leading-relaxed last:mb-0">{children}</p>
-            ),
-            h1: ({ children }) => (
-              <h1
-                className={`mb-2 mt-3 text-lg font-bold ${
-                  isLight ? 'text-zinc-950' : 'text-white'
-                }`}
-              >
-                {children}
-              </h1>
-            ),
-            h2: ({ children }) => (
-              <h2
-                className={`mb-2 mt-3 text-base font-bold ${
-                  isLight ? 'text-zinc-950' : 'text-slate-100'
-                }`}
-              >
-                {children}
-              </h2>
-            ),
-            h3: ({ children }) => (
-              <h3
-                className={`mb-1.5 mt-2 text-sm font-semibold ${
-                  isLight ? 'text-zinc-800' : 'text-sky-300'
-                }`}
-              >
-                {children}
-              </h3>
-            ),
-            ul: ({ children }) => (
-              <ul
-                className={`mb-2.5 list-disc space-y-1 pl-5 ${
-                  isLight ? 'text-zinc-800' : 'text-slate-200'
-                }`}
-              >
-                {children}
-              </ul>
-            ),
-            ol: ({ children }) => (
-              <ol
-                className={`mb-2.5 list-decimal space-y-1 pl-5 ${
-                  isLight ? 'text-zinc-800' : 'text-slate-200'
-                }`}
-              >
-                {children}
-              </ol>
-            ),
-            strong: ({ children }) => (
-              <strong
-                className={`font-semibold ${
-                  isLight ? 'text-zinc-950' : 'text-white'
-                }`}
-              >
-                {children}
-              </strong>
-            ),
-            code: ({ children, className: codeClass }) => {
-              const isBlock = Boolean(codeClass);
-              if (isBlock) {
-                return (
-                  <code
-                    className={`font-mono text-xs ${
-                      isLight ? 'text-zinc-900' : 'text-emerald-300'
-                    }`}
-                  >
-                    {children}
-                  </code>
-                );
-              }
-              return (
-                <code
-                  className={`rounded px-1.5 py-0.5 font-mono text-[0.85em] ${
-                    isLight
-                      ? 'bg-zinc-200/80 text-zinc-900'
-                      : 'bg-[#1C2742] text-sky-300'
-                  }`}
-                >
-                  {children}
-                </code>
-              );
-            },
-            pre: ({ children }) => (
-              <pre
-                className={`my-2.5 max-w-full overflow-x-auto rounded-xl border p-3 text-xs leading-relaxed ${
-                  isLight
-                    ? 'border-zinc-300 bg-zinc-100 text-zinc-900'
-                    : 'border-slate-700/60 bg-[#0B1020]'
-                }`}
-              >
-                {children}
-              </pre>
-            ),
-            table: ({ children }) => (
-              <div
-                className={`my-3 max-w-full overflow-x-auto rounded-xl border ${
-                  isLight ? 'border-zinc-300' : 'border-slate-700/70'
-                }`}
-              >
-                <table className="min-w-full border-collapse text-left text-xs">
-                  {children}
-                </table>
-              </div>
-            ),
-            thead: ({ children }) => (
-              <thead
-                className={
-                  isLight
-                    ? 'bg-zinc-100 text-zinc-900'
-                    : 'bg-[#1C2742] text-slate-200'
-                }
-              >
-                {children}
-              </thead>
-            ),
-            th: ({ children }) => (
-              <th
-                className={`border-b px-3 py-2 font-semibold ${
-                  isLight ? 'border-zinc-300' : 'border-slate-700'
-                }`}
-              >
-                {children}
-              </th>
-            ),
-            td: ({ children }) => (
-              <td
-                className={`border-b px-3 py-2 ${
-                  isLight
-                    ? 'border-zinc-200 text-zinc-800'
-                    : 'border-slate-800/80 text-slate-300'
-                }`}
-              >
-                {children}
-              </td>
-            ),
-            blockquote: ({ children }) => (
-              <blockquote
-                className={`my-2.5 border-l-2 px-3 py-2 ${
-                  isLight
-                    ? 'border-amber-700/60 bg-amber-50/70 text-zinc-800'
-                    : 'border-sky-400/70 bg-sky-950/20 text-slate-200'
-                }`}
-              >
-                {children}
-              </blockquote>
-            ),
-          }}
+          remarkPlugins={REMARK_PLUGINS}
+          rehypePlugins={isLight ? REHYPE_PLUGINS_LIGHT : REHYPE_PLUGINS_DARK}
+          components={
+            isLight ? MARKDOWN_COMPONENTS_LIGHT : MARKDOWN_COMPONENTS_DARK
+          }
         >
           {normalized}
         </ReactMarkdown>
@@ -243,4 +266,4 @@ export function AcademicMarkdown({
       </div>
     </MathErrorBoundary>
   );
-}
+});

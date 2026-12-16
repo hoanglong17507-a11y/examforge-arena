@@ -256,11 +256,13 @@ export function TopFocusBar() {
           {/* XP Badge (links to Pet Shop) */}
           <Link
             href="/shop"
-            title={`XP mua sắm: ${getEffectiveSpendableXp(userStats)} XP · Tổng thành tích: ${userStats?.totalXp ?? 0} XP`}
+            title={`XP mua sắm: ${getEffectiveSpendableXp(userStats).toLocaleString('vi-VN')} XP · Tổng thành tích: ${(userStats?.totalXp ?? 0).toLocaleString('vi-VN')} XP`}
             className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#18181B] bg-[#FEF9C3] px-3 py-1 text-xs font-black text-[#854D0E] transition hover:brightness-95 xl:inline-flex"
           >
             <Flame className="h-3.5 w-3.5 fill-current text-[#EA580C]" />
-            <span>{getEffectiveSpendableXp(userStats)} XP</span>
+            <span>
+              {getEffectiveSpendableXp(userStats).toLocaleString('vi-VN')} XP
+            </span>
           </Link>
 
           {/* Cloud Sync Pill */}
@@ -352,7 +354,11 @@ export function TopFocusBar() {
           <Link
             href="/shop"
             aria-label="Cửa hàng Pet"
-            className="inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] bg-[#FEF9C3] px-2 py-1 text-[11px] font-black text-[#854D0E]"
+            className={`inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] px-2 py-1 text-[11px] font-black transition ${
+              pathname.startsWith('/shop')
+                ? 'bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm'
+                : 'bg-[#FEF9C3] text-[#854D0E]'
+            }`}
           >
             <Sparkles className="h-3.5 w-3.5 text-[#D97706]" />
             <span>Pet</span>
@@ -482,7 +488,7 @@ export function TopFocusBar() {
             className="inline-flex items-center gap-1 rounded-full border-2 border-[#18181B] bg-[#FEF9C3] px-2 py-0.5 font-mono text-[11px] font-black text-[#854D0E]"
           >
             <Flame className="h-3.5 w-3.5 fill-current text-[#EA580C]" />
-            {getEffectiveSpendableXp(userStats)} XP
+            {getEffectiveSpendableXp(userStats).toLocaleString('vi-VN')} XP
           </Link>
         </div>
       ) : null}
