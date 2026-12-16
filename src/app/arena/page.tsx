@@ -30,6 +30,7 @@ import {
   matchesSelectedTopic,
 } from '@/lib/engine/deckBuilder';
 import { evaluateAnswer } from '@/lib/math/answerEvaluator';
+import { formatXpRewardBadge } from '@/lib/engine/petEconomy';
 import { recordAttemptAndUpdateStats } from '@/lib/engine/masteryCalculator';
 import {
   loadArenaLaunchConfig,
@@ -119,6 +120,7 @@ function ArenaContent() {
   const [submitted, setSubmitted] = useState(false);
   const [lastIsCorrect, setLastIsCorrect] = useState<boolean | null>(null);
   const [lastPoints, setLastPoints] = useState(0);
+  const [lastXpBadge, setLastXpBadge] = useState<string | null>(null);
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isSourceOpen, setIsSourceOpen] = useState(false);
@@ -240,6 +242,7 @@ function ArenaContent() {
     setSubmitted(false);
     setLastIsCorrect(null);
     setLastPoints(0);
+    setLastXpBadge(null);
     setIsDiagnosticOpen(false);
     setIsEditorOpen(false);
     setIsSourceOpen(false);
@@ -375,23 +378,29 @@ function ArenaContent() {
       const nextCombo = evalResult.isCorrect ? combo + 1 : 0;
       const nextMaxCombo = Math.max(maxCombo, nextCombo);
 
-      const { pointsEarned } = await recordAttemptAndUpdateStats({
-        sessionId,
-        question: currentQuestion,
-        mode: launchConfig.mode,
-        submittedOptionIds:
-          currentQuestion.type === 'short_answer' ? undefined : chosenOptions,
-        submittedText:
-          currentQuestion.type === 'short_answer' ? shortAnswerText : undefined,
-        isCorrect: evalResult.isCorrect,
-        timeSpentMs,
-        comboAfterAnswer: nextCombo,
-        powerUpsUsed: activePowerUps,
-      });
+      const { pointsEarned, xpEarned, xpReason } =
+        await recordAttemptAndUpdateStats({
+          sessionId,
+          question: currentQuestion,
+          mode: launchConfig.mode,
+          submittedOptionIds:
+            currentQuestion.type === 'short_answer' ? undefined : chosenOptions,
+          submittedText:
+            currentQuestion.type === 'short_answer'
+              ? shortAnswerText
+              : undefined,
+          isCorrect: evalResult.isCorrect,
+          timeSpentMs,
+          comboAfterAnswer: nextCombo,
+          powerUpsUsed: activePowerUps,
+        });
 
       setSubmitted(true);
       setLastIsCorrect(evalResult.isCorrect);
       setLastPoints(pointsEarned);
+      setLastXpBadge(
+        evalResult.isCorrect ? formatXpRewardBadge(xpEarned, xpReason) : null
+      );
       setAnsweredCount((c) => c + 1);
 
       const nextScore = Math.max(0, score + pointsEarned);
@@ -576,6 +585,7 @@ function ArenaContent() {
     setSubmitted(false);
     setLastIsCorrect(null);
     setLastPoints(0);
+    setLastXpBadge(null);
     setIsDiagnosticOpen(false);
     setIsSourceOpen(false);
     setIsFrozen(false);
@@ -628,6 +638,7 @@ function ArenaContent() {
     setSubmitted(false);
     setLastIsCorrect(null);
     setLastPoints(0);
+    setLastXpBadge(null);
     setIsDiagnosticOpen(false);
     setScore(0);
     setCombo(0);
@@ -734,6 +745,7 @@ function ArenaContent() {
     setSubmitted(false);
     setLastIsCorrect(null);
     setLastPoints(0);
+    setLastXpBadge(null);
     setIsDiagnosticOpen(false);
     setScore(0);
     setCombo(0);
@@ -940,6 +952,7 @@ function ArenaContent() {
           submitted={submitted}
           isCorrect={lastIsCorrect}
           pointsAwarded={lastPoints}
+          xpRewardNote={lastXpBadge}
           doubleActive={activePowerUps.includes('double')}
           onToggleOption={handleToggleOption}
           onShortAnswerChange={setShortAnswerText}

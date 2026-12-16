@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import {
@@ -24,8 +25,15 @@ import {
   Zap,
 } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
-import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { MasteryHeatmap } from '@/components/analytics/MasteryHeatmap';
+
+const AcademicMarkdown = dynamic(
+  () =>
+    import('@/components/academic/AcademicMarkdown').then(
+      (m) => m.AcademicMarkdown
+    ),
+  { ssr: false }
+);
 import { DashboardPetWidget } from '@/components/pets/DashboardPetWidget';
 import { useArena } from '@/components/providers/ArenaProvider';
 import { soundEngine } from '@/lib/audio/soundEngine';

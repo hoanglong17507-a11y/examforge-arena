@@ -3,6 +3,7 @@ import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
 import {
   calculateBalancedXpGain,
   getEffectiveSpendableXp,
+  type XpBalanceReason,
 } from '@/lib/engine/petEconomy';
 import { createId } from '@/lib/utils/id';
 import type {
@@ -89,7 +90,12 @@ export async function recordAttemptAndUpdateStats(params: {
   timeSpentMs: number;
   comboAfterAnswer: number;
   powerUpsUsed: PowerUpType[];
-}): Promise<{ pointsEarned: number; attempt: AttemptRecord }> {
+}): Promise<{
+  pointsEarned: number;
+  xpEarned: number;
+  xpReason: XpBalanceReason;
+  attempt: AttemptRecord;
+}> {
   const {
     sessionId,
     question,
@@ -129,6 +135,8 @@ export async function recordAttemptAndUpdateStats(params: {
   };
 
   await ensureUserStats();
+  let awardedXp = 0;
+  let awardedReason: XpBalanceReason = 'standard';
 
   await db.transaction(
     'rw',
@@ -204,13 +212,15 @@ export async function recordAttemptAndUpdateStats(params: {
           stats.currentDailyStreak,
           today
         );
-        const { xpEarned } = calculateBalancedXpGain({
+        const { xpEarned, reason } = calculateBalancedXpGain({
           rawPoints: Math.max(0, pointsEarned),
           mode,
           isMistakeOrSrs,
           recentCorrectCountForQuestion: priorCorrectCount,
           topicMasteryScore: topic?.masteryScore ?? 0,
         });
+        awardedXp = xpEarned;
+        awardedReason = reason;
         const currentSpendable = getEffectiveSpendableXp(stats);
 
         await db.userStats.update('singleton', {
@@ -287,7 +297,12 @@ export async function recordAttemptAndUpdateStats(params: {
   );
 
   scheduleBackgroundCloudSync();
-  return { pointsEarned, attempt };
+  return {
+    pointsEarned,
+    xpEarned: awardedXp,
+    xpReason: awardedReason,
+    attempt,
+  };
 }
 
 export function calculateExamReadiness(

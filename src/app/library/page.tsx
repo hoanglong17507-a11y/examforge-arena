@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
   BookOpen,
@@ -15,9 +16,23 @@ import {
 import { DropzoneUploader } from '@/components/ingestion/DropzoneUploader';
 import { ChunkProgressPanel } from '@/components/ingestion/ChunkProgressPanel';
 import { TopicMapSelector } from '@/components/ingestion/TopicMapSelector';
-import { QuotaResumeModal } from '@/components/ingestion/QuotaResumeModal';
 import { GenerationOrderControls } from '@/components/ingestion/GenerationOrderControls';
-import { PrebuiltQuestionImporter } from '@/components/ingestion/PrebuiltQuestionImporter';
+
+const QuotaResumeModal = dynamic(
+  () =>
+    import('@/components/ingestion/QuotaResumeModal').then(
+      (m) => m.QuotaResumeModal
+    ),
+  { ssr: false }
+);
+
+const PrebuiltQuestionImporter = dynamic(
+  () =>
+    import('@/components/ingestion/PrebuiltQuestionImporter').then(
+      (m) => m.PrebuiltQuestionImporter
+    ),
+  { ssr: false }
+);
 import {
   runIngestionPipeline,
   type IngestionBatchResult,

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import confetti from 'canvas-confetti';
 import {
@@ -48,11 +48,14 @@ export default function PetShopPage() {
   const [rarityFilter, setRarityFilter] = useState<'all' | PetRarity>('all');
   const [selectedPetId, setSelectedPetId] = useState<string>(PET_CATALOG[0].id);
   const [lineIdx, setLineIdx] = useState(0);
+  const [previewCelebrating, setPreviewCelebrating] = useState(false);
+  const [confirmBuyPetId, setConfirmBuyPetId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
+  const showcaseRef = useRef<HTMLElement | null>(null);
 
   const spendableXp = getEffectiveSpendableXp(userStats);
   const totalXp = userStats?.totalXp ?? 0;
@@ -85,7 +88,14 @@ export default function PetShopPage() {
 
   const handleBuy = async () => {
     if (busyAction || isActiveOwned) return;
+    if (activePet.price >= 1200 && confirmBuyPetId !== activePet.id) {
+      soundEngine.playClick();
+      setConfirmBuyPetId(activePet.id);
+      return;
+    }
+
     setBusyAction(true);
+    setConfirmBuyPetId(null);
     setFeedback(null);
     const res = await buyPet(activePet.id);
     setBusyAction(false);
@@ -197,7 +207,10 @@ export default function PetShopPage() {
       {/* Main Split Layout: Showcase Stage (Left) + Collection Grid (Right) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Large Showcase Card */}
-        <section className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#0F172A] p-5 text-white shadow-tactile-lg lg:col-span-5">
+        <section
+          ref={showcaseRef}
+          className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#0F172A] p-5 text-white shadow-tactile-lg lg:sticky lg:top-20 lg:col-span-5 lg:self-start"
+        >
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <span
@@ -219,12 +232,30 @@ export default function PetShopPage() {
               <PetAvatarStage
                 pet={activePet}
                 size="xl"
+                celebrating={previewCelebrating}
                 interactive
                 onInteract={() => setLineIdx((i) => i + 1)}
               />
-              <p className="mt-2 text-[11px] font-bold text-slate-400">
-                Chạm vào pet để xem hiệu ứng &amp; câu thoại cổ vũ
-              </p>
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                <span className="text-[11px] font-bold text-slate-400">
+                  Chạm pet để đổi câu thoại
+                </span>
+                <button
+                  type="button"
+                  data-testid="preview-celebrate-btn"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setPreviewCelebrating((prev) => !prev);
+                  }}
+                  className={`rounded-lg border px-2.5 py-1 text-[10px] font-black transition ${
+                    previewCelebrating
+                      ? 'border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]'
+                      : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
+                  }`}
+                >
+                  {previewCelebrating ? 'Dừng ăn mừng' : 'Xem thử ăn mừng'}
+                </button>
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -266,7 +297,9 @@ export default function PetShopPage() {
                 {canAffordActive ? (
                   <>
                     <ShoppingBag className="h-4 w-4" />
-                    Mua ngay · {activePet.price.toLocaleString('vi-VN')} XP
+                    {confirmBuyPetId === activePet.id
+                      ? `Bấm lần nữa để xác nhận · ${activePet.price.toLocaleString('vi-VN')} XP`
+                      : `Mua ngay · ${activePet.price.toLocaleString('vi-VN')} XP`}
                   </>
                 ) : (
                   <>
@@ -336,6 +369,11 @@ export default function PetShopPage() {
                 onClick={() => {
                   soundEngine.playClick();
                   setActiveTab('bag');
+                  setConfirmBuyPetId(null);
+                  setPreviewCelebrating(false);
+                  if (!ownedSet.has(selectedPetId) && ownedIds.length > 0) {
+                    setSelectedPetId(equippedPetId ?? ownedIds[0]);
+                  }
                 }}
                 data-testid="bag-tab-btn"
                 className={`inline-flex items-center gap-1.5 rounded-2xl border-2 border-[#18181B] px-4 py-2 text-xs font-black transition ${
@@ -418,7 +456,18 @@ export default function PetShopPage() {
                       soundEngine.playClick();
                       setSelectedPetId(pet.id);
                       setLineIdx(0);
+                      setConfirmBuyPetId(null);
+                      setPreviewCelebrating(false);
                       setFeedback(null);
+                      if (
+                        typeof window !== 'undefined' &&
+                        window.innerWidth < 1024
+                      ) {
+                        showcaseRef.current?.scrollIntoView({
+                          behavior: 'smooth',
+                          block: 'nearest',
+                        });
+                      }
                     }}
                     style={{ borderColor: meta.hex }}
                     className={`group relative flex flex-col items-center rounded-2xl border-[3px] p-3 text-center transition ${

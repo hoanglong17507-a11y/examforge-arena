@@ -33,6 +33,7 @@ interface QuizCardProps {
   submitted: boolean;
   isCorrect: boolean | null;
   pointsAwarded: number;
+  xpRewardNote?: string | null;
   doubleActive: boolean;
   onToggleOption: (id: OptionId) => void;
   onShortAnswerChange: (val: string) => void;
@@ -51,6 +52,7 @@ export function QuizCard({
   submitted,
   isCorrect,
   pointsAwarded,
+  xpRewardNote,
   doubleActive,
   onToggleOption,
   onShortAnswerChange,
@@ -230,9 +232,16 @@ export function QuizCard({
               ? 'Chính xác tuyệt đối!'
               : `Chưa chính xác (${question.trapCategory})`}
           </span>
-          <span className="font-mono text-xs">
-            {pointsAwarded >= 0 ? `+${pointsAwarded}` : pointsAwarded} điểm
-          </span>
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+            <span>
+              {pointsAwarded >= 0 ? `+${pointsAwarded}` : pointsAwarded} điểm
+            </span>
+            {xpRewardNote ? (
+              <span className="rounded-lg border border-[#18181B] bg-[#FEF9C3] px-2 py-0.5 text-[11px] font-black text-[#854D0E]">
+                {xpRewardNote}
+              </span>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

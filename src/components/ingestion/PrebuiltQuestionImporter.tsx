@@ -23,6 +23,7 @@ import {
   saveImportedQuestionSet,
 } from '@/lib/import/prebuiltQuestionParser';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
+import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { soundEngine } from '@/lib/audio/soundEngine';
 
 interface PrebuiltQuestionImporterProps {
@@ -63,6 +64,8 @@ export function PrebuiltQuestionImporter({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const revokeTimersRef = useRef<number[]>([]);
+
+  useEscapeKey(showPreviewModal, () => setShowPreviewModal(false));
 
   useEffect(() => {
     const revokeTimers = revokeTimersRef.current;

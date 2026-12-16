@@ -8,6 +8,7 @@ import {
 } from '@/components/layout/settings/ApiProviderTab';
 import { CloudSyncTab } from '@/components/layout/settings/CloudSyncTab';
 import { BackupRestoreTab } from '@/components/layout/settings/BackupRestoreTab';
+import { useEscapeKey } from '@/hooks/useEscapeKey';
 import type { AiProviderStore } from '@/types/arena';
 
 interface ApiKeySettingsModalProps {
@@ -50,6 +51,8 @@ export function ApiKeySettingsModal({
       setStatusMessage(null);
     }
   }, [isOpen, defaultTab]);
+
+  useEscapeKey(isOpen && !busy, onClose);
 
   if (!isOpen) return null;
 

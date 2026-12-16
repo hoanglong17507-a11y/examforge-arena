@@ -26,6 +26,7 @@ import {
 } from '@/lib/ai/ingestionPipeline';
 import { GenerationOrderControls } from '@/components/ingestion/GenerationOrderControls';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
+import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import type { GenerationDifficultyPreset } from '@/lib/ai/generationOrder';
 import type { DocumentRecord, TopicPriorityTag } from '@/types/arena';
@@ -89,6 +90,11 @@ export function TopicMapSelector() {
     difficultyPreset: GenerationDifficultyPreset;
     customOrder: string;
   } | null>(null);
+
+  useEscapeKey(
+    Boolean(generateModal) && !chunkActionState.busyKey,
+    () => setGenerateModal(null)
+  );
 
   const questionCountByTopic = useMemo(() => {
     const map = new Map<string, number>();

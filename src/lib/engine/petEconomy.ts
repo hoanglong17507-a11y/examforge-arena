@@ -9,6 +9,17 @@ export type XpBalanceReason =
   | 'farm_dampened'
   | 'standard';
 
+export function formatXpRewardBadge(
+  xpEarned: number,
+  reason: XpBalanceReason
+): string | null {
+  if (xpEarned <= 0) return null;
+  if (reason === 'boss_x2_5') return `+${xpEarned} XP (x2.5 Boss)`;
+  if (reason === 'srs_x2') return `+${xpEarned} XP (x2 SRS)`;
+  if (reason === 'farm_dampened') return `+${xpEarned} XP (câu lặp)`;
+  return `+${xpEarned} XP`;
+}
+
 export function getEffectiveSpendableXp(
   stats: Pick<UserStatsRecord, 'totalXp' | 'spendableXp'> | undefined
 ): number {

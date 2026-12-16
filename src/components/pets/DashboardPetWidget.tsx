@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Flame, ShoppingBag, Sparkles } from 'lucide-react';
 import {
@@ -9,6 +9,7 @@ import {
   PET_RARITY_META,
 } from '@/data/pets';
 import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
+import { isMascotSleepy } from '@/lib/engine/srsEngine';
 import { PetAvatarStage } from '@/components/pets/PetAvatarStage';
 import type { UserStatsRecord } from '@/types/arena';
 
@@ -18,11 +19,21 @@ interface DashboardPetWidgetProps {
 
 export function DashboardPetWidget({ userStats }: DashboardPetWidgetProps) {
   const [lineIdx, setLineIdx] = useState(0);
+  const [mountedNow, setMountedNow] = useState<number | null>(null);
+  const [wokenUp, setWokenUp] = useState(false);
+
+  useEffect(() => {
+    setMountedNow(Date.now());
+  }, []);
 
   const spendableXp = getEffectiveSpendableXp(userStats);
   const ownedIds = userStats?.ownedPetIds ?? [];
   const equippedPet = getPetById(userStats?.equippedPetId);
   const nextGoal = getNextUnownedPetGoal(ownedIds, spendableXp);
+  const isSleepy =
+    mountedNow !== null &&
+    !wokenUp &&
+    isMascotSleepy(userStats?.lastStudyAt, mountedNow);
 
   if (!equippedPet) {
     return (
@@ -70,9 +81,10 @@ export function DashboardPetWidget({ userStats }: DashboardPetWidgetProps) {
   }
 
   const meta = PET_RARITY_META[equippedPet.rarity];
-  const line =
-    equippedPet.idleLines[lineIdx % equippedPet.idleLines.length] ??
-    equippedPet.tagline;
+  const line = isSleepy
+    ? '2 ngày chưa ôn rồi, công thức sắp bay màu đó...'
+    : (equippedPet.idleLines[lineIdx % equippedPet.idleLines.length] ??
+      equippedPet.tagline);
 
   return (
     <div
@@ -85,16 +97,26 @@ export function DashboardPetWidget({ userStats }: DashboardPetWidgetProps) {
           pet={equippedPet}
           size="md"
           interactive
-          onInteract={() => setLineIdx((i) => i + 1)}
+          onInteract={() => {
+            setWokenUp(true);
+            setLineIdx((i) => i + 1);
+          }}
           className="shrink-0"
         />
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <span
-              className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${meta.badgeClass}`}
-            >
-              {meta.label}
-            </span>
+            <div className="flex items-center gap-1">
+              <span
+                className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${meta.badgeClass}`}
+              >
+                {meta.label}
+              </span>
+              {isSleepy ? (
+                <span className="rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-black text-[#92400E]">
+                  Zzz...
+                </span>
+              ) : null}
+            </div>
             <Link
               href="/shop"
               data-testid="hero-pet-shop-link"

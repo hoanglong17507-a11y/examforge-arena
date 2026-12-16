@@ -50,7 +50,10 @@ import {
 } from '@/components/arena/PowerUpDock';
 import { DiagnosticDrawer } from '@/components/arena/DiagnosticDrawer';
 import { VictoryPetShowcase } from '@/components/pets/VictoryPetShowcase';
-import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
+import {
+  formatXpRewardBadge,
+  getEffectiveSpendableXp,
+} from '@/lib/engine/petEconomy';
 import { InlineQuestionEditor } from '@/components/academic/InlineQuestionEditor';
 import { PdfSourceDrawer } from '@/components/academic/PdfSourceDrawer';
 import { DocumentChapterPicker } from '@/components/lobby/DocumentChapterPicker';
@@ -138,6 +141,7 @@ function BossBattleContent() {
   const [submitted, setSubmitted] = useState(false);
   const [lastIsCorrect, setLastIsCorrect] = useState<boolean | null>(null);
   const [lastPoints, setLastPoints] = useState(0);
+  const [lastXpBadge, setLastXpBadge] = useState<string | null>(null);
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isSourceOpen, setIsSourceOpen] = useState(false);
@@ -248,6 +252,7 @@ function BossBattleContent() {
     setSubmitted(false);
     setLastIsCorrect(null);
     setLastPoints(0);
+    setLastXpBadge(null);
     setIsDiagnosticOpen(false);
     setCombo(0);
     setMaxCombo(0);
@@ -318,23 +323,29 @@ function BossBattleContent() {
       const nextCombo = evalRes.isCorrect ? combo + 1 : 0;
       const nextMaxCombo = Math.max(maxCombo, nextCombo);
 
-      const { pointsEarned } = await recordAttemptAndUpdateStats({
-        sessionId,
-        question: currentQuestion,
-        mode: 'boss',
-        submittedOptionIds:
-          currentQuestion.type === 'short_answer' ? undefined : chosen,
-        submittedText:
-          currentQuestion.type === 'short_answer' ? shortAnswerText : undefined,
-        isCorrect: evalRes.isCorrect,
-        timeSpentMs,
-        comboAfterAnswer: nextCombo,
-        powerUpsUsed: activePowerUps,
-      });
+      const { pointsEarned, xpEarned, xpReason } =
+        await recordAttemptAndUpdateStats({
+          sessionId,
+          question: currentQuestion,
+          mode: 'boss',
+          submittedOptionIds:
+            currentQuestion.type === 'short_answer' ? undefined : chosen,
+          submittedText:
+            currentQuestion.type === 'short_answer'
+              ? shortAnswerText
+              : undefined,
+          isCorrect: evalRes.isCorrect,
+          timeSpentMs,
+          comboAfterAnswer: nextCombo,
+          powerUpsUsed: activePowerUps,
+        });
 
       setSubmitted(true);
       setLastIsCorrect(evalRes.isCorrect);
       setLastPoints(pointsEarned);
+      setLastXpBadge(
+        evalRes.isCorrect ? formatXpRewardBadge(xpEarned, xpReason) : null
+      );
       const nextAnswered = answeredCount + 1;
       setAnsweredCount(nextAnswered);
       const nextScore = Math.max(0, score + pointsEarned);
@@ -456,6 +467,7 @@ function BossBattleContent() {
     setSubmitted(false);
     setLastIsCorrect(null);
     setLastPoints(0);
+    setLastXpBadge(null);
     setIsDiagnosticOpen(false);
     setIsSourceOpen(false);
     questionStartRef.current = Date.now();
@@ -737,6 +749,7 @@ function BossBattleContent() {
           submitted={submitted}
           isCorrect={lastIsCorrect}
           pointsAwarded={lastPoints}
+          xpRewardNote={lastXpBadge}
           doubleActive={activePowerUps.includes('double')}
           onToggleOption={handleToggleOption}
           onShortAnswerChange={setShortAnswerText}

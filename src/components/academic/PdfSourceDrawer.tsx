@@ -21,6 +21,7 @@ import {
 } from '@/lib/ai/pdfRenderer';
 import { downloadPdfBlobFromSupabase } from '@/lib/cloud/syncEngine';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
+import { useEscapeKey } from '@/hooks/useEscapeKey';
 import type { DocumentRecord, TopicRecord } from '@/types/arena';
 
 interface PdfSourceDrawerProps {
@@ -54,6 +55,8 @@ export function PdfSourceDrawer({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeRenderTaskRef = useRef<PdfPageRenderTask | null>(null);
+
+  useEscapeKey(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) return;
