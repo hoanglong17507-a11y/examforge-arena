@@ -19,6 +19,13 @@ export interface PetRarityMeta {
   glowStyle: string;
 }
 
+export const PET_TIER_PRICE: Record<PetRarity, number> = {
+  common: 5000,
+  rare: 18000,
+  epic: 50000,
+  legendary: 110000,
+};
+
 export const PET_RARITY_META: Record<PetRarity, PetRarityMeta> = {
   common: {
     label: 'Phổ thông',
@@ -51,11 +58,12 @@ export const PET_RARITY_META: Record<PetRarity, PetRarityMeta> = {
 };
 
 export const PET_CATALOG: PetDefinition[] = [
+  // ================= COMMON (8 Pet — 5.000 XP) =================
   {
     id: '01-capybara',
     name: 'Capybara Thư Thái',
     rarity: 'common',
-    price: 1800,
+    price: PET_TIER_PRICE.common,
     image: '/pets/01-capybara.webp',
     tagline: 'Bình tĩnh trước mọi đề thi cuối kì dài 6 trang.',
     idleLines: [
@@ -72,7 +80,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '02-tabby-cat',
     name: 'Mèo Mướp Học Bá',
     rarity: 'common',
-    price: 2400,
+    price: PET_TIER_PRICE.common,
     image: '/pets/02-tabby-cat.webp',
     tagline: 'Soi kỹ từng bước biến đổi toán học không trượt nét nào.',
     idleLines: [
@@ -89,7 +97,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '03-shiba',
     name: 'Shiba Khăn Len',
     rarity: 'common',
-    price: 3000,
+    price: PET_TIER_PRICE.common,
     image: '/pets/03-shiba.webp',
     tagline: 'Nhiệt huyết cày đêm giữ lửa chuỗi Combo bất bại.',
     idleLines: [
@@ -103,10 +111,97 @@ export const PET_CATALOG: PetDefinition[] = [
     ],
   },
   {
+    id: '11-flame-dragon',
+    name: 'Rồng Lửa Nhỏ Bờm Cháy',
+    rarity: 'common',
+    price: PET_TIER_PRICE.common,
+    image: '/pets/11-flame-dragon.webp',
+    tagline: 'Bờm lửa rực sáng xua tan cơn buồn ngủ lúc 1 giờ sáng.',
+    idleLines: [
+      'Ngọn lửa ở đuôi đang cháy hừng hực — làm tiếp 5 câu nữa nào!',
+      'Đừng để công thức đạo hàm nguội mất, bấm Sảnh Đấu ngay thôi!',
+      'Sai một câu cũng không sao, lửa nhiệt huyết càng cháy mạnh hơn!',
+    ],
+    victoryLines: [
+      'Khà khà! Đuôi lửa phừng phừng mừng chiến thắng giòn giã!',
+      'Nhiệt huyết cháy hết mình — đề khó mấy cũng tan chảy!',
+    ],
+  },
+  {
+    id: '12-wind-dragon',
+    name: 'Rồng Gió Xanh Da Trời',
+    rarity: 'common',
+    price: PET_TIER_PRICE.common,
+    image: '/pets/12-wind-dragon.webp',
+    tagline: 'Uyển chuyển lướt nhanh qua từng bài biến đổi phương trình.',
+    idleLines: [
+      'Nhẹ nhàng như làn gió, xử gọn từng câu trắc nghiệm thôi!',
+      'Nếu gặp câu tính dài, thử dùng Mẹo Ước Lượng SI xem sao nhé.',
+      'Tốc độ ổn định chính là bí quyết ăn trọn điểm 60s Cấp Tốc!',
+    ],
+    victoryLines: [
+      'Vi vu lướt gió về đích — quá nhẹ nhàng và chuẩn xác!',
+      'Nhịp giải mượt như mây bay, không vướng một lỗi nhỏ nào!',
+    ],
+  },
+  {
+    id: '13-smoke-dragon',
+    name: 'Rồng Khói Đen Sừng Mũi',
+    rarity: 'common',
+    price: PET_TIER_PRICE.common,
+    image: '/pets/13-smoke-dragon.webp',
+    tagline: 'Lặng lẽ đánh hơi những chiếc bẫy ngược dấu tinh vi nhất.',
+    idleLines: [
+      'Khịt khịt... Có mùi bẫy đổi dấu đâu đây, đọc lại đề lần nữa nhé!',
+      'Đôi cánh nhỏ nhưng mắt rất tinh, soi từng đơn vị m/s và rad/s!',
+      'Mỗi lần tránh được bẫy là tích lũy thêm bản lĩnh phòng thi.',
+    ],
+    victoryLines: [
+      'Hừm! Mọi màn sương đánh lạc hướng đều bị thổi bay sạch!',
+      'Phản xạ né bẫy cực gắt — đúng chuẩn cao thủ phòng thi!',
+    ],
+  },
+  {
+    id: '14-earth-dragon',
+    name: 'Rồng Đất Đá Nâu',
+    rarity: 'common',
+    price: PET_TIER_PRICE.common,
+    image: '/pets/14-earth-dragon.webp',
+    tagline: 'Vững như bàn thạch trên mọi nền tảng định lý cơ bản.',
+    idleLines: [
+      'Gốc rễ chắc thì bài vận dụng cao cỡ nào cũng không lung lay!',
+      'Cứ ôn đều các chương Đỏ trên Bản Đồ Nhiệt trước đã nhé.',
+      'Chậm một nhịp để kiểm tra dấu tích phân còn hơn sai oan!',
+    ],
+    victoryLines: [
+      'Vững chắc như đá tảng! Kết quả này hoàn toàn xứng đáng!',
+      'Nền tảng vững vàng đã đè bẹp mọi câu hỏi hóc búa!',
+    ],
+  },
+  {
+    id: '15-dust-dragon',
+    name: 'Rồng Bụi Mây Cát',
+    rarity: 'common',
+    price: PET_TIER_PRICE.common,
+    image: '/pets/15-dust-dragon.webp',
+    tagline: 'Bé rồng xù bông luôn cổ vũ mỗi khi bạn mở sách ôn lại.',
+    idleLines: [
+      'Đuôi xù lên rồi kìa! Hôm nay mình cày chương nào đây bạn?',
+      'Mỗi ngày ôn 15 phút là đủ đẩy sạch điểm mù trong Kho Lỗi Sai!',
+      'Đừng bỏ cuộc ở câu khó — mở Gia Sư Socratic hỏi vặn ngay!',
+    ],
+    victoryLines: [
+      'Tung bụi phép ăn mừng nào! Bạn làm tốt ngoài mong đợi luôn!',
+      'Vẫy đôi cánh nhỏ chúc mừng pha ghi điểm cực cháy!',
+    ],
+  },
+
+  // ================= RARE (6 Pet — 18.000 XP) =================
+  {
     id: '04-snowy-owl',
     name: 'Cú Tuyết Thông Thái',
     rarity: 'rare',
-    price: 7200,
+    price: PET_TIER_PRICE.rare,
     image: '/pets/04-snowy-owl.webp',
     tagline: 'Nhìn thấu bản chất vật lý và định lý ẩn sau cuộn giấy cổ.',
     idleLines: [
@@ -123,7 +218,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '05-arctic-fox',
     name: 'Cáo Bắc Cực Pha Lê',
     rarity: 'rare',
-    price: 9000,
+    price: PET_TIER_PRICE.rare,
     image: '/pets/05-arctic-fox.webp',
     tagline: 'Phản xạ chớp nhoáng trong các vòng Đấu Trường áp lực giờ.',
     idleLines: [
@@ -140,7 +235,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '06-cyber-turtle',
     name: 'Rùa Công Nghệ',
     rarity: 'rare',
-    price: 10800,
+    price: PET_TIER_PRICE.rare,
     image: '/pets/06-cyber-turtle.webp',
     tagline: 'Mai giáp chuẩn xác cơ học — chậm mà chắc từng con số SI.',
     idleLines: [
@@ -154,10 +249,63 @@ export const PET_CATALOG: PetDefinition[] = [
     ],
   },
   {
+    id: '16-tribal-dragon',
+    name: 'Rồng Thổ Dân Lông Vũ',
+    rarity: 'rare',
+    price: PET_TIER_PRICE.rare,
+    image: '/pets/16-tribal-dragon.webp',
+    tagline: 'Chiến binh bộ lạc mang mũ lông vũ dẫn đường qua mọi đề khó.',
+    idleLines: [
+      'Giương cao mũ lông chiến binh — vào thẳng Đấu Trùm săn x2.5 XP!',
+      'Mỗi câu sai được sửa là một dấu chiến tích khắc lên giáp!',
+      'Đừng ngại câu spot_the_error, soi kỹ từng bước sẽ thấy ngay!',
+    ],
+    victoryLines: [
+      'HOAN HÔ CHIẾN BINH! Vũ điệu thắng trận vang dậy cả đấu trường!',
+      'Chiến công lẫy lừng — bộ lạc tri thức tự hào về bạn!',
+    ],
+  },
+  {
+    id: '17-frostfire-dragon',
+    name: 'Rồng Sừng Đỏ Lửa Xanh',
+    rarity: 'rare',
+    price: PET_TIER_PRICE.rare,
+    image: '/pets/17-frostfire-dragon.webp',
+    tagline: 'Ngọn lửa xanh song hành cùng cặp sừng đỏ rực đầy bản lĩnh.',
+    idleLines: [
+      'Lửa xanh giữ đầu tỉnh táo, sừng đỏ húc bay mọi câu đánh đố!',
+      'Combo 5x rồi kìa — giữ nhịp đừng để tuột chuỗi nhé!',
+      'Thử thách bản thân ở chế độ Áp Lực Phòng Thi 30s xem sao!',
+    ],
+    victoryLines: [
+      'Lửa xanh bùng cháy! Pha bứt tốc cuối trận quá mãn nhãn!',
+      'Cân bằng hoàn hảo giữa tốc độ và độ chính xác!',
+    ],
+  },
+  {
+    id: '18-clownfish-dragon',
+    name: 'Rồng Cá Hề San Hô',
+    rarity: 'rare',
+    price: PET_TIER_PRICE.rare,
+    image: '/pets/18-clownfish-dragon.webp',
+    tagline: 'Linh hoạt như rồng biển sọc cam lội ngược dòng mọi bài khó.',
+    idleLines: [
+      'Đừng lo nếu bài đầu hơi choáng, ta cùng lội ngược dòng nào!',
+      'Sức bền là chìa khóa: cứ ôn từng chương một là phủ xanh hết!',
+      'Vào Kho Lỗi Sai phục thù để nhận x2 XP siêu nhanh!',
+    ],
+    victoryLines: [
+      'Cú lội ngược dòng ngoạn mục! Đuôi vây vẫy nước ăn mừng rồi!',
+      'Linh hoạt hết nấc — không bài toán nào làm khó nổi bạn!',
+    ],
+  },
+
+  // ================= EPIC (5 Pet — 50.000 XP) =================
+  {
     id: '07-pegasus',
     name: 'Kỳ Lân Tinh Tú',
     rarity: 'epic',
-    price: 21000,
+    price: PET_TIER_PRICE.epic,
     image: '/pets/07-pegasus.webp',
     tagline: 'Sải cánh ánh sao nâng điểm Sẵn sàng thi vượt mốc 85%.',
     idleLines: [
@@ -174,7 +322,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '08-spirit-fox',
     name: 'Cáo Tinh Linh Đa Vĩ',
     rarity: 'epic',
-    price: 27000,
+    price: PET_TIER_PRICE.epic,
     image: '/pets/08-spirit-fox.webp',
     tagline: 'Bậc thầy đọc vị mọi bẫy nhiễu và ngụy biện trong đề AI.',
     idleLines: [
@@ -188,10 +336,63 @@ export const PET_CATALOG: PetDefinition[] = [
     ],
   },
   {
+    id: '19-royal-amethyst-dragon',
+    name: 'Rồng Hoàng Gia Vương Miện',
+    rarity: 'epic',
+    price: PET_TIER_PRICE.epic,
+    image: '/pets/19-royal-amethyst-dragon.webp',
+    tagline: 'Vương miện vàng tím biểu trưng cho phong thái thủ khoa.',
+    idleLines: [
+      'Vương miện chỉ dành cho người chinh phục trọn vẹn Mức 3!',
+      'Hôm nay kiểm tra lại Tờ Tóm Tắt A4 một lượt trước khi ngủ nhé.',
+      'Phong thái đỉnh đạc: đọc kỹ đề, chốt đáp án một lần ăn ngay!',
+    ],
+    victoryLines: [
+      'CHÀO ĐÓN THỦ KHOA! Vương miện hoàng gia tỏa sáng rực rỡ!',
+      'Đẳng cấp vượt trội — chiến thắng đẹp không một vết gợn!',
+    ],
+  },
+  {
+    id: '20-steel-armor-dragon',
+    name: 'Rồng Giáp Thép Đen',
+    rarity: 'epic',
+    price: PET_TIER_PRICE.epic,
+    image: '/pets/20-steel-armor-dragon.webp',
+    tagline: 'Áo giáp thép bất khả xâm phạm bảo vệ trọn 3 Khiên Đấu Trùm.',
+    idleLines: [
+      'Khoác giáp thép lên và bước vào Đấu Trùm Cuối Kì thôi nào!',
+      'Kỷ luật thép: không đoán mò khi chưa kiểm tra điều kiện biên!',
+      'Combo cao liên tiếp sẽ tạo sát thương chí mạng xuyên giáp Boss!',
+    ],
+    victoryLines: [
+      'GIÁP THÉP BẤT BẠI! Nghiền nát toàn bộ đề khó không sứt một khiên!',
+      'Sức mạnh kỷ luật tuyệt đối đã đem về chiến thắng áp đảo!',
+    ],
+  },
+  {
+    id: '21-coral-reef-dragon',
+    name: 'Rồng Rạn San Hô Biển',
+    rarity: 'epic',
+    price: PET_TIER_PRICE.epic,
+    image: '/pets/21-coral-reef-dragon.webp',
+    tagline: 'Nuôi dưỡng hệ sinh thái kiến thức vững chắc qua từng chương.',
+    idleLines: [
+      'Từng nhánh san hô là một chương bạn đã nắm gọn trong lòng bàn tay.',
+      'Kết hợp trộn nhiều chương ở Sảnh Đấu để rèn tư duy liên môn!',
+      'Độ bền trí nhớ đến từ những vòng lặp lại ngắt quãng SRS đều đặn.',
+    ],
+    victoryLines: [
+      'ĐẠI DƯƠNG TRI THỨC RỰC SÁNG! Cả rạn san hô đang nhảy múa mừng bạn!',
+      'Kiến thức kết nối mạch lạc — thắng lợi giòn giã!',
+    ],
+  },
+
+  // ================= LEGENDARY (4 Pet — 110.000 XP) =================
+  {
     id: '09-celestial-dragon',
     name: 'Thiên Long Ngọc Lục Bảo',
     rarity: 'legendary',
-    price: 48000,
+    price: PET_TIER_PRICE.legendary,
     image: '/pets/09-celestial-dragon.webp',
     tagline: 'Hộ thần tối thượng của Đấu Trùm Cuối Kì hệ Vận dụng cao.',
     idleLines: [
@@ -208,7 +409,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '10-solar-phoenix',
     name: 'Phượng Hoàng Thái Dương',
     rarity: 'legendary',
-    price: 60000,
+    price: PET_TIER_PRICE.legendary,
     image: '/pets/10-solar-phoenix.webp',
     tagline: 'Tái sinh rực rỡ từ Kho Lỗi Sai — biểu tượng bất bại mọi kỳ thi.',
     idleLines: [
@@ -219,6 +420,40 @@ export const PET_CATALOG: PetDefinition[] = [
     victoryLines: [
       'PHƯỢNG HOÀNG TÁI SINH RỰC RỠ! Chiến thắng chói lòa nhất đấu trường!',
       'Hào quang Thái Dương tỏa sáng rực rỡ mừng nhà vô địch!',
+    ],
+  },
+  {
+    id: '22-tidal-wave-dragon',
+    name: 'Rồng Hải Triều Sóng Biển',
+    rarity: 'legendary',
+    price: PET_TIER_PRICE.legendary,
+    image: '/pets/22-tidal-wave-dragon.webp',
+    tagline: 'Cưỡi ngọn sóng thần cuốn phăng mọi đề thi cuối kì khốc liệt.',
+    idleLines: [
+      'Đôi cánh sóng thần đã sẵn sàng — cuốn sạch mọi chương yếu nào!',
+      'Bình tĩnh trước bão đề thi như mặt biển sâu, chính xác tuyệt đối!',
+      'Chinh phục Đấu Trùm x2.5 XP để vươn tới đỉnh cao Huyền thoại!',
+    ],
+    victoryLines: [
+      'SÓNG THẦN HẢI TRIỀU! Cuốn bay toàn bộ đề thi với điểm số áp đảo!',
+      'Uy nghi chúa tể biển sâu — chiến thắng vang dội bậc Huyền thoại!',
+    ],
+  },
+  {
+    id: '23-inferno-lava-dragon',
+    name: 'Rồng Nham Thạch Hỏa Ngục',
+    rarity: 'legendary',
+    price: PET_TIER_PRICE.legendary,
+    image: '/pets/23-inferno-lava-dragon.webp',
+    tagline: 'Chúa tể dung nham rực cháy — sức mạnh tối thượng chạm đỉnh A+.',
+    idleLines: [
+      'Dung nham đang sôi sục — sẵn sàng phá kỷ lục 60 Giây Cấp Tốc chưa?',
+      'Không có câu bẫy Mức 3 nào chịu nổi sức nóng của chuỗi Combo x5!',
+      'Cày tới cùng, thi là đỗ thủ khoa — ta luôn đứng sau tiếp lửa!',
+    ],
+    victoryLines: [
+      'DUNG NHAM BÙNG NỔ! Chiến thắng rực lửa nhất lịch sử Đấu Trường!',
+      'Uy quyền Hỏa Long tối thượng — không đối thủ nào cản nổi bước bạn!',
     ],
   },
 ];

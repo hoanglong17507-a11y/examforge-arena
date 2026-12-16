@@ -8,6 +8,7 @@ import { useSafeLiveQuery } from '@/lib/db/hooks';
 import {
   getNextUnownedPetGoal,
   getPetById,
+  PET_CATALOG,
   PET_RARITY_META,
 } from '@/data/pets';
 import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
@@ -147,7 +148,8 @@ export function VictoryPetShowcase() {
             </div>
           ) : (
             <p className="text-[11px] font-bold text-[#FDE047]">
-              Trọn bộ 10/10 Pet Sưu Tầm đang tỏa sáng cùng bạn!
+              Trọn bộ {PET_CATALOG.length}/{PET_CATALOG.length} Pet Sưu Tầm đang
+              tỏa sáng cùng bạn!
             </p>
           )}
         </div>

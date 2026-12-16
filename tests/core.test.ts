@@ -31,6 +31,7 @@ import {
   getNextUnownedPetGoal,
   getPetById,
   PET_CATALOG,
+  PET_TIER_PRICE,
 } from '@/data/pets';
 import {
   calculateBalancedXpGain,
@@ -501,15 +502,21 @@ test('Markdown text short_answer avoids Number("") === 0 bug and uint8ArrayToBas
 });
 
 test('PET_CATALOG & petEconomy enforce 4 rarity tiers, anti-farm dampening, and safe spendableXp migration', () => {
-  assert.equal(PET_CATALOG.length, 10);
+  assert.equal(PET_CATALOG.length, 23);
   const rarities = new Set(PET_CATALOG.map((p) => p.rarity));
   assert.deepEqual(
     Array.from(rarities).sort(),
     ['common', 'epic', 'legendary', 'rare']
   );
   assert.ok(PET_CATALOG.every((p) => p.image.startsWith('/pets/') && p.image.endsWith('.webp')));
-  assert.equal(getPetById('09-celestial-dragon')?.price, 48000);
-  assert.equal(getPetById('10-solar-phoenix')?.price, 60000);
+  assert.ok(
+    PET_CATALOG.every((p) => p.price === PET_TIER_PRICE[p.rarity])
+  );
+  assert.equal(getPetById('09-celestial-dragon')?.price, 110000);
+  assert.equal(getPetById('23-inferno-lava-dragon')?.price, 110000);
+  assert.equal(getPetById('19-royal-amethyst-dragon')?.price, 50000);
+  assert.equal(getPetById('16-tribal-dragon')?.price, 18000);
+  assert.equal(getPetById('11-flame-dragon')?.price, 5000);
 
   // Legacy userStats without spendableXp safely migrates from totalXp
   assert.equal(getEffectiveSpendableXp({ totalXp: 1450 }), 1450);
@@ -563,7 +570,7 @@ test('PET_CATALOG & petEconomy enforce 4 rarity tiers, anti-farm dampening, and 
   // Next unowned pet goal
   const goal = getNextUnownedPetGoal(['01-capybara'], 350);
   assert.equal(goal?.nextPet.id, '02-tabby-cat');
-  assert.equal(goal?.missingXp, 2050);
+  assert.equal(goal?.missingXp, 4650);
   assert.equal(
     getNextUnownedPetGoal(PET_CATALOG.map((p) => p.id), 5000),
     null

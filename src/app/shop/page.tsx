@@ -33,11 +33,23 @@ import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { soundEngine } from '@/lib/audio/soundEngine';
 
 const RARITY_FILTERS: Array<{ id: 'all' | PetRarity; label: string }> = [
-  { id: 'all', label: 'Tất cả (10)' },
-  { id: 'common', label: 'Phổ thông' },
-  { id: 'rare', label: 'Hiếm' },
-  { id: 'epic', label: 'Sử thi' },
-  { id: 'legendary', label: 'Huyền thoại' },
+  { id: 'all', label: `Tất cả (${PET_CATALOG.length})` },
+  {
+    id: 'common',
+    label: `Phổ thông (${PET_CATALOG.filter((p) => p.rarity === 'common').length})`,
+  },
+  {
+    id: 'rare',
+    label: `Hiếm (${PET_CATALOG.filter((p) => p.rarity === 'rare').length})`,
+  },
+  {
+    id: 'epic',
+    label: `Sử thi (${PET_CATALOG.filter((p) => p.rarity === 'epic').length})`,
+  },
+  {
+    id: 'legendary',
+    label: `Huyền thoại (${PET_CATALOG.filter((p) => p.rarity === 'legendary').length})`,
+  },
 ];
 
 export default function PetShopPage() {
@@ -208,7 +220,8 @@ export default function PetShopPage() {
                 Tổng Thành Tích (Không Đổi)
               </div>
               <div className="font-mono text-sm font-black text-[#2563EB]">
-                {totalXp.toLocaleString('vi-VN')} XP · {ownedIds.length}/10 Pet
+                {totalXp.toLocaleString('vi-VN')} XP · {ownedIds.length}/
+                {PET_CATALOG.length} Pet
               </div>
             </div>
           </div>
@@ -348,7 +361,8 @@ export default function PetShopPage() {
               </p>
             ) : (
               <p className="text-center text-[11px] font-bold text-[#FDE047]">
-                Bạn đã sưu tầm trọn bộ 10/10 linh vật ExamForge Arena!
+                Bạn đã sưu tầm trọn bộ {PET_CATALOG.length}/
+                {PET_CATALOG.length} linh vật ExamForge Arena!
               </p>
             )}
           </div>
@@ -373,7 +387,7 @@ export default function PetShopPage() {
                 }`}
               >
                 <ShoppingBag className="h-4 w-4" />
-                Cửa Hàng (10)
+                Cửa Hàng ({PET_CATALOG.length})
               </button>
               <button
                 type="button"
@@ -394,7 +408,7 @@ export default function PetShopPage() {
                 }`}
               >
                 <Backpack className="h-4 w-4" />
-                Túi Đồ ({ownedIds.length}/10)
+                Túi Đồ ({ownedIds.length}/{PET_CATALOG.length})
               </button>
             </div>
 
