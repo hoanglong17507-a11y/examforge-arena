@@ -1,6 +1,11 @@
 import type { User } from '@supabase/supabase-js';
 import { db, ensureUserStats } from '@/lib/db/dexie';
 import { getSupabaseClient } from '@/lib/cloud/supabaseClient';
+import {
+  mergeCourseLists,
+  mergeCustomFlashcards,
+  mergeFlashcardReviews,
+} from '@/lib/engine/courseManager';
 import type {
   AttemptRecord,
   DocumentRecord,
@@ -866,13 +871,38 @@ async function executeSyncAllWithSupabase(userId: string): Promise<{
       );
       const hasNewRemotePet =
         mergedOwnedPets.length > (localStats?.ownedPetIds?.length ?? 0);
+      const mergedCourses = mergeCourseLists(
+        localStats?.courses,
+        remoteStats.courses
+      );
+      const mergedCustomFlashcards = mergeCustomFlashcards(
+        localStats?.customFlashcards,
+        remoteStats.customFlashcards
+      );
+      const mergedFlashcardReviews = mergeFlashcardReviews(
+        localStats?.flashcardReviews,
+        remoteStats.flashcardReviews
+      );
+      const hasNewRemoteCourses =
+        (remoteStats.courses?.length ?? 0) > 0 &&
+        JSON.stringify(mergedCourses) !==
+          JSON.stringify(localStats?.courses ?? []);
+      const hasNewRemoteFlashcards =
+        ((remoteStats.customFlashcards?.length ?? 0) > 0 &&
+          JSON.stringify(mergedCustomFlashcards) !==
+            JSON.stringify(localStats?.customFlashcards ?? [])) ||
+        (Object.keys(remoteStats.flashcardReviews ?? {}).length > 0 &&
+          JSON.stringify(mergedFlashcardReviews) !==
+            JSON.stringify(localStats?.flashcardReviews ?? {}));
 
       if (
         !localStats ||
         rTs > localTs ||
         remoteStats.totalXp > localStats.totalXp ||
         (remoteStats.blitzHighScore ?? 0) > (localStats.blitzHighScore ?? 0) ||
-        hasNewRemotePet
+        hasNewRemotePet ||
+        hasNewRemoteCourses ||
+        hasNewRemoteFlashcards
       ) {
         const remoteWins = !localStats || rTs >= localTs;
         const maxTotalXp = Math.max(
@@ -901,6 +931,9 @@ async function executeSyncAllWithSupabase(userId: string): Promise<{
             mergedOwnedPets.includes(resolvedEquippedPetId)
               ? resolvedEquippedPetId
               : null,
+          courses: mergedCourses,
+          customFlashcards: mergedCustomFlashcards,
+          flashcardReviews: mergedFlashcardReviews,
           bestCombo: Math.max(
             localStats?.bestCombo ?? 0,
             remoteStats.bestCombo

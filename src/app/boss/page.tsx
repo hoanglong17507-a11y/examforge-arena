@@ -27,6 +27,12 @@ import {
 } from 'lucide-react';
 import { db, ensureUserStats } from '@/lib/db/dexie';
 import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
+import { useArena } from '@/components/providers/ArenaProvider';
+import {
+  ALL_COURSES_ID,
+  filterScopeByCourse,
+  getActiveCourses,
+} from '@/lib/engine/courseManager';
 import {
   interleaveBossQuestions,
   matchesSelectedTopic,
@@ -100,18 +106,41 @@ const BOSS_DIFFICULTIES: Array<{ tier: DifficultyTier; label: string }> = [
 function BossBattleContent() {
   const searchParams = useSearchParams();
   const fromLobby = searchParams.get('from') === 'lobby';
+  const { activeCourseId, setActiveCourseId } = useArena();
 
-  const documents = useSafeLiveQuery(() => db.documents.toArray(), [], []);
+  const userStats = useSafeLiveQuery(
+    () => db.userStats.get('singleton'),
+    [],
+    undefined
+  );
+  const allDocuments = useSafeLiveQuery(() => db.documents.toArray(), [], []);
   const allQuestionsRaw = useSafeLiveQuery(() => db.questions.toArray(), [], []);
-  const allQuestions = useMemo(
+  const allQuestionsBase = useMemo(
     () => allQuestionsRaw.filter((q) => !q.parentQuestionId),
     [allQuestionsRaw]
   );
-  const topics = useSafeLiveQuery(
+  const allTopics = useSafeLiveQuery(
     () => db.topics.orderBy('orderIndex').toArray(),
     [],
     []
   );
+
+  const courses = useMemo(() => getActiveCourses(userStats), [userStats]);
+  const scoped = useMemo(
+    () =>
+      filterScopeByCourse({
+        activeCourseId,
+        courses,
+        documents: allDocuments,
+        topics: allTopics,
+        questions: allQuestionsBase,
+        mistakes: [],
+      }),
+    [activeCourseId, courses, allDocuments, allTopics, allQuestionsBase]
+  );
+  const documents = scoped.documents;
+  const topics = scoped.topics;
+  const allQuestions = scoped.questions;
 
   const topicMap = useMemo(
     () => new Map(topics.map((t) => [t.id, t.title])),
@@ -568,6 +597,16 @@ function BossBattleContent() {
                   định dạng câu hỏi. Bạn có <strong>3 Khiên bảo vệ</strong> —
                   trả lời đúng để dồn Combo sát thương hạ Boss!
                 </p>
+                {scoped.isFiltered ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveCourseId(ALL_COURSES_ID)}
+                    className="mt-1.5 inline-flex items-center rounded-full border border-[#18181B] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-black text-[#92400E]"
+                  >
+                    Đang lọc theo môn · Hiện tất cả ({allDocuments.length} tài
+                    liệu)
+                  </button>
+                ) : null}
               </div>
             </div>
 

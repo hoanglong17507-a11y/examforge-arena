@@ -11,7 +11,7 @@ export function makeUnassignedTopicId(documentId: string): string {
  * Strictly returns false when selectedTopicIds is empty (no auto-select-all).
  */
 export function matchesSelectedTopic(
-  question: QuestionRecord,
+  question: Pick<QuestionRecord, 'topicId' | 'documentId'>,
   selectedTopicIds: string[],
   validTopicIds: Set<string>
 ): boolean {

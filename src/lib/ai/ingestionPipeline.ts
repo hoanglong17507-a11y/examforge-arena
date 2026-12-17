@@ -50,6 +50,7 @@ import type {
 
 export interface IngestionConfig {
   modelOverride?: string;
+  courseId?: string;
   questionsPerChunk: number;
   includeFeynmanChecks: boolean;
   difficultyPreset?: GenerationDifficultyPreset;
@@ -462,6 +463,7 @@ export async function runIngestionPipeline(params: {
           processedChunks: 0,
           totalChunks: currentChunks.length,
           summary: 'Đang bóc tách tri thức đa phương thức...',
+          courseId: config.courseId || undefined,
           cloudFileStatus:
             file.size > MAX_CLOUD_FILE_BYTES ? 'too_large' : 'local',
           chunkRanges,

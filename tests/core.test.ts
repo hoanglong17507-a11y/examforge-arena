@@ -41,8 +41,25 @@ import {
   parsePrebuiltQuestionsInput,
   SAMPLE_PREBUILT_JSON,
 } from '@/lib/import/prebuiltQuestionParser';
+import {
+  ALL_COURSES_ID,
+  filterScopeByCourse,
+  mergeCourseLists,
+  mergeFlashcardReviews,
+  resolveEffectiveExamDate,
+  UNASSIGNED_COURSE_ID,
+} from '@/lib/engine/courseManager';
+import {
+  buildAutoFlashcards,
+  computeNextFlashcardReview,
+} from '@/lib/engine/flashcardEngine';
+import {
+  calculateVietnameseGpaGrade,
+  gradeMockExamSubmission,
+} from '@/lib/engine/mockExamEngine';
 import type {
   AttemptRecord,
+  CourseRecord,
   MistakeRecord,
   QuestionRecord,
   TopicRecord,
@@ -575,4 +592,233 @@ test('PET_CATALOG & petEconomy enforce 4 rarity tiers, anti-farm dampening, and 
     getNextUnownedPetGoal(PET_CATALOG.map((p) => p.id), 5000),
     null
   );
+});
+
+test('courseManager scopes documents, topics, questions and exam dates per course cleanly', () => {
+  const courses: CourseRecord[] = [
+    {
+      id: 'c-phys',
+      name: 'Vật lý 1',
+      color: '#2563EB',
+      examDate: '2026-12-28',
+      createdAt: 100,
+      updatedAt: 100,
+    },
+    {
+      id: 'c-calc',
+      name: 'Giải tích 2',
+      color: '#10B981',
+      examDate: '2026-12-22',
+      createdAt: 200,
+      updatedAt: 200,
+    },
+  ];
+  const docs = [
+    { id: 'd1', courseId: 'c-phys' },
+    { id: 'd2', courseId: 'c-calc' },
+    { id: 'd3' }, // legacy unassigned
+  ];
+  const topics = [
+    { id: 't1', documentId: 'd1' },
+    { id: 't2', documentId: 'd2' },
+    { id: 't3', documentId: 'd3' },
+  ];
+  const qs = [
+    { id: 'q1', documentId: 'd1', topicId: 't1' },
+    { id: 'q2', documentId: 'd2', topicId: 't2' },
+    { id: 'q3', documentId: 'd3', topicId: 't3' },
+  ];
+
+  const scopedPhys = filterScopeByCourse({
+    activeCourseId: 'c-phys',
+    courses,
+    documents: docs,
+    topics,
+    questions: qs,
+    mistakes: [],
+  });
+  assert.deepEqual(
+    scopedPhys.documents.map((d) => d.id),
+    ['d1']
+  );
+  assert.deepEqual(
+    scopedPhys.questions.map((q) => q.id),
+    ['q1']
+  );
+  assert.equal(scopedPhys.unassignedCount, 1);
+
+  const scopedUnassigned = filterScopeByCourse({
+    activeCourseId: UNASSIGNED_COURSE_ID,
+    courses,
+    documents: docs,
+    topics,
+    questions: qs,
+    mistakes: [],
+  });
+  assert.deepEqual(
+    scopedUnassigned.documents.map((d) => d.id),
+    ['d3']
+  );
+
+  // Exam date resolution picks course date, or nearest upcoming when viewing All
+  assert.equal(
+    resolveEffectiveExamDate('c-phys', courses, '2026-12-30', '2026-12-20'),
+    '2026-12-28'
+  );
+  assert.equal(
+    resolveEffectiveExamDate(ALL_COURSES_ID, courses, '2026-12-30', '2026-12-20'),
+    '2026-12-22'
+  );
+
+  // Per-item JSONB merge keeps latest updatedAt
+  const merged = mergeCourseLists(courses, [
+    {
+      ...courses[0],
+      name: 'Vật lý Đại cương 1',
+      updatedAt: 500,
+    },
+  ]);
+  assert.equal(merged.find((c) => c.id === 'c-phys')?.name, 'Vật lý Đại cương 1');
+
+  const mergedReviews = mergeFlashcardReviews(
+    {
+      'fc-1': {
+        cardId: 'fc-1',
+        rating: 'fuzzy',
+        intervalDays: 1,
+        reps: 1,
+        nextReviewAt: 1000,
+        lastReviewedAt: 100,
+      },
+    },
+    {
+      'fc-1': {
+        cardId: 'fc-1',
+        rating: 'known',
+        intervalDays: 3,
+        reps: 2,
+        nextReviewAt: 2000,
+        lastReviewedAt: 500,
+      },
+    }
+  );
+  assert.equal(mergedReviews['fc-1'].rating, 'known');
+});
+
+test('flashcardEngine generates 0-token cards and enforces SRS intervals + daily XP cap', () => {
+  const topic: TopicRecord = {
+    id: 'topic-rlc',
+    documentId: 'doc-1',
+    title: 'Mạch RLC',
+    orderIndex: 0,
+    priorityTag: 'high_yield',
+    keyFormulasLatex: ['Z = \\sqrt{R^2 + (Z_L - Z_C)^2}'],
+    summary: 'Tổng trở mạch RLC nối tiếp',
+    masteryScore: 0,
+    totalAttempts: 0,
+    avgResponseMs: 0,
+  };
+  const cards = buildAutoFlashcards([topic], [makeQuestion({ topicId: 'topic-rlc' })]);
+  // 1 summary card + 1 formula card + 1 question card
+  assert.equal(cards.length, 3);
+  assert.match(cards[1].frontLatex, /Z = \\text\{\?\}/);
+
+  const now = 1_765_000_000_000;
+  const firstKnown = computeNextFlashcardReview(
+    undefined,
+    'known',
+    'fc-1',
+    now,
+    '2026-12-17'
+  );
+  assert.equal(firstKnown.nextState.intervalDays, 3);
+  assert.equal(firstKnown.xpAwarded, 8);
+
+  // Same-day repeat grants 0 XP (anti-farm)
+  const repeatSameDay = computeNextFlashcardReview(
+    firstKnown.nextState,
+    'known',
+    'fc-1',
+    now + 60_000,
+    '2026-12-17'
+  );
+  assert.equal(repeatSameDay.nextState.intervalDays, 6);
+  assert.equal(repeatSameDay.xpAwarded, 0);
+
+  // Next calendar day grants XP again
+  const nextDay = computeNextFlashcardReview(
+    repeatSameDay.nextState,
+    'fuzzy',
+    'fc-1',
+    now + 86_400_000,
+    '2026-12-18'
+  );
+  assert.equal(nextDay.nextState.intervalDays, 1);
+  assert.equal(nextDay.xpAwarded, 4);
+});
+
+test('mockExamEngine grades all formats accurately and converts score/10 to GPA letter grades', () => {
+  assert.equal(calculateVietnameseGpaGrade(9.5).letter, 'A+');
+  assert.equal(calculateVietnameseGpaGrade(8.5).letter, 'A');
+  assert.equal(calculateVietnameseGpaGrade(8.0).isHonors, true);
+  assert.equal(calculateVietnameseGpaGrade(7.5).letter, 'B');
+  assert.equal(calculateVietnameseGpaGrade(7.5).isHonors, false);
+  assert.equal(calculateVietnameseGpaGrade(3.5).letter, 'F');
+
+  const q1 = makeQuestion({ id: 'mq1', type: 'single_choice', correctOptionIds: ['B'] });
+  const q2 = makeQuestion({
+    id: 'mq2',
+    type: 'short_answer',
+    options: [],
+    correctOptionIds: [],
+    shortAnswerSpec: { numericValue: 220, tolerance: 0.5, unit: 'V', acceptedTexts: ['220'] },
+  });
+  const q3 = makeQuestion({
+    id: 'mq3',
+    type: 'multi_choice',
+    correctOptionIds: ['A', 'C'],
+  });
+  const q4 = makeQuestion({ id: 'mq4', type: 'spot_the_error', correctOptionIds: ['D'] });
+
+  const report = gradeMockExamSubmission([q1, q2, q3, q4], {
+    mq1: { selectedOptionIds: ['B'], shortAnswerText: '' },
+    mq2: { selectedOptionIds: [], shortAnswerText: '220' },
+    mq3: { selectedOptionIds: ['A'], shortAnswerText: '' }, // wrong (incomplete multi)
+    // mq4 left unanswered
+  });
+
+  assert.equal(report.totalQuestions, 4);
+  assert.equal(report.correctCount, 2);
+  assert.equal(report.unansweredCount, 1);
+  assert.equal(report.wrongCount, 2);
+  assert.equal(report.scoreOutOf10, 5);
+  assert.equal(report.gpa.letter, 'D+');
+
+  // Verify mock_exam + new fields pass arenaBackupSchema
+  const backupValid = arenaBackupSchema.safeParse({
+    schemaVersion: 1,
+    exportedAt: '2026-12-17T00:00:00Z',
+    documents: [],
+    topics: [],
+    questions: [],
+    attempts: [],
+    mistakes: [],
+    studySessions: [
+      {
+        id: 'sess-mock-1',
+        mode: 'mock_exam',
+        topicIds: ['topic-1'],
+        totalQuestions: 4,
+        correctCount: 2,
+        maxCombo: 2,
+        score: 200,
+        scoreOutOf10: 5,
+        letterGrade: 'D+',
+        durationMs: 60000,
+        startedAt: 1700000000000,
+      },
+    ],
+    userStats: [],
+  });
+  assert.equal(backupValid.success, true);
 });

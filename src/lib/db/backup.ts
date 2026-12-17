@@ -31,6 +31,7 @@ const documentRecordSchema = z
     processedChunks: z.number().int().nonnegative(),
     totalChunks: z.number().int().positive(),
     summary: z.string(),
+    courseId: z.string().optional(),
     storagePath: z.string().optional(),
     chunkRanges: z.array(documentChunkRangeSchema).optional(),
     updatedAt: z.number().optional(),
@@ -96,13 +97,22 @@ const questionRecordSchema = z
   })
   .passthrough();
 
+const ARENA_MODE_ENUM = z.enum([
+  'standard',
+  'sudden_death',
+  'blitz',
+  'boss',
+  'redemption',
+  'mock_exam',
+]);
+
 const attemptRecordSchema = z
   .object({
     id: z.string().min(1),
     sessionId: z.string().min(1),
     questionId: z.string().min(1),
     topicId: z.string(),
-    mode: z.enum(['standard', 'sudden_death', 'blitz', 'boss', 'redemption']),
+    mode: ARENA_MODE_ENUM,
     submittedOptionIds: z.array(optionIdSchema).optional(),
     submittedText: z.string().optional(),
     isCorrect: z.boolean(),
@@ -135,16 +145,59 @@ const mistakeRecordSchema = z
 const studySessionRecordSchema = z
   .object({
     id: z.string().min(1),
-    mode: z.enum(['standard', 'sudden_death', 'blitz', 'boss', 'redemption']),
+    mode: ARENA_MODE_ENUM,
     topicIds: z.array(z.string()),
     totalQuestions: z.number().int().nonnegative(),
     correctCount: z.number().int().nonnegative(),
     maxCombo: z.number().int().nonnegative(),
     score: z.number(),
+    scoreOutOf10: z.number().min(0).max(10).optional(),
+    letterGrade: z.string().optional(),
+    courseId: z.string().optional(),
     bossDefeated: z.boolean().optional(),
     durationMs: z.number().nonnegative(),
     startedAt: z.number(),
     completedAt: z.number().optional(),
+  })
+  .passthrough();
+
+const courseRecordSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    color: z.string().min(1),
+    examDate: z.string().optional(),
+    createdAt: z.number(),
+    updatedAt: z.number(),
+    deletedAt: z.number().optional(),
+  })
+  .passthrough();
+
+const flashcardReviewStateSchema = z
+  .object({
+    cardId: z.string().min(1),
+    rating: z.enum(['forgot', 'fuzzy', 'known']),
+    intervalDays: z.number().nonnegative(),
+    reps: z.number().int().nonnegative(),
+    nextReviewAt: z.number(),
+    lastReviewedAt: z.number(),
+    lastXpDate: z.string().optional(),
+  })
+  .passthrough();
+
+const customFlashcardSchema = z
+  .object({
+    id: z.string().min(1),
+    courseId: z.string().optional(),
+    topicId: z.string().min(1),
+    documentId: z.string().optional(),
+    frontLatex: z.string(),
+    backLatex: z.string(),
+    tag: z.string().optional(),
+    source: z.enum(['manual', 'ai']),
+    createdAt: z.number(),
+    updatedAt: z.number(),
+    deletedAt: z.number().optional(),
   })
   .passthrough();
 
@@ -163,6 +216,9 @@ const userStatsRecordSchema = z
     examDate: z.string().optional(),
     blitzHighScore: z.number().nonnegative().optional(),
     lastStudyAt: z.number().optional(),
+    courses: z.array(courseRecordSchema).optional(),
+    flashcardReviews: z.record(z.string(), flashcardReviewStateSchema).optional(),
+    customFlashcards: z.array(customFlashcardSchema).optional(),
     updatedAt: z.number().optional(),
   })
   .passthrough();

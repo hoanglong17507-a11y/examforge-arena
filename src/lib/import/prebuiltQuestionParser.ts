@@ -754,6 +754,7 @@ export async function saveImportedQuestionSet(params: {
   parsed: ParsedPrebuiltResult;
   targetMode: 'new' | 'existing';
   newDocumentTitle?: string;
+  courseId?: string;
   existingDocumentId?: string;
   existingTopicId?: string; // '' hoặc undefined => tự tạo chương theo file trong doc đã chọn
 }): Promise<{ documentId: string; topicCount: number; questionCount: number }> {
@@ -761,6 +762,7 @@ export async function saveImportedQuestionSet(params: {
     parsed,
     targetMode,
     newDocumentTitle,
+    courseId,
     existingDocumentId,
     existingTopicId,
   } = params;
@@ -850,6 +852,7 @@ export async function saveImportedQuestionSet(params: {
           summary:
             parsed.detectedSummary ||
             `Bộ câu hỏi nhập trực tiếp (0 Token AI) gồm ${parsed.validItems.length} câu.`,
+          courseId: courseId || undefined,
           cloudFileStatus: 'local',
           updatedAt: now,
           createdAt: now,

@@ -8,12 +8,14 @@ import {
 } from '@/components/layout/settings/ApiProviderTab';
 import { CloudSyncTab } from '@/components/layout/settings/CloudSyncTab';
 import { BackupRestoreTab } from '@/components/layout/settings/BackupRestoreTab';
+import { DiagnosticsTab } from '@/components/layout/settings/DiagnosticsTab';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
+import type { SettingsTabId } from '@/components/providers/ArenaProvider';
 import type { AiProviderStore } from '@/types/arena';
 
 interface ApiKeySettingsModalProps {
   isOpen: boolean;
-  defaultTab: 'api' | 'backup' | 'cloud';
+  defaultTab: SettingsTabId;
   providerStore: AiProviderStore;
   onSaveProviderStore: (next: AiProviderStore) => void;
   onClose: () => void;
@@ -26,9 +28,7 @@ export function ApiKeySettingsModal({
   onSaveProviderStore,
   onClose,
 }: ApiKeySettingsModalProps) {
-  const [activeTab, setActiveTab] = useState<'api' | 'backup' | 'cloud'>(
-    defaultTab
-  );
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(defaultTab);
   const [localStore, setLocalStore] = useState<AiProviderStore>(providerStore);
   const [editingId, setEditingId] = useState<string>(
     providerStore.activeProfileId
@@ -125,13 +125,27 @@ export function ApiKeySettingsModal({
               setActiveTab('backup');
               setStatusMessage(null);
             }}
-            className={`shrink-0 border-b-[3px] pb-2.5 text-xs font-black transition-colors sm:text-sm ${
+            className={`mr-4 shrink-0 border-b-[3px] pb-2.5 text-xs font-black transition-colors sm:text-sm ${
               activeTab === 'backup'
                 ? 'border-[#10B981] text-[#059669]'
                 : 'border-transparent text-[#52525B] hover:text-[#18181B]'
             }`}
           >
             Sao lưu (.json)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('diagnostics');
+              setStatusMessage(null);
+            }}
+            className={`shrink-0 border-b-[3px] pb-2.5 text-xs font-black transition-colors sm:text-sm ${
+              activeTab === 'diagnostics'
+                ? 'border-[#F59E0B] text-[#B45309]'
+                : 'border-transparent text-[#52525B] hover:text-[#18181B]'
+            }`}
+          >
+            Kiểm định kỹ thuật
           </button>
         </div>
 
@@ -153,12 +167,14 @@ export function ApiKeySettingsModal({
               setBusy={setBusy}
               onStatusMessage={setStatusMessage}
             />
-          ) : (
+          ) : activeTab === 'backup' ? (
             <BackupRestoreTab
               busy={busy}
               setBusy={setBusy}
               onStatusMessage={setStatusMessage}
             />
+          ) : (
+            <DiagnosticsTab />
           )}
 
           {statusMessage ? (

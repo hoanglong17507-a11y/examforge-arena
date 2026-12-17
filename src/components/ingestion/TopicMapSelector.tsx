@@ -26,6 +26,13 @@ import {
 } from '@/lib/ai/ingestionPipeline';
 import { GenerationOrderControls } from '@/components/ingestion/GenerationOrderControls';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
+import {
+  ALL_COURSES_ID,
+  assignDocumentToCourse,
+  filterScopeByCourse,
+  getActiveCourses,
+} from '@/lib/engine/courseManager';
+import { useArena } from '@/components/providers/ArenaProvider';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import type { GenerationDifficultyPreset } from '@/lib/ai/generationOrder';
@@ -51,12 +58,18 @@ const PRIORITY_META: Record<
 
 export function TopicMapSelector() {
   const router = useRouter();
-  const documents = useSafeLiveQuery(
+  const { activeCourseId, setActiveCourseId } = useArena();
+  const userStats = useSafeLiveQuery(
+    () => db.userStats.get('singleton'),
+    [],
+    undefined
+  );
+  const allDocuments = useSafeLiveQuery(
     () => db.documents.orderBy('createdAt').reverse().toArray(),
     [],
     []
   );
-  const topics = useSafeLiveQuery(
+  const allTopics = useSafeLiveQuery(
     () => db.topics.orderBy('orderIndex').toArray(),
     [],
     []
@@ -66,10 +79,31 @@ export function TopicMapSelector() {
     [],
     []
   );
-  const questions = useMemo(
+  const allQuestions = useMemo(
     () => allQuestionsRaw.filter((q) => !q.parentQuestionId),
     [allQuestionsRaw]
   );
+
+  const courses = useMemo(() => getActiveCourses(userStats), [userStats]);
+  const courseMap = useMemo(
+    () => new Map(courses.map((c) => [c.id, c])),
+    [courses]
+  );
+  const scoped = useMemo(
+    () =>
+      filterScopeByCourse({
+        activeCourseId,
+        courses,
+        documents: allDocuments,
+        topics: allTopics,
+        questions: allQuestions,
+        mistakes: [],
+      }),
+    [activeCourseId, courses, allDocuments, allTopics, allQuestions]
+  );
+  const documents = scoped.documents;
+  const topics = scoped.topics;
+  const questions = scoped.questions;
 
   const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>([]);
   const [collapsedDocIds, setCollapsedDocIds] = useState<Record<string, boolean>>(
@@ -219,10 +253,21 @@ export function TopicMapSelector() {
     <section className="space-y-4 rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile">
       <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
         <div>
-          <h2 className="text-lg font-black text-[#18181B]">
-            Bản Đồ Chương Mục &amp; Tài Liệu Đã Nạp ({documents.length} tài liệu ·{' '}
-            {topics.length} chương)
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-black text-[#18181B]">
+              Bản Đồ Chương Mục &amp; Tài Liệu Đã Nạp ({documents.length} tài
+              liệu · {topics.length} chương)
+            </h2>
+            {scoped.isFiltered ? (
+              <button
+                type="button"
+                onClick={() => setActiveCourseId(ALL_COURSES_ID)}
+                className="rounded-full border border-[#18181B] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-black text-[#92400E] hover:brightness-95"
+              >
+                Đang lọc theo môn · Hiện tất cả ({allDocuments.length})
+              </button>
+            ) : null}
+          </div>
           <p className="text-xs font-medium text-[#52525B]">
             Tick chọn 1 hoặc trộn nhiều chương để đưa vào Sảnh Đấu (hoặc để
             trống để chọn tất cả)
@@ -332,6 +377,31 @@ export function TopicMapSelector() {
                         <span className="rounded-lg border border-[#18181B] bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-black text-[#92400E]">
                           Đang bóc tách ({doc.processedChunks}/{doc.totalChunks})
                         </span>
+                      ) : null}
+                      {courses.length > 0 ? (
+                        <select
+                          aria-label={`Chọn môn cho ${doc.title}`}
+                          value={
+                            doc.courseId && courseMap.has(doc.courseId)
+                              ? doc.courseId
+                              : ''
+                          }
+                          onChange={(e) => {
+                            soundEngine.playClick();
+                            void assignDocumentToCourse(
+                              doc.id,
+                              e.target.value || null
+                            );
+                          }}
+                          className="rounded-lg border border-[#18181B] bg-white px-2 py-0.5 text-[11px] font-black text-[#18181B]"
+                        >
+                          <option value="">Chưa phân môn</option>
+                          {courses.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              Môn: {c.name}
+                            </option>
+                          ))}
+                        </select>
                       ) : null}
                     </div>
                     <h3 className="text-base font-black text-[#18181B]">

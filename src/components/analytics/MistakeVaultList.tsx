@@ -14,6 +14,12 @@ import {
   Swords,
 } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
+import { useArena } from '@/components/providers/ArenaProvider';
+import {
+  ALL_COURSES_ID,
+  filterScopeByCourse,
+  getActiveCourses,
+} from '@/lib/engine/courseManager';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { saveArenaLaunchConfig } from '@/lib/engine/sessionConfig';
 import { soundEngine } from '@/lib/audio/soundEngine';
@@ -64,17 +70,48 @@ const STATUS_META: Record<
 
 export function MistakeVaultList() {
   const router = useRouter();
+  const { activeCourseId, setActiveCourseId } = useArena();
+  const userStats = useSafeLiveQuery(
+    () => db.userStats.get('singleton'),
+    [],
+    undefined
+  );
+  const allDocuments = useSafeLiveQuery(() => db.documents.toArray(), [], []);
   const mistakesRaw = useSafeLiveQuery(() => db.mistakes.toArray(), [], []);
-  const mistakes = useMemo(
+  const allMistakesSorted = useMemo(
     () => [...mistakesRaw].sort((a, b) => b.lastMistakeAt - a.lastMistakeAt),
     [mistakesRaw]
   );
   const allQuestions = useSafeLiveQuery(() => db.questions.toArray(), [], []);
-  const questions = useMemo(
+  const allQuestionsBase = useMemo(
     () => allQuestions.filter((q) => !q.parentQuestionId),
     [allQuestions]
   );
-  const topics = useSafeLiveQuery(() => db.topics.toArray(), [], []);
+  const allTopics = useSafeLiveQuery(() => db.topics.toArray(), [], []);
+
+  const courses = useMemo(() => getActiveCourses(userStats), [userStats]);
+  const scoped = useMemo(
+    () =>
+      filterScopeByCourse({
+        activeCourseId,
+        courses,
+        documents: allDocuments,
+        topics: allTopics,
+        questions: allQuestionsBase,
+        mistakes: allMistakesSorted,
+      }),
+    [
+      activeCourseId,
+      courses,
+      allDocuments,
+      allTopics,
+      allQuestionsBase,
+      allMistakesSorted,
+    ]
+  );
+  const mistakes = scoped.mistakes;
+  const questions = scoped.questions;
+  const topics = scoped.topics;
 
   const [activeTab, setActiveTab] = useState<'mistakes' | 'bank'>('mistakes');
   const [topicFilter, setTopicFilter] = useState<string>('all');
@@ -187,6 +224,15 @@ export function MistakeVaultList() {
                 nhẹ. Nhấn nút <strong>Sửa trực tiếp</strong> ở bất kỳ thẻ nào để
                 chỉnh công thức KaTeX ngay lập tức.
               </p>
+              {scoped.isFiltered ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveCourseId(ALL_COURSES_ID)}
+                  className="mt-1.5 inline-flex items-center rounded-full border border-[#18181B] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-black text-[#92400E]"
+                >
+                  Đang lọc theo môn · Hiện tất cả ({allQuestionsBase.length} câu)
+                </button>
+              ) : null}
             </div>
           </div>
 

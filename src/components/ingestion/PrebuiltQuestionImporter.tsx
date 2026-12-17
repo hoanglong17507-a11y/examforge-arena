@@ -17,6 +17,12 @@ import {
 import { db } from '@/lib/db/dexie';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import {
+  ALL_COURSES_ID,
+  getActiveCourses,
+  UNASSIGNED_COURSE_ID,
+} from '@/lib/engine/courseManager';
+import { useArena } from '@/components/providers/ArenaProvider';
+import {
   EXTERNAL_AI_PROMPT_TEMPLATE,
   parsePrebuiltQuestionsInput,
   SAMPLE_PREBUILT_JSON,
@@ -37,6 +43,13 @@ interface PrebuiltQuestionImporterProps {
 export function PrebuiltQuestionImporter({
   onImportSuccess,
 }: PrebuiltQuestionImporterProps) {
+  const { activeCourseId } = useArena();
+  const userStats = useSafeLiveQuery(
+    () => db.userStats.get('singleton'),
+    [],
+    undefined
+  );
+  const courses = useMemo(() => getActiveCourses(userStats), [userStats]);
   const documents = useSafeLiveQuery(
     () => db.documents.orderBy('createdAt').reverse().toArray(),
     [],
@@ -51,6 +64,7 @@ export function PrebuiltQuestionImporter({
   const [rawInput, setRawInput] = useState('');
   const [targetMode, setTargetMode] = useState<'new' | 'existing'>('new');
   const [newDocumentTitle, setNewDocumentTitle] = useState('');
+  const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedDocId, setSelectedDocId] = useState('');
   const [selectedTopicId, setSelectedTopicId] = useState('');
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -83,6 +97,20 @@ export function PrebuiltQuestionImporter({
     if (!rawInput.trim()) return null;
     return parsePrebuiltQuestionsInput(rawInput);
   }, [rawInput]);
+
+  const effectiveCourseId = useMemo(() => {
+    if (selectedCourseId && courses.some((c) => c.id === selectedCourseId)) {
+      return selectedCourseId;
+    }
+    if (
+      activeCourseId !== ALL_COURSES_ID &&
+      activeCourseId !== UNASSIGNED_COURSE_ID &&
+      courses.some((c) => c.id === activeCourseId)
+    ) {
+      return activeCourseId;
+    }
+    return '';
+  }, [selectedCourseId, activeCourseId, courses]);
 
   const effectiveDocId = useMemo(() => {
     if (selectedDocId && documents.some((d) => d.id === selectedDocId)) {
@@ -153,6 +181,7 @@ export function PrebuiltQuestionImporter({
         parsed,
         targetMode,
         newDocumentTitle: newDocumentTitle.trim() || parsed.detectedTitle,
+        courseId: targetMode === 'new' ? effectiveCourseId || undefined : undefined,
         existingDocumentId:
           targetMode === 'existing' ? effectiveDocId : undefined,
         existingTopicId:
@@ -327,19 +356,40 @@ export function PrebuiltQuestionImporter({
             </div>
 
             {targetMode === 'new' ? (
-              <div>
-                <label className="mb-1 block text-[11px] font-bold text-[#52525B]">
-                  Tên bộ đề mới (tùy chọn)
-                </label>
-                <input
-                  type="text"
-                  value={newDocumentTitle}
-                  onChange={(e) => setNewDocumentTitle(e.target.value)}
-                  placeholder={
-                    parsed?.detectedTitle ?? 'VD: Đề cương Vật lý Đại cương 2'
-                  }
-                  className="w-full rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs font-bold text-[#18181B] focus:border-[#2563EB] focus:outline-none"
-                />
+              <div className="space-y-2.5">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-[#52525B]">
+                    Tên bộ đề mới (tùy chọn)
+                  </label>
+                  <input
+                    type="text"
+                    value={newDocumentTitle}
+                    onChange={(e) => setNewDocumentTitle(e.target.value)}
+                    placeholder={
+                      parsed?.detectedTitle ?? 'VD: Đề cương Vật lý Đại cương 2'
+                    }
+                    className="w-full rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs font-bold text-[#18181B] focus:border-[#2563EB] focus:outline-none"
+                  />
+                </div>
+                {courses.length > 0 ? (
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-[#52525B]">
+                      Gắn vào môn học
+                    </label>
+                    <select
+                      value={effectiveCourseId}
+                      onChange={(e) => setSelectedCourseId(e.target.value)}
+                      className="w-full rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs font-bold text-[#18181B]"
+                    >
+                      <option value="">Chưa phân môn</option>
+                      {courses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
               </div>
             ) : (
               <div className="space-y-2">

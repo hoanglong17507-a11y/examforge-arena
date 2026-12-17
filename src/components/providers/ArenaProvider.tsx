@@ -23,7 +23,10 @@ import {
   syncAllWithSupabase,
 } from '@/lib/cloud/syncEngine';
 import { isSupabaseConfigured } from '@/lib/cloud/supabaseClient';
+import { ALL_COURSES_ID } from '@/lib/engine/courseManager';
 import type { AiProviderProfile, AiProviderStore } from '@/types/arena';
+
+const ACTIVE_COURSE_STORAGE_KEY = 'examforge_active_course_id';
 
 const LazyApiKeySettingsModal = dynamic(
   () =>
@@ -34,17 +37,20 @@ const LazyApiKeySettingsModal = dynamic(
 );
 
 export type CloudSyncState = 'local' | 'syncing' | 'synced' | 'error';
+export type SettingsTabId = 'api' | 'backup' | 'cloud' | 'diagnostics';
 
 interface ArenaContextValue {
   isDbReady: boolean;
+  activeCourseId: string;
+  setActiveCourseId: (courseId: string) => void;
   providerStore: AiProviderStore;
   activeProvider: AiProviderProfile;
   hasApiKey: boolean;
   updateProviderStore: (next: AiProviderStore) => void;
   refreshProviderStore: () => void;
   isSettingsModalOpen: boolean;
-  settingsDefaultTab: 'api' | 'backup' | 'cloud';
-  openSettingsModal: (tab?: 'api' | 'backup' | 'cloud') => void;
+  settingsDefaultTab: SettingsTabId;
+  openSettingsModal: (tab?: SettingsTabId) => void;
   closeSettingsModal: () => void;
   isMuted: boolean;
   toggleMute: () => void;
@@ -65,13 +71,14 @@ const ArenaContext = createContext<ArenaContextValue | null>(null);
 
 export function ArenaProvider({ children }: { children: React.ReactNode }) {
   const [isDbReady, setIsDbReady] = useState(false);
+  const [activeCourseId, setActiveCourseIdState] =
+    useState<string>(ALL_COURSES_ID);
   const [providerStore, setProviderStore] = useState<AiProviderStore>(
     DEFAULT_PROVIDER_STORE
   );
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-  const [settingsDefaultTab, setSettingsDefaultTab] = useState<
-    'api' | 'backup' | 'cloud'
-  >('api');
+  const [settingsDefaultTab, setSettingsDefaultTab] =
+    useState<SettingsTabId>('api');
   const [isMuted, setIsMuted] = useState(false);
   const [isBrownNoiseOn, setIsBrownNoiseOn] = useState(false);
 
@@ -86,6 +93,12 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshProviderStore();
     setIsMuted(soundEngine.isMuted());
+    if (typeof window !== 'undefined') {
+      const savedCourse = window.localStorage.getItem(ACTIVE_COURSE_STORAGE_KEY);
+      if (savedCourse && savedCourse.trim()) {
+        setActiveCourseIdState(savedCourse.trim());
+      }
+    }
 
     let cancelled = false;
     void (async () => {
@@ -113,19 +126,24 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshProviderStore]);
 
+  const setActiveCourseId = useCallback((courseId: string) => {
+    const next = courseId.trim() || ALL_COURSES_ID;
+    setActiveCourseIdState(next);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(ACTIVE_COURSE_STORAGE_KEY, next);
+    }
+  }, []);
+
   const updateProviderStore = useCallback((next: AiProviderStore) => {
     const saved = saveProviderStore(next);
     setProviderStore(saved);
   }, []);
 
-  const openSettingsModal = useCallback(
-    (tab: 'api' | 'backup' | 'cloud' = 'api') => {
-      soundEngine.playClick();
-      setSettingsDefaultTab(tab);
-      setIsSettingsModalOpen(true);
-    },
-    []
-  );
+  const openSettingsModal = useCallback((tab: SettingsTabId = 'api') => {
+    soundEngine.playClick();
+    setSettingsDefaultTab(tab);
+    setIsSettingsModalOpen(true);
+  }, []);
 
   const closeSettingsModal = useCallback(() => {
     setIsSettingsModalOpen(false);
@@ -224,6 +242,8 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<ArenaContextValue>(
     () => ({
       isDbReady,
+      activeCourseId,
+      setActiveCourseId,
       providerStore,
       activeProvider,
       hasApiKey,
@@ -245,6 +265,8 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       isDbReady,
+      activeCourseId,
+      setActiveCourseId,
       providerStore,
       activeProvider,
       hasApiKey,

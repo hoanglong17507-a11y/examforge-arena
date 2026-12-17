@@ -2,16 +2,13 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import {
-  AlertTriangle,
   BookOpen,
   CalendarClock,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
+  ClipboardCheck,
   Database,
   FileJson,
   FileText,
@@ -20,23 +17,25 @@ import {
   Layers,
   ShieldAlert,
   Skull,
+  Sparkles,
   Swords,
-  Volume2,
+  Wrench,
   Zap,
 } from 'lucide-react';
-import { db } from '@/lib/db/dexie';
+import { db, getTodayIsoDate } from '@/lib/db/dexie';
 import { MasteryHeatmap } from '@/components/analytics/MasteryHeatmap';
-
-const AcademicMarkdown = dynamic(
-  () =>
-    import('@/components/academic/AcademicMarkdown').then(
-      (m) => m.AcademicMarkdown
-    ),
-  { ssr: false }
-);
+import { CourseSwitcherBar } from '@/components/courses/CourseSwitcherBar';
 import { DashboardPetWidget } from '@/components/pets/DashboardPetWidget';
 import { useArena } from '@/components/providers/ArenaProvider';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import {
+  ALL_COURSES_ID,
+  filterScopeByCourse,
+  getActiveCourses,
+  resolveEffectiveExamDate,
+  UNASSIGNED_COURSE_ID,
+  updateCourse,
+} from '@/lib/engine/courseManager';
 import {
   buildSrsRescueQueue,
   getDaysUntilExam,
@@ -51,45 +50,27 @@ const MODE_LABEL: Record<ArenaMode, string> = {
   blitz: '60s Cấp Tốc',
   boss: 'Đấu Trùm',
   redemption: 'Xóa Điểm Mù',
+  mock_exam: 'Thi Thử',
 };
-
-const STRESS_TEST_VALID_LATEX = `${String.raw`
-Biểu thức inline: $E_n = \frac{n^2 \pi^2 \hbar^2}{2 m L^2}$ với $n \in \mathbb{N}^*$.
-
-$$J(r,\theta,\varphi) = \det \begin{pmatrix} \sin\varphi\cos\theta & r\cos\varphi\cos\theta & -r\sin\varphi\sin\theta \\ \sin\varphi\sin\theta & r\cos\varphi\sin\theta & r\sin\varphi\cos\theta \\ \cos\varphi & -r\sin\varphi & 0 \end{pmatrix} = r^2\sin\varphi$$
-
-$$\oint_{\partial S} \vec{B}\cdot\mathrm{d}\vec{l} = \iint_S \left(\nabla \times \vec{B}\right)\cdot\mathrm{d}\vec{A} = \mu_0 I_{\text{enc}} + \mu_0\varepsilon_0 \frac{\mathrm{d}}{\mathrm{d}t}\iint_S \vec{E}\cdot\mathrm{d}\vec{A}$$
-
-| Đại lượng | Ký hiệu | Đơn vị SI |
-| :--- | :---: | :---: |
-| Từ thông | $\Phi_B$ | $\text{Wb}$ |
-| Suất điện động | $\mathcal{E}$ | $\text{V}$ |
-`}
-
-\`\`\`ts
-const maxEmf = N * B0 * A * omega * Math.cos(theta); // Volt (SI)
-\`\`\``;
-
-const STRESS_TEST_BROKEN_LATEX = String.raw`$$\oint_C \frac{1}{x+1 \mathrm{d}x$$`;
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { hasApiKey, openSettingsModal } = useArena();
+  const { activeCourseId, hasApiKey, openSettingsModal } = useArena();
 
-  const documents = useSafeLiveQuery(() => db.documents.toArray(), [], []);
-  const topics = useSafeLiveQuery(
+  const allDocuments = useSafeLiveQuery(() => db.documents.toArray(), [], []);
+  const allTopics = useSafeLiveQuery(
     () => db.topics.orderBy('orderIndex').toArray(),
     [],
     []
   );
   const questionsRaw = useSafeLiveQuery(() => db.questions.toArray(), [], []);
-  const questions = useMemo(
+  const allQuestions = useMemo(
     () => questionsRaw.filter((q) => !q.parentQuestionId),
     [questionsRaw]
   );
   const attempts = useSafeLiveQuery(() => db.attempts.toArray(), [], []);
   const mistakes = useSafeLiveQuery(() => db.mistakes.toArray(), [], []);
-  const activeMistakes = useMemo(
+  const allActiveMistakes = useMemo(
     () => mistakes.filter((m) => m.status !== 'cleared'),
     [mistakes]
   );
@@ -98,10 +79,6 @@ export default function DashboardPage() {
     [],
     []
   );
-  const recentSessions = useMemo(
-    () => [...sessionsRaw].sort((a, b) => b.startedAt - a.startedAt).slice(0, 6),
-    [sessionsRaw]
-  );
   const userStats = useSafeLiveQuery(
     () => db.userStats.get('singleton'),
     [],
@@ -109,22 +86,72 @@ export default function DashboardPage() {
   );
 
   const [mounted, setMounted] = useState(false);
-  const [showDiagnostics, setShowDiagnostics] = useState(false);
-  const [customBrokenLatex, setCustomBrokenLatex] = useState(
-    STRESS_TEST_BROKEN_LATEX
-  );
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const daysUntilExam = mounted
-    ? getDaysUntilExam(userStats?.examDate)
-    : null;
+  const courses = useMemo(() => getActiveCourses(userStats), [userStats]);
+  const selectedCourse = useMemo(
+    () => courses.find((c) => c.id === activeCourseId),
+    [courses, activeCourseId]
+  );
+
+  const scoped = useMemo(
+    () =>
+      filterScopeByCourse({
+        activeCourseId,
+        courses,
+        documents: allDocuments,
+        topics: allTopics,
+        questions: allQuestions,
+        mistakes: allActiveMistakes,
+      }),
+    [activeCourseId, courses, allDocuments, allTopics, allQuestions, allActiveMistakes]
+  );
+
+  const documents = scoped.documents;
+  const topics = scoped.topics;
+  const questions = scoped.questions;
+  const activeMistakes = scoped.mistakes;
+
+  const recentSessions = useMemo(() => {
+    const filtered =
+      activeCourseId !== ALL_COURSES_ID &&
+      activeCourseId !== UNASSIGNED_COURSE_ID
+        ? sessionsRaw.filter(
+            (s) =>
+              s.courseId === activeCourseId ||
+              s.topicIds.some((tid) => topics.some((t) => t.id === tid))
+          )
+        : sessionsRaw;
+    return [...filtered].sort((a, b) => b.startedAt - a.startedAt).slice(0, 6);
+  }, [sessionsRaw, activeCourseId, topics]);
+
+  const effectiveExamDate = useMemo(
+    () =>
+      resolveEffectiveExamDate(
+        activeCourseId,
+        courses,
+        userStats?.examDate,
+        mounted ? getTodayIsoDate() : undefined
+      ),
+    [activeCourseId, courses, userStats?.examDate, mounted]
+  );
+
+  const daysUntilExam = mounted ? getDaysUntilExam(effectiveExamDate) : null;
   const srsRescueQueue = useMemo(
     () => buildSrsRescueQueue(questions, attempts, mistakes, topics, 10),
     [questions, attempts, mistakes, topics]
   );
+
+  const handleExamDateChange = (nextDate: string) => {
+    if (selectedCourse) {
+      void updateCourse(selectedCourse.id, { examDate: nextDate });
+      return;
+    }
+    void setExamDateInStats(nextDate);
+  };
 
   const questionCountByTopic = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -159,23 +186,39 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Global Course Switcher & Per-Course Exam Dates */}
+      <CourseSwitcherBar />
+
       {/* Tactile Pop Hero Banner */}
       <section className="rounded-3xl border-2 border-[#18181B] bg-[#EFF6FF] p-5 shadow-tactile-lg sm:p-6">
         <div className="flex flex-col gap-5">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#18181B] bg-[#FFBE0B] px-3 py-0.5 text-xs font-black text-[#18181B]">
-                <Zap className="h-3.5 w-3.5" />
-                <span>ExamForge Arena · Tốc Độ Cao</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#18181B] bg-[#FFBE0B] px-3 py-0.5 text-xs font-black text-[#18181B]">
+                  <Zap className="h-3.5 w-3.5" />
+                  <span>ExamForge Arena</span>
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#18181B] bg-white px-2.5 py-0.5 font-mono text-xs font-black text-[#EA580C]">
+                  <Flame className="h-3.5 w-3.5 fill-current" />
+                  Chuỗi {userStats?.currentDailyStreak ?? 1} ngày
+                </span>
+                {selectedCourse ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] px-2.5 py-0.5 text-xs font-black text-white"
+                    style={{ backgroundColor: selectedCourse.color }}
+                  >
+                    {selectedCourse.name}
+                  </span>
+                ) : null}
               </div>
               <h1 className="text-2xl font-black tracking-tight text-[#18181B] sm:text-3xl">
                 Trung Tâm Chỉ Huy Ôn Thi Cuối Kì
               </h1>
               <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3F3F46]">
-                Theo dõi Bản Đồ Nhiệt độ thành thạo từng chương, phát hiện điểm
-                mù tư duy và bứt tốc phản xạ phòng thi với Quizizz Arena &amp; Đấu
-                Trùm Cuối Kì.
+                Theo dõi chương yếu, lật Flashcard công thức, luyện 60s Blitz,
+                thi thử chấm thang 10 và Đấu Trùm Cuối Kì theo từng môn học.
               </p>
             </div>
 
@@ -190,7 +233,7 @@ export default function DashboardPage() {
             >
               <span className="inline-flex items-center gap-1.5">
                 <Zap className="h-4 w-4 fill-current text-[#FFBE0B]" />
-                ⚡ Chơi Nhanh 60 Giây
+                Chơi Nhanh 60 Giây
               </span>
               <span
                 data-testid="blitz-high-score"
@@ -200,18 +243,27 @@ export default function DashboardPage() {
               </span>
             </Link>
             <Link
+              href="/flashcards"
+              data-testid="launch-flashcards-btn"
+              className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#EDE9FE] px-4 py-2.5 text-xs font-black text-[#5B21B6] shadow-tactile transition hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
+            >
+              <Sparkles className="h-4 w-4" />
+              Flashcard 3D
+            </Link>
+            <Link
+              href="/mock-exam"
+              data-testid="launch-mock-exam-btn"
+              className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile transition hover:bg-[#FEF3C7] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
+            >
+              <ClipboardCheck className="h-4 w-4 text-[#2563EB]" />
+              Thi Thử
+            </Link>
+            <Link
               href="/lobby"
               className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
             >
               <Swords className="h-4 w-4" />
               Vào Sảnh Đấu
-            </Link>
-            <Link
-              href="/lobby?focus=sudden_death"
-              className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#FFBE0B] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
-            >
-              <Zap className="h-4 w-4" />
-              Sinh Tồn 90s
             </Link>
             <Link
               href="/boss"
@@ -325,7 +377,9 @@ export default function DashboardPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-black text-[#18181B]">
-                  Đếm Ngược Ngày Thi &amp; Cứu Nguy Sát Giờ Thi (SRS)
+                  {selectedCourse
+                    ? `Lịch Thi Môn ${selectedCourse.name} & Cứu Nguy SRS`
+                    : 'Đếm Ngược Ngày Thi & Cứu Nguy Sát Giờ Thi (SRS)'}
                 </h2>
                 {daysUntilExam !== null ? (
                   <span
@@ -353,11 +407,11 @@ export default function DashboardPage() {
 
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="flex items-center gap-2 rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs font-bold text-[#18181B]">
-              <span>Ngày thi:</span>
+              <span>{selectedCourse ? 'Ngày thi môn:' : 'Ngày thi:'}</span>
               <input
                 type="date"
-                value={userStats?.examDate ?? ''}
-                onChange={(e) => void setExamDateInStats(e.target.value)}
+                value={effectiveExamDate ?? ''}
+                onChange={(e) => handleExamDateChange(e.target.value)}
                 aria-label="Chọn ngày thi cuối kì"
                 data-testid="exam-date-input"
                 className="bg-transparent font-mono text-xs font-black text-[#18181B] focus:outline-none"
@@ -416,7 +470,9 @@ export default function DashboardPage() {
                         {MODE_LABEL[s.mode]}
                       </span>
                       <span className="font-mono font-bold text-[#18181B]">
-                        {s.correctCount}/{s.totalQuestions} đúng ({acc}%)
+                        {s.scoreOutOf10 !== undefined
+                          ? `${s.scoreOutOf10.toFixed(1)}/10 (${s.letterGrade ?? ''})`
+                          : `${s.correctCount}/${s.totalQuestions} đúng (${acc}%)`}
                       </span>
                       {s.bossDefeated ? (
                         <span className="rounded-lg border border-[#18181B] bg-[#D1FAE5] px-1.5 py-0.5 text-[10px] font-black text-[#065F46]">
@@ -488,72 +544,21 @@ export default function DashboardPage() {
               </span>
               <span className="font-black text-[#059669]">Mở</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => openSettingsModal('diagnostics')}
+              data-testid="open-diagnostics-modal-btn"
+              className="flex items-center justify-between rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] px-4 py-3 text-xs font-extrabold text-[#18181B] shadow-tactile-sm transition hover:bg-[#F4F4F5] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Wrench className="h-4 w-4 text-[#52525B]" />
+                Kiểm định KaTeX &amp; Web Audio Lab
+              </span>
+              <span className="font-black text-[#52525B]">Mở</span>
+            </button>
           </div>
         </div>
-      </section>
-
-      {/* Collapsible KaTeX & Web Audio Diagnostics */}
-      <section className="rounded-3xl border-2 border-[#18181B] bg-white shadow-tactile-sm">
-        <button
-          type="button"
-          onClick={() => setShowDiagnostics((prev) => !prev)}
-          className="flex w-full items-center justify-between px-5 py-3.5 text-left text-xs font-black text-[#18181B] hover:bg-[#FFFDF7]"
-        >
-          <span>
-            Kiểm Định Kỹ Thuật (KaTeX Ma trận/Tích phân, MathErrorBoundary &amp; Web Audio Lab)
-          </span>
-          {showDiagnostics ? (
-            <ChevronUp className="h-4 w-4" />
-          ) : (
-            <ChevronDown className="h-4 w-4" />
-          )}
-        </button>
-
-        {showDiagnostics ? (
-          <div className="grid grid-cols-1 gap-5 border-t-2 border-[#18181B] p-5 lg:grid-cols-12">
-            <div className="space-y-3 lg:col-span-8">
-              <div className="rounded-2xl border-2 border-[#18181B] bg-[#FFFDF7] p-4">
-                <AcademicMarkdown content={STRESS_TEST_VALID_LATEX} />
-              </div>
-              <div className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] p-3">
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-black text-[#92400E]">
-                  <AlertTriangle className="h-4 w-4" />
-                  Thử nghiệm LaTeX thiếu ngoặc {'}'}
-                </div>
-                <textarea
-                  value={customBrokenLatex}
-                  onChange={(e) => setCustomBrokenLatex(e.target.value)}
-                  rows={2}
-                  className="mb-2 w-full rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 font-mono text-xs text-[#18181B]"
-                />
-                <AcademicMarkdown content={customBrokenLatex} />
-              </div>
-            </div>
-
-            <div className="space-y-3 lg:col-span-4">
-              <div className="flex items-center gap-2 text-sm font-black text-[#18181B]">
-                <Volume2 className="h-4 w-4 text-[#2563EB]" />
-                Kiểm tra âm thanh tổng hợp
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => soundEngine.playCorrect(5)}
-                  className="rounded-xl border-2 border-[#18181B] bg-[#10B981] px-3 py-2 text-xs font-black text-[#18181B] shadow-tactile-sm active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
-                >
-                  Combo x5
-                </button>
-                <button
-                  type="button"
-                  onClick={() => soundEngine.playBossHit(true)}
-                  className="rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-3 py-2 text-xs font-black text-white shadow-tactile-sm active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
-                >
-                  Boss Crit
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
       </section>
     </div>
   );

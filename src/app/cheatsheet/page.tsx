@@ -13,27 +13,56 @@ import {
 } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
+import { useArena } from '@/components/providers/ArenaProvider';
+import {
+  ALL_COURSES_ID,
+  filterScopeByCourse,
+  getActiveCourses,
+} from '@/lib/engine/courseManager';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import type { QuestionRecord } from '@/types/arena';
 
 export default function CheatSheetPage() {
-  const documents = useSafeLiveQuery(
+  const { activeCourseId, setActiveCourseId } = useArena();
+  const userStats = useSafeLiveQuery(
+    () => db.userStats.get('singleton'),
+    [],
+    undefined
+  );
+  const allDocuments = useSafeLiveQuery(
     () => db.documents.orderBy('createdAt').reverse().toArray(),
     [],
     []
   );
-  const topics = useSafeLiveQuery(
+  const allTopics = useSafeLiveQuery(
     () => db.topics.orderBy('orderIndex').toArray(),
     [],
     []
   );
   const questionsRaw = useSafeLiveQuery(() => db.questions.toArray(), [], []);
-  const questions = useMemo(
+  const allQuestions = useMemo(
     () => questionsRaw.filter((q) => !q.parentQuestionId),
     [questionsRaw]
   );
   const mistakes = useSafeLiveQuery(() => db.mistakes.toArray(), [], []);
+
+  const courses = useMemo(() => getActiveCourses(userStats), [userStats]);
+  const scoped = useMemo(
+    () =>
+      filterScopeByCourse({
+        activeCourseId,
+        courses,
+        documents: allDocuments,
+        topics: allTopics,
+        questions: allQuestions,
+        mistakes: [],
+      }),
+    [activeCourseId, courses, allDocuments, allTopics, allQuestions]
+  );
+  const documents = scoped.documents;
+  const topics = scoped.topics;
+  const questions = scoped.questions;
 
   const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>([]);
   const [includePersonalTraps, setIncludePersonalTraps] = useState(true);
@@ -127,6 +156,16 @@ export default function CheatSheetPage() {
                 Tổng hợp công thức KaTeX cốt lõi, điều kiện áp dụng và các bẫy
                 bạn hay mắc thành bố cục A4 2 cột chuẩn in ấn.
               </p>
+              {scoped.isFiltered ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveCourseId(ALL_COURSES_ID)}
+                  className="mt-1.5 inline-flex items-center rounded-full border border-[#18181B] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-black text-[#92400E]"
+                >
+                  Đang lọc theo môn · Hiện tất cả ({allDocuments.length} tài
+                  liệu)
+                </button>
+              ) : null}
             </div>
           </div>
 

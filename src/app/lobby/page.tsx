@@ -6,7 +6,9 @@ import { useSafeLiveQuery } from '@/lib/db/hooks';
 import {
   Brain,
   CheckSquare,
+  ClipboardCheck,
   Clock,
+  Layers,
   ShieldAlert,
   Skull,
   Sparkles,
@@ -15,7 +17,14 @@ import {
   Timer,
   Zap,
 } from 'lucide-react';
-import { db } from '@/lib/db/dexie';
+import { db, getTodayIsoDate } from '@/lib/db/dexie';
+import { useArena } from '@/components/providers/ArenaProvider';
+import {
+  ALL_COURSES_ID,
+  filterScopeByCourse,
+  getActiveCourses,
+  resolveEffectiveExamDate,
+} from '@/lib/engine/courseManager';
 import { matchesSelectedTopic } from '@/lib/engine/deckBuilder';
 import {
   buildSrsRescueQueue,
@@ -48,19 +57,20 @@ function LobbyContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const focusMode = searchParams.get('focus');
+  const { activeCourseId, setActiveCourseId } = useArena();
 
-  const documents = useSafeLiveQuery(() => db.documents.toArray(), [], []);
-  const topics = useSafeLiveQuery(
+  const allDocuments = useSafeLiveQuery(() => db.documents.toArray(), [], []);
+  const allTopics = useSafeLiveQuery(
     () => db.topics.orderBy('orderIndex').toArray(),
     [],
     []
   );
   const allQuestionsRaw = useSafeLiveQuery(() => db.questions.toArray(), [], []);
-  const questions = useMemo(
+  const allQuestions = useMemo(
     () => allQuestionsRaw.filter((q) => !q.parentQuestionId),
     [allQuestionsRaw]
   );
-  const activeMistakes = useSafeLiveQuery(
+  const allActiveMistakes = useSafeLiveQuery(
     () => db.mistakes.where('status').notEqual('cleared').toArray(),
     [],
     []
@@ -71,7 +81,44 @@ function LobbyContent() {
     [],
     undefined
   );
-  const daysUntilExam = getDaysUntilExam(userStats?.examDate);
+
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const courses = useMemo(() => getActiveCourses(userStats), [userStats]);
+  const scoped = useMemo(
+    () =>
+      filterScopeByCourse({
+        activeCourseId,
+        courses,
+        documents: allDocuments,
+        topics: allTopics,
+        questions: allQuestions,
+        mistakes: allActiveMistakes,
+      }),
+    [
+      activeCourseId,
+      courses,
+      allDocuments,
+      allTopics,
+      allQuestions,
+      allActiveMistakes,
+    ]
+  );
+  const documents = scoped.documents;
+  const topics = scoped.topics;
+  const questions = scoped.questions;
+  const activeMistakes = scoped.mistakes;
+
+  const effectiveExamDate = resolveEffectiveExamDate(
+    activeCourseId,
+    courses,
+    userStats?.examDate,
+    mounted ? getTodayIsoDate() : undefined
+  );
+  const daysUntilExam = mounted ? getDaysUntilExam(effectiveExamDate) : null;
   const srsRescueItems = useMemo(
     () => buildSrsRescueQueue(questions, attempts, activeMistakes, topics, 10),
     [questions, attempts, activeMistakes, topics]
@@ -190,6 +237,9 @@ function LobbyContent() {
   };
 
   const hasSelection = selectedTopicIds.length > 0;
+  const topicQuerySuffix = hasSelection
+    ? `?topics=${encodeURIComponent(selectedTopicIds.join(','))}`
+    : '';
 
   return (
     <div className="space-y-6">
@@ -205,9 +255,19 @@ function LobbyContent() {
               </h1>
               <p className="text-xs font-medium text-[#3F3F46] sm:text-sm">
                 Bấm mở từng tài liệu để chọn chương muốn ôn, trộn nhiều định
-                dạng câu hỏi xen kẽ nhau rồi bước vào Đấu trường, Sinh tồn 90s
-                hoặc Đấu Trùm.
+                dạng câu hỏi xen kẽ nhau rồi bước vào Đấu trường, Flashcard,
+                Thi Thử hoặc Đấu Trùm.
               </p>
+              {scoped.isFiltered ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveCourseId(ALL_COURSES_ID)}
+                  className="mt-1.5 inline-flex items-center rounded-full border border-[#18181B] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-black text-[#92400E]"
+                >
+                  Đang lọc theo môn · Hiện tất cả ({allDocuments.length} tài
+                  liệu)
+                </button>
+              ) : null}
             </div>
           </div>
           <div className="rounded-2xl border-2 border-[#18181B] bg-white px-4 py-2 text-xs font-extrabold text-[#18181B] shadow-tactile-sm">
@@ -390,7 +450,7 @@ function LobbyContent() {
             ) : null}
           </div>
 
-          {/* 4 Game Mode Cards */}
+          {/* 6 Game & Study Mode Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {/* Mode 1: Standard Quizizz Arena */}
             <div className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#EFF6FF] p-5 shadow-tactile">
@@ -454,7 +514,68 @@ function LobbyContent() {
               </button>
             </div>
 
-            {/* Mode 3: Final Boss Battle */}
+            {/* Mode 3: Flashcard 3D & SRS */}
+            <div className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#EDE9FE] p-5 shadow-tactile">
+              <div>
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-white px-2.5 py-0.5 text-xs font-black text-[#5B21B6]">
+                  <Layers className="h-3.5 w-3.5" />
+                  Ôn công thức 0 Token
+                </div>
+                <h3 className="text-lg font-black text-[#18181B]">
+                  Flashcard 3D &amp; SRS
+                </h3>
+                <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#3F3F46]">
+                  Lật thẻ 3D nhớ công thức SI &amp; bản chất chương trước khi
+                  làm đề. Hỗ trợ tự chấm Quên / Mang máng / Đã thuộc.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playPowerUp();
+                  router.push(`/flashcards${topicQuerySuffix}`);
+                }}
+                data-testid="launch-flashcards-from-lobby-btn"
+                className="mt-4 w-full rounded-2xl border-2 border-[#18181B] bg-[#7C3AED] px-4 py-3 text-sm font-black text-white shadow-tactile-sm transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+              >
+                {hasSelection
+                  ? `Mở Flashcard (${selectedTopicIds.length} chương)`
+                  : 'Mở Flashcard 3D'}
+              </button>
+            </div>
+
+            {/* Mode 4: Minimalist Mock Exam */}
+            <div className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-white p-5 shadow-tactile">
+              <div>
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-black text-[#1D4ED8]">
+                  <ClipboardCheck className="h-3.5 w-3.5" />
+                  Phòng thi thật
+                </div>
+                <h3 className="text-lg font-black text-[#18181B]">
+                  Thi Thử Cuối Kì (Thang 10)
+                </h3>
+                <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#3F3F46]">
+                  Làm liền mạch không lộ đáp án, đồng hồ đếm ngược tổng, nộp 1
+                  lần nhận điểm thang 10 &amp; điểm chữ GPA (A+ → F).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={questions.length === 0}
+                onClick={() => {
+                  soundEngine.playPowerUp();
+                  router.push(`/mock-exam${topicQuerySuffix}`);
+                }}
+                data-testid="launch-mock-from-lobby-btn"
+                className="mt-4 w-full rounded-2xl border-2 border-[#18181B] bg-[#18181B] px-4 py-3 text-sm font-black text-white shadow-tactile-sm transition hover:opacity-90 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50"
+              >
+                {hasSelection
+                  ? `Thi Thử (${matchedQuestions.length} câu khớp)`
+                  : `Vào Phòng Thi Thử`}
+              </button>
+            </div>
+
+            {/* Mode 5: Final Boss Battle */}
             <div className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#FFF1F3] p-5 shadow-tactile">
               <div>
                 <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-white px-2.5 py-0.5 text-xs font-black text-[#BE123C]">
@@ -482,7 +603,7 @@ function LobbyContent() {
               </button>
             </div>
 
-            {/* Mode 4: Redemption Round */}
+            {/* Mode 6: Redemption Round */}
             <div className="flex flex-col justify-between rounded-3xl border-2 border-[#18181B] bg-[#ECFDF5] p-5 shadow-tactile">
               <div>
                 <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-white px-2.5 py-0.5 text-xs font-black text-[#065F46]">

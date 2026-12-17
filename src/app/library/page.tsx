@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import {
@@ -17,6 +17,14 @@ import { DropzoneUploader } from '@/components/ingestion/DropzoneUploader';
 import { ChunkProgressPanel } from '@/components/ingestion/ChunkProgressPanel';
 import { TopicMapSelector } from '@/components/ingestion/TopicMapSelector';
 import { GenerationOrderControls } from '@/components/ingestion/GenerationOrderControls';
+import { CourseSwitcherBar } from '@/components/courses/CourseSwitcherBar';
+import { db } from '@/lib/db/dexie';
+import { useSafeLiveQuery } from '@/lib/db/hooks';
+import {
+  ALL_COURSES_ID,
+  getActiveCourses,
+  UNASSIGNED_COURSE_ID,
+} from '@/lib/engine/courseManager';
 
 const QuotaResumeModal = dynamic(
   () =>
@@ -46,14 +54,23 @@ import { soundEngine } from '@/lib/audio/soundEngine';
 
 export default function LibraryPage() {
   const {
+    activeCourseId,
     hasApiKey,
     activeProvider: activeProfile,
     openSettingsModal,
   } = useArena();
 
+  const userStats = useSafeLiveQuery(
+    () => db.userStats.get('singleton'),
+    [],
+    undefined
+  );
+  const courses = useMemo(() => getActiveCourses(userStats), [userStats]);
+
   const [activeStudioTab, setActiveStudioTab] = useState<'ai' | 'prebuilt'>(
     'ai'
   );
+  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [questionsPerChunk, setQuestionsPerChunk] = useState<number>(6);
   const [includeFeynmanChecks, setIncludeFeynmanChecks] = useState<boolean>(true);
@@ -87,6 +104,20 @@ export default function LibraryPage() {
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const effectiveTargetCourseId = useMemo(() => {
+    if (selectedCourseId && courses.some((c) => c.id === selectedCourseId)) {
+      return selectedCourseId;
+    }
+    if (
+      activeCourseId !== ALL_COURSES_ID &&
+      activeCourseId !== UNASSIGNED_COURSE_ID &&
+      courses.some((c) => c.id === activeCourseId)
+    ) {
+      return activeCourseId;
+    }
+    return '';
+  }, [selectedCourseId, activeCourseId, courses]);
+
   const executeIngestion = async (resumeFrom?: IngestionResumeState) => {
     if (!resumeFrom && selectedFiles.length === 0) return;
 
@@ -111,6 +142,7 @@ export default function LibraryPage() {
     const result = await runIngestionPipeline({
       files: resumeFrom ? resumeFrom.remainingFiles : selectedFiles,
       config: {
+        courseId: effectiveTargetCourseId || undefined,
         questionsPerChunk,
         includeFeynmanChecks,
         difficultyPreset,
@@ -182,6 +214,8 @@ export default function LibraryPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
+      <CourseSwitcherBar compact />
+
       <section className="rounded-3xl border-2 border-[#18181B] bg-[#EFF6FF] p-5 shadow-tactile">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
@@ -316,6 +350,27 @@ export default function LibraryPage() {
                 onChangePreset={setDifficultyPreset}
                 onChangeCustomOrder={setCustomOrder}
               />
+
+              {courses.length > 0 ? (
+                <div>
+                  <label className="mb-1 block text-xs font-extrabold text-[#18181B]">
+                    Gắn tài liệu vào môn học
+                  </label>
+                  <select
+                    value={effectiveTargetCourseId}
+                    disabled={isProcessing}
+                    onChange={(e) => setSelectedCourseId(e.target.value)}
+                    className="w-full rounded-xl border-2 border-[#18181B] bg-[#FFFDF7] px-3 py-2 text-xs font-bold text-[#18181B]"
+                  >
+                    <option value="">Chưa phân môn (gắn sau)</option>
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-extrabold text-[#18181B]">

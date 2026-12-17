@@ -26,6 +26,11 @@ import {
 } from 'lucide-react';
 import { db, ensureUserStats } from '@/lib/db/dexie';
 import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
+import { useArena } from '@/components/providers/ArenaProvider';
+import {
+  filterScopeByCourse,
+  getActiveCourses,
+} from '@/lib/engine/courseManager';
 import {
   interleaveQuestionsByType,
   matchesSelectedTopic,
@@ -85,20 +90,32 @@ interface ArenaDbSnapshot {
   allQuestions: QuestionRecord[];
   topics: TopicRecord[];
   activeMistakes: MistakeRecord[];
+  documents: import('@/types/arena').DocumentRecord[];
+  courses: import('@/types/arena').CourseRecord[];
 }
 
 function ArenaContent() {
   const searchParams = useSearchParams();
   const searchKey = searchParams.toString();
+  const { activeCourseId } = useArena();
 
   const arenaData = useSafeLiveQuery<ArenaDbSnapshot | null>(
     async () => {
-      const [allQuestions, topics, activeMistakes] = await Promise.all([
-        db.questions.toArray(),
-        db.topics.toArray(),
-        db.mistakes.where('status').notEqual('cleared').toArray(),
-      ]);
-      return { allQuestions, topics, activeMistakes };
+      const [allQuestions, topics, activeMistakes, documents, userStats] =
+        await Promise.all([
+          db.questions.toArray(),
+          db.topics.toArray(),
+          db.mistakes.where('status').notEqual('cleared').toArray(),
+          db.documents.toArray(),
+          db.userStats.get('singleton'),
+        ]);
+      return {
+        allQuestions,
+        topics,
+        activeMistakes,
+        documents,
+        courses: getActiveCourses(userStats),
+      };
     },
     [],
     null
@@ -113,6 +130,20 @@ function ArenaContent() {
     () => arenaData?.activeMistakes ?? [],
     [arenaData]
   );
+  const blitzScopedQuestions = useMemo(() => {
+    const base = allQuestions.filter((q) => !q.parentQuestionId);
+    const scoped = filterScopeByCourse({
+      activeCourseId,
+      courses: arenaData?.courses ?? [],
+      documents: arenaData?.documents ?? [],
+      topics,
+      questions: base,
+      mistakes: [],
+    });
+    const pool = scoped.questions.length > 0 ? scoped.questions : base;
+    const userQs = pool.filter((q) => !q.id.startsWith('q-demo-'));
+    return userQs.length > 0 ? userQs : pool;
+  }, [allQuestions, activeCourseId, arenaData?.courses, arenaData?.documents, topics]);
 
   const topicMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -237,9 +268,7 @@ function ArenaContent() {
         allQuestions.filter((q) => targetIds.includes(q.id))
       );
     } else if (config.mode === 'blitz') {
-      const base = allQuestions.filter((q) => !q.parentQuestionId);
-      const userQs = base.filter((q) => !q.id.startsWith('q-demo-'));
-      pool = interleaveQuestionsByType(userQs.length > 0 ? userQs : base);
+      pool = interleaveQuestionsByType(blitzScopedQuestions);
     } else {
       const filtered = allQuestions.filter((q) => {
         if (q.parentQuestionId) return false;
@@ -303,6 +332,7 @@ function ArenaContent() {
     searchParams,
     searchKey,
     clearBlitzTimers,
+    blitzScopedQuestions,
   ]);
 
   const deckQuestions = useMemo(() => {
@@ -650,9 +680,7 @@ function ArenaContent() {
   const restartBlitz = useCallback(() => {
     clearBlitzTimers();
     soundEngine.playPowerUp();
-    const base = allQuestions.filter((q) => !q.parentQuestionId);
-    const userQs = base.filter((q) => !q.id.startsWith('q-demo-'));
-    const pool = interleaveQuestionsByType(userQs.length > 0 ? userQs : base);
+    const pool = interleaveQuestionsByType(blitzScopedQuestions);
 
     sessionSavedRef.current = false;
     timeoutHandledRef.current = false;
@@ -683,7 +711,7 @@ function ArenaContent() {
     setTimeDelta(null);
     setIsNewBlitzRecord(false);
     questionStartRef.current = Date.now();
-  }, [allQuestions, clearBlitzTimers]);
+  }, [blitzScopedQuestions, clearBlitzTimers]);
 
   useEffect(() => {
     if (

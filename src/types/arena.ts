@@ -26,6 +26,7 @@ export interface DocumentRecord {
   processedChunks: number;
   totalChunks: number;
   summary: string;
+  courseId?: string;
   storagePath?: string;
   cloudFileStatus?: DocumentCloudFileStatus;
   chunkRanges?: DocumentChunkRange[];
@@ -107,7 +108,8 @@ export type ArenaMode =
   | 'sudden_death'
   | 'blitz'
   | 'boss'
-  | 'redemption';
+  | 'redemption'
+  | 'mock_exam';
 export type PowerUpType = 'fifty_fifty' | 'hint' | 'freeze' | 'double';
 
 export interface AttemptRecord {
@@ -152,10 +154,49 @@ export interface StudySessionRecord {
   correctCount: number;
   maxCombo: number;
   score: number;
+  scoreOutOf10?: number;
+  letterGrade?: string;
+  courseId?: string;
   bossDefeated?: boolean;
   durationMs: number;
   startedAt: number;
   completedAt?: number;
+}
+
+export interface CourseRecord {
+  id: string;
+  name: string;
+  color: string;
+  examDate?: string; // YYYY-MM-DD
+  createdAt: number;
+  updatedAt: number;
+  deletedAt?: number;
+}
+
+export type FlashcardRating = 'forgot' | 'fuzzy' | 'known';
+
+export interface FlashcardReviewState {
+  cardId: string;
+  rating: FlashcardRating;
+  intervalDays: number;
+  reps: number;
+  nextReviewAt: number;
+  lastReviewedAt: number;
+  lastXpDate?: string; // YYYY-MM-DD anti-farm daily cap
+}
+
+export interface CustomFlashcardRecord {
+  id: string;
+  courseId?: string;
+  topicId: string;
+  documentId?: string;
+  frontLatex: string;
+  backLatex: string;
+  tag?: string;
+  source: 'manual' | 'ai';
+  createdAt: number;
+  updatedAt: number;
+  deletedAt?: number;
 }
 
 export interface UserStatsRecord {
@@ -172,6 +213,9 @@ export interface UserStatsRecord {
   examDate?: string; // YYYY-MM-DD
   blitzHighScore?: number;
   lastStudyAt?: number;
+  courses?: CourseRecord[];
+  flashcardReviews?: Record<string, FlashcardReviewState>;
+  customFlashcards?: CustomFlashcardRecord[];
   updatedAt?: number;
 }
 
