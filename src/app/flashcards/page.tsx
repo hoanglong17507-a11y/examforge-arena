@@ -1,6 +1,13 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -35,7 +42,6 @@ import {
   buildFlashcardDeck,
   deleteCustomFlashcard,
   type FlashcardSourceFilter,
-  generateAiFlashcardsForTopic,
   recordFlashcardReview,
   saveCustomFlashcard,
   type StudyFlashcard,
@@ -128,9 +134,19 @@ function FlashcardsContent() {
     message: string;
   } | null>(null);
 
+  const ratingBusyRef = useRef(false);
+  const prevCourseRef = useRef(activeCourseId);
+
   useEffect(() => {
     setMountedNow(Date.now());
   }, []);
+
+  useEffect(() => {
+    if (prevCourseRef.current !== activeCourseId) {
+      prevCourseRef.current = activeCourseId;
+      setSelectedTopicIds((prev) => prev.filter((id) => validTopicIds.has(id)));
+    }
+  }, [activeCourseId, validTopicIds]);
 
   useEffect(() => {
     if (initializedFromQuery || topics.length === 0) return;
@@ -194,37 +210,44 @@ function FlashcardsContent() {
 
   const handleRateCard = useCallback(
     async (rating: FlashcardRating) => {
-      if (!currentCard || phase !== 'study') return;
+      if (!currentCard || phase !== 'study' || ratingBusyRef.current) return;
+      ratingBusyRef.current = true;
 
-      if (rating === 'known') soundEngine.playCorrect(2);
-      else if (rating === 'fuzzy') soundEngine.playClick();
-      else soundEngine.playWrong();
+      try {
+        if (rating === 'known') soundEngine.playCorrect(2);
+        else if (rating === 'fuzzy') soundEngine.playClick();
+        else soundEngine.playWrong();
 
-      const res = await recordFlashcardReview(currentCard.id, rating);
-      setReviewedCount((c) => c + 1);
-      setSessionXp((x) => x + res.xpEarned);
+        const res = await recordFlashcardReview(currentCard.id, rating);
+        setReviewedCount((c) => c + 1);
+        setSessionXp((x) => x + res.xpEarned);
 
-      let nextQueue = sessionQueue;
-      if (rating === 'forgot') {
-        setForgottenCards((prev) =>
-          prev.some((c) => c.id === currentCard.id)
-            ? prev
-            : [...prev, currentCard]
-        );
-        // Re-queue forgotten card once at the end if not already repeated in tail
-        if (sessionQueue.length - cardIndex > 1) {
-          nextQueue = [...sessionQueue, currentCard];
-          setSessionQueue(nextQueue);
+        let nextQueue = sessionQueue;
+        if (rating === 'forgot') {
+          setForgottenCards((prev) =>
+            prev.some((c) => c.id === currentCard.id)
+              ? prev
+              : [...prev, currentCard]
+          );
+          if (sessionQueue.length - cardIndex > 1) {
+            nextQueue = [...sessionQueue, currentCard];
+            setSessionQueue(nextQueue);
+          }
+        } else if (rating === 'known') {
+          setKnownCount((c) => c + 1);
         }
-      } else if (rating === 'known') {
-        setKnownCount((c) => c + 1);
-      }
 
-      if (cardIndex + 1 >= nextQueue.length) {
-        setPhase('summary');
-      } else {
-        setCardIndex((i) => i + 1);
-        setIsFlipped(false);
+        if (cardIndex + 1 >= nextQueue.length) {
+          setPhase('summary');
+          if (typeof window !== 'undefined') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        } else {
+          setCardIndex((i) => i + 1);
+          setIsFlipped(false);
+        }
+      } finally {
+        ratingBusyRef.current = false;
       }
     },
     [currentCard, phase, sessionQueue, cardIndex]
@@ -311,6 +334,9 @@ function FlashcardsContent() {
     setAiBusy(true);
     setAiFeedback(null);
     try {
+      const { generateAiFlashcardsForTopic } = await import(
+        '@/lib/ai/flashcardAiGenerator'
+      );
       const created = await generateAiFlashcardsForTopic({
         topic,
         courseId:

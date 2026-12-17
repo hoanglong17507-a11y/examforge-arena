@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import {
@@ -13,6 +13,7 @@ import {
   HardDrive,
   Loader2,
   PlusCircle,
+  Search,
   Sparkles,
   Square,
   Swords,
@@ -106,9 +107,14 @@ export function TopicMapSelector() {
   const questions = scoped.questions;
 
   const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>([]);
+  const [docSearch, setDocSearch] = useState('');
+  const deferredDocSearch = useDeferredValue(docSearch);
   const [collapsedDocIds, setCollapsedDocIds] = useState<Record<string, boolean>>(
     {}
   );
+  const [allExpandedOverride, setAllExpandedOverride] = useState<
+    boolean | null
+  >(null);
   const [chunkActionState, setChunkActionState] = useState<{
     busyKey: string | null;
     message: string | null;
@@ -129,6 +135,18 @@ export function TopicMapSelector() {
     Boolean(generateModal) && !chunkActionState.busyKey,
     () => setGenerateModal(null)
   );
+
+  const filteredDocuments = useMemo(() => {
+    const q = deferredDocSearch.trim().toLowerCase();
+    if (!q) return documents;
+    return documents.filter(
+      (doc) =>
+        doc.title.toLowerCase().includes(q) ||
+        topics.some(
+          (t) => t.documentId === doc.id && t.title.toLowerCase().includes(q)
+        )
+    );
+  }, [documents, topics, deferredDocSearch]);
 
   const questionCountByTopic = useMemo(() => {
     const map = new Map<string, number>();
@@ -275,6 +293,31 @@ export function TopicMapSelector() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[170px] flex-1 sm:flex-none">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#52525B]" />
+            <input
+              type="text"
+              value={docSearch}
+              onChange={(e) => setDocSearch(e.target.value)}
+              placeholder="Tìm tài liệu, chương..."
+              data-testid="library-doc-search"
+              className="w-full rounded-xl border-2 border-[#18181B] bg-[#FFFDF7] py-1.5 pl-8 pr-2.5 text-xs font-semibold text-[#18181B] placeholder-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+            />
+          </div>
+          {documents.length > 2 ? (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                const expandAll = allExpandedOverride !== true;
+                setAllExpandedOverride(expandAll);
+                setCollapsedDocIds({});
+              }}
+              className="rounded-xl border-2 border-[#18181B] bg-white px-2.5 py-1.5 text-xs font-extrabold text-[#18181B] hover:bg-[#F4F4F5]"
+            >
+              {allExpandedOverride === true ? 'Thu gọn hết' : 'Mở hết file'}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => selectByTag('all')}
@@ -321,17 +364,23 @@ export function TopicMapSelector() {
         </div>
       ) : null}
 
-      {documents.length === 0 ? (
+      {filteredDocuments.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-[#D4D4D8] bg-[#FFFDF7] p-8 text-center text-sm font-medium text-[#52525B]">
-          Chưa có tài liệu nào. Hãy kéo-thả tệp ở trên hoặc nạp lại Bộ đề Demo
-          trong Cài đặt.
+          {documents.length === 0
+            ? 'Chưa có tài liệu nào. Hãy kéo-thả tệp ở trên hoặc nạp lại Bộ đề Demo trong Cài đặt.'
+            : 'Không tìm thấy tài liệu hoặc chương khớp từ khóa.'}
         </div>
       ) : (
         <div className="space-y-4">
-          {documents.map((doc) => {
+          {filteredDocuments.map((doc, docIdx) => {
             const docTopics = topics.filter((t) => t.documentId === doc.id);
             const docQCount = questionCountByDoc.get(doc.id) ?? 0;
-            const isCollapsed = Boolean(collapsedDocIds[doc.id]);
+            const isCollapsed =
+              collapsedDocIds[doc.id] !== undefined
+                ? collapsedDocIds[doc.id]
+                : allExpandedOverride !== null
+                  ? !allExpandedOverride
+                  : docIdx >= 2;
 
             return (
               <div

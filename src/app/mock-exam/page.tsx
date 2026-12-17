@@ -32,6 +32,7 @@ import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { DocumentChapterPicker } from '@/components/lobby/DocumentChapterPicker';
 import { CourseSwitcherBar } from '@/components/courses/CourseSwitcherBar';
 import { useArena } from '@/components/providers/ArenaProvider';
+import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import {
   ALL_COURSES_ID,
@@ -146,6 +147,7 @@ function MockExamContent() {
   const [secondsLeft, setSecondsLeft] = useState(20 * 60);
   const [examStartedAt, setExamStartedAt] = useState(0);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [gradeReport, setGradeReport] = useState<MockExamGradeReport | null>(
     null
   );
@@ -161,6 +163,18 @@ function MockExamContent() {
 
   const submittedRef = useRef(false);
   const timeoutHandledRef = useRef(false);
+  const prevCourseRef = useRef(activeCourseId);
+
+  useEscapeKey(confirmSubmitOpen && !isSubmitting, () =>
+    setConfirmSubmitOpen(false)
+  );
+
+  useEffect(() => {
+    if (prevCourseRef.current !== activeCourseId) {
+      prevCourseRef.current = activeCourseId;
+      setSelectedTopicIds((prev) => prev.filter((id) => validTopicIds.has(id)));
+    }
+  }, [activeCourseId, validTopicIds]);
 
   useEffect(() => {
     if (initializedFromQuery || topics.length === 0) return;
@@ -205,46 +219,56 @@ function MockExamContent() {
   const submitExam = useCallback(async () => {
     if (submittedRef.current || examQuestions.length === 0) return;
     submittedRef.current = true;
+    setIsSubmitting(true);
     setConfirmSubmitOpen(false);
 
-    const report = gradeMockExamSubmission(examQuestions, answersMap);
-    const duration = Math.max(1000, Date.now() - examStartedAt);
-    setGradeReport(report);
-    setElapsedMs(duration);
-    setPhase('result');
+    try {
+      const report = gradeMockExamSubmission(examQuestions, answersMap);
+      const duration = Math.max(1000, Date.now() - examStartedAt);
+      setGradeReport(report);
+      setElapsedMs(duration);
+      setPhase('result');
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
 
-    if (report.gpa.isHonors) {
-      soundEngine.playNewRecord();
-    } else if (report.scoreOutOf10 >= 5.0) {
-      soundEngine.playCorrect(2);
-    } else {
-      soundEngine.playWrong();
+      if (report.gpa.isHonors) {
+        soundEngine.playNewRecord();
+      } else if (report.scoreOutOf10 >= 5.0) {
+        soundEngine.playCorrect(2);
+      } else {
+        soundEngine.playWrong();
+      }
+
+      const topicSet = Array.from(
+        new Set(examQuestions.map((q) => q.topicId).filter(Boolean))
+      );
+      const res = await persistMockExamResult({
+        report,
+        topicIds: topicSet,
+        courseId:
+          activeCourseId !== ALL_COURSES_ID &&
+          activeCourseId !== UNASSIGNED_COURSE_ID
+            ? activeCourseId
+            : undefined,
+        durationMs: duration,
+        startedAt: examStartedAt,
+      });
+      setEarnedXp(res.totalXpEarned);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const topicSet = Array.from(
-      new Set(examQuestions.map((q) => q.topicId).filter(Boolean))
-    );
-    const res = await persistMockExamResult({
-      report,
-      topicIds: topicSet,
-      courseId:
-        activeCourseId !== ALL_COURSES_ID &&
-        activeCourseId !== UNASSIGNED_COURSE_ID
-          ? activeCourseId
-          : undefined,
-      durationMs: duration,
-      startedAt: examStartedAt,
-    });
-    setEarnedXp(res.totalXpEarned);
   }, [examQuestions, answersMap, examStartedAt, activeCourseId]);
 
+  const hasRemainingSeconds = secondsLeft > 0;
+
   useEffect(() => {
-    if (phase !== 'exam' || secondsLeft <= 0) return;
+    if (phase !== 'exam' || !hasRemainingSeconds) return;
     const interval = window.setInterval(() => {
       setSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [phase, secondsLeft]);
+  }, [phase, hasRemainingSeconds]);
 
   useEffect(() => {
     if (
@@ -276,31 +300,93 @@ function MockExamContent() {
     setPhase('exam');
   };
 
-  const handleToggleOption = (question: QuestionRecord, optId: OptionId) => {
-    soundEngine.playClick();
-    setAnswersMap((prev) => {
-      const current = prev[question.id] ?? {
-        selectedOptionIds: [],
-        shortAnswerText: '',
-      };
-      if (
-        question.type === 'single_choice' ||
-        question.type === 'spot_the_error'
-      ) {
+  const handleToggleOption = useCallback(
+    (question: QuestionRecord, optId: OptionId) => {
+      soundEngine.playClick();
+      setAnswersMap((prev) => {
+        const current = prev[question.id] ?? {
+          selectedOptionIds: [],
+          shortAnswerText: '',
+        };
+        if (
+          question.type === 'single_choice' ||
+          question.type === 'spot_the_error'
+        ) {
+          return {
+            ...prev,
+            [question.id]: { ...current, selectedOptionIds: [optId] },
+          };
+        }
+        const nextIds = current.selectedOptionIds.includes(optId)
+          ? current.selectedOptionIds.filter((x) => x !== optId)
+          : [...current.selectedOptionIds, optId];
         return {
           ...prev,
-          [question.id]: { ...current, selectedOptionIds: [optId] },
+          [question.id]: { ...current, selectedOptionIds: nextIds },
         };
+      });
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (phase !== 'exam' || !currentQuestion || confirmSubmitOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName ?? '';
+      const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        soundEngine.playClick();
+        if (currentIndex + 1 < examQuestions.length) {
+          setCurrentIndex((i) => Math.min(examQuestions.length - 1, i + 1));
+        } else {
+          setConfirmSubmitOpen(true);
+        }
+        return;
       }
-      const nextIds = current.selectedOptionIds.includes(optId)
-        ? current.selectedOptionIds.filter((x) => x !== optId)
-        : [...current.selectedOptionIds, optId];
-      return {
-        ...prev,
-        [question.id]: { ...current, selectedOptionIds: nextIds },
-      };
-    });
-  };
+
+      if (inInput) return;
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        soundEngine.playClick();
+        setCurrentIndex((i) => Math.max(0, i - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        soundEngine.playClick();
+        if (currentIndex + 1 < examQuestions.length) {
+          setCurrentIndex((i) => Math.min(examQuestions.length - 1, i + 1));
+        }
+      } else if (currentQuestion.type !== 'short_answer') {
+        const keyMap: Record<string, OptionId> = {
+          '1': 'A',
+          A: 'A',
+          '2': 'B',
+          B: 'B',
+          '3': 'C',
+          C: 'C',
+          '4': 'D',
+          D: 'D',
+        };
+        const mapped = keyMap[e.key.toUpperCase()];
+        if (mapped && currentQuestion.options.some((o) => o.id === mapped)) {
+          e.preventDefault();
+          handleToggleOption(currentQuestion, mapped);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    phase,
+    currentQuestion,
+    confirmSubmitOpen,
+    currentIndex,
+    examQuestions.length,
+    handleToggleOption,
+  ]);
 
   const handleShortTextChange = (questionId: string, val: string) => {
     setAnswersMap((prev) => {
@@ -666,18 +752,20 @@ function MockExamContent() {
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
+                    disabled={isSubmitting}
                     onClick={() => setConfirmSubmitOpen(false)}
-                    className="rounded-xl border-2 border-[#18181B] bg-white px-4 py-2 text-xs font-black text-[#18181B]"
+                    className="rounded-xl border-2 border-[#18181B] bg-white px-4 py-2 text-xs font-black text-[#18181B] disabled:opacity-50"
                   >
                     Làm tiếp
                   </button>
                   <button
                     type="button"
+                    disabled={isSubmitting}
                     onClick={() => void submitExam()}
                     data-testid="mock-confirm-submit-btn"
-                    className="rounded-xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2 text-xs font-black text-[#18181B] shadow-tactile-sm"
+                    className="rounded-xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2 text-xs font-black text-[#18181B] shadow-tactile-sm disabled:opacity-50"
                   >
-                    Chốt &amp; Chấm Điểm
+                    {isSubmitting ? 'Đang chấm...' : 'Chốt & Chấm Điểm'}
                   </button>
                 </div>
               </div>
