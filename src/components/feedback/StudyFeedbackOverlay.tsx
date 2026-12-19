@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Flame } from 'lucide-react';
 import {
@@ -9,7 +9,7 @@ import {
   type XpFlightEvent,
 } from '@/components/feedback/StudyFeedbackContext';
 
-function XpFlightParticle({
+const XpFlightParticle = React.memo(function XpFlightParticle({
   flight,
   reducedMotion,
   onDone,
@@ -73,51 +73,69 @@ function XpFlightParticle({
       </motion.div>
     </div>
   );
-}
+});
 
 export function StudyFeedbackOverlay() {
-  const { xpFlights, correctFlashKey, wrongFlashKey } = useStudyFeedbackState();
-  const { notifyXpBadgeLanded, removeXpFlight } = useStudyFeedbackActions();
+  const { xpFlights, activeFlash } = useStudyFeedbackState();
+  const { notifyXpBadgeLanded, removeXpFlight, clearActiveFlash } =
+    useStudyFeedbackActions();
   const prefersReducedMotion = Boolean(useReducedMotion());
 
-  const handleFlightDone = (id: number) => {
-    notifyXpBadgeLanded();
-    removeXpFlight(id);
-  };
+  const handleFlightDone = useCallback(
+    (id: number) => {
+      notifyXpBadgeLanded();
+      removeXpFlight(id);
+    },
+    [notifyXpBadgeLanded, removeXpFlight]
+  );
+
+  if (!activeFlash && xpFlights.length === 0) {
+    return null;
+  }
 
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-[70] overflow-hidden"
     >
-      {correctFlashKey > 0 ? (
-        <motion.div
-          key={`correct-${correctFlashKey}`}
-          data-testid="correct-screen-flash"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: [0, 1, 0] }}
-          transition={{ duration: 0.26, times: [0, 0.35, 1], ease: 'easeOut' }}
-          style={{
-            boxShadow: 'inset 0 0 90px rgba(16, 185, 129, 0.32)',
-            backgroundColor: 'rgba(16, 185, 129, 0.06)',
-          }}
-          className="fixed inset-0"
-        />
-      ) : null}
-
-      {wrongFlashKey > 0 ? (
-        <motion.div
-          key={`wrong-${wrongFlashKey}`}
-          data-testid="wrong-screen-flash"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: [0, 1, 0] }}
-          transition={{ duration: 0.32, times: [0, 0.28, 1], ease: 'easeOut' }}
-          style={{
-            boxShadow: 'inset 0 0 100px rgba(244, 63, 94, 0.44)',
-            backgroundColor: 'rgba(244, 63, 94, 0.08)',
-          }}
-          className="fixed inset-0"
-        />
+      {activeFlash ? (
+        activeFlash.kind === 'correct' ? (
+          <motion.div
+            key={`correct-${activeFlash.id}`}
+            data-testid="correct-screen-flash"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 1, 0] }}
+            transition={{
+              duration: 0.26,
+              times: [0, 0.35, 1],
+              ease: 'easeOut',
+            }}
+            onAnimationComplete={() => clearActiveFlash(activeFlash.id)}
+            style={{
+              boxShadow: 'inset 0 0 90px rgba(16, 185, 129, 0.32)',
+              backgroundColor: 'rgba(16, 185, 129, 0.06)',
+            }}
+            className="fixed inset-0"
+          />
+        ) : (
+          <motion.div
+            key={`wrong-${activeFlash.id}`}
+            data-testid="wrong-screen-flash"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 1, 0] }}
+            transition={{
+              duration: 0.32,
+              times: [0, 0.28, 1],
+              ease: 'easeOut',
+            }}
+            onAnimationComplete={() => clearActiveFlash(activeFlash.id)}
+            style={{
+              boxShadow: 'inset 0 0 100px rgba(244, 63, 94, 0.44)',
+              backgroundColor: 'rgba(244, 63, 94, 0.08)',
+            }}
+            className="fixed inset-0"
+          />
+        )
       ) : null}
 
       {xpFlights.map((flight) => (

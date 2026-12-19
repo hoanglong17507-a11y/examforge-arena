@@ -23,7 +23,7 @@ export function SessionCelebrationBanner({
   celebrationKey = 'default',
 }: SessionCelebrationBannerProps) {
   const userStats = useSafeLiveQuery(
-    () => db.userStats.get('singleton'),
+    async () => (await db.userStats.get('singleton')) ?? null,
     [],
     undefined
   );
@@ -35,11 +35,9 @@ export function SessionCelebrationBanner({
 
   const [displayedXp, setDisplayedXp] = useState(0);
   const confettiFiredKeyRef = useRef<string | null>(null);
-  const accentHexRef = useRef(accentHex);
-  accentHexRef.current = accentHex;
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || userStats === undefined) return;
     if (confettiFiredKeyRef.current === celebrationKey) return;
     confettiFiredKeyRef.current = celebrationKey;
 
@@ -48,8 +46,8 @@ export function SessionCelebrationBanner({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
-    return launchPetCelebrationConfetti(accentHexRef.current);
-  }, [celebrationKey]);
+    return launchPetCelebrationConfetti(accentHex);
+  }, [celebrationKey, userStats, accentHex]);
 
   useEffect(() => {
     const safeTarget = Math.max(0, Math.round(xpEarned));

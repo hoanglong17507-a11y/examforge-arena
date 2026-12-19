@@ -5,33 +5,42 @@ import { MotionConfig } from 'framer-motion';
 import { TopFocusBar } from '@/components/layout/TopFocusBar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { StudyFeedbackOverlay } from '@/components/feedback/StudyFeedbackOverlay';
-import { useStudyFeedbackState } from '@/components/feedback/StudyFeedbackContext';
+import { useStudyFeedbackActions } from '@/components/feedback/StudyFeedbackContext';
 
 interface AppShellProps {
   children: React.ReactNode;
 }
 
 export function AppShell({ children }: AppShellProps) {
-  const { screenShakeKey } = useStudyFeedbackState();
+  const { subscribeFeedbackEvent } = useStudyFeedbackActions();
   const mainRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (screenShakeKey === 0) return;
-    const el = mainRef.current;
-    if (!el) return;
+    let timer: number | null = null;
+    const unsubscribe = subscribeFeedbackEvent('shake', () => {
+      const el = mainRef.current;
+      if (!el) return;
 
-    el.classList.remove('examforge-shake-active');
-    void el.offsetWidth;
-    el.classList.add('examforge-shake-active');
-
-    const timer = window.setTimeout(() => {
       el.classList.remove('examforge-shake-active');
-    }, 340);
+      void el.offsetWidth;
+      el.classList.add('examforge-shake-active');
+
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
+      timer = window.setTimeout(() => {
+        timer = null;
+        el.classList.remove('examforge-shake-active');
+      }, 340);
+    });
 
     return () => {
-      window.clearTimeout(timer);
+      unsubscribe();
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
     };
-  }, [screenShakeKey]);
+  }, [subscribeFeedbackEvent]);
 
   return (
     <MotionConfig reducedMotion="user">

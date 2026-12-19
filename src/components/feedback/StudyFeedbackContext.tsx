@@ -20,6 +20,13 @@ export interface XpFlightEvent {
   targetY: number;
 }
 
+export interface ScreenFlashEvent {
+  id: number;
+  kind: 'correct' | 'wrong';
+}
+
+export type FeedbackDomEvent = 'shake' | 'xpLanded';
+
 interface StudyFeedbackActionsValue {
   triggerCorrectFeedback: (
     xpEarned: number,
@@ -28,14 +35,16 @@ interface StudyFeedbackActionsValue {
   triggerWrongFeedback: () => void;
   notifyXpBadgeLanded: () => void;
   removeXpFlight: (id: number) => void;
+  clearActiveFlash: (id: number) => void;
+  subscribeFeedbackEvent: (
+    event: FeedbackDomEvent,
+    listener: () => void
+  ) => () => void;
 }
 
 interface StudyFeedbackStateValue {
   xpFlights: XpFlightEvent[];
-  correctFlashKey: number;
-  wrongFlashKey: number;
-  screenShakeKey: number;
-  xpBadgePulseKey: number;
+  activeFlash: ScreenFlashEvent | null;
 }
 
 const StudyFeedbackActionsContext =
@@ -44,18 +53,18 @@ const StudyFeedbackStateContext =
   createContext<StudyFeedbackStateValue | null>(null);
 
 const NOOP = () => {};
+const NOOP_UNSUB = () => NOOP;
 const DEFAULT_ACTIONS: StudyFeedbackActionsValue = {
   triggerCorrectFeedback: NOOP,
   triggerWrongFeedback: NOOP,
   notifyXpBadgeLanded: NOOP,
   removeXpFlight: NOOP,
+  clearActiveFlash: NOOP,
+  subscribeFeedbackEvent: NOOP_UNSUB,
 };
 const DEFAULT_STATE: StudyFeedbackStateValue = {
   xpFlights: [],
-  correctFlashKey: 0,
-  wrongFlashKey: 0,
-  screenShakeKey: 0,
-  xpBadgePulseKey: 0,
+  activeFlash: null,
 };
 
 function findVisibleXpTarget(): { x: number; y: number } {
@@ -92,28 +101,83 @@ function findVisibleXpTarget(): { x: number; y: number } {
   return { x: window.innerWidth - 110, y: 26 };
 }
 
+const MAX_CONCURRENT_FLIGHTS = 6;
+
 export function StudyFeedbackProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const [xpFlights, setXpFlights] = useState<XpFlightEvent[]>([]);
-  const [correctFlashKey, setCorrectFlashKey] = useState(0);
-  const [wrongFlashKey, setWrongFlashKey] = useState(0);
-  const [screenShakeKey, setScreenShakeKey] = useState(0);
-  const [xpBadgePulseKey, setXpBadgePulseKey] = useState(0);
+  const [activeFlash, setActiveFlash] = useState<ScreenFlashEvent | null>(null);
 
   const nextIdRef = useRef(1);
+  const activeFlashIdRef = useRef<number | null>(null);
   const cleanupTimersRef = useRef<Map<number, number>>(new Map());
+  const flashTimerRef = useRef<number | null>(null);
+  const listenersRef = useRef<Record<FeedbackDomEvent, Set<() => void>>>({
+    shake: new Set(),
+    xpLanded: new Set(),
+  });
 
   useEffect(() => {
     const timers = cleanupTimersRef.current;
+    const listeners = listenersRef.current;
     return () => {
       for (const timer of timers.values()) {
         window.clearTimeout(timer);
       }
       timers.clear();
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+        flashTimerRef.current = null;
+      }
+      listeners.shake.clear();
+      listeners.xpLanded.clear();
     };
+  }, []);
+
+  const emitDomEvent = useCallback((event: FeedbackDomEvent) => {
+    for (const listener of listenersRef.current[event]) {
+      listener();
+    }
+  }, []);
+
+  const subscribeFeedbackEvent = useCallback(
+    (event: FeedbackDomEvent, listener: () => void) => {
+      const bucket = listenersRef.current[event];
+      bucket.add(listener);
+      return () => {
+        bucket.delete(listener);
+      };
+    },
+    []
+  );
+
+  const showFlash = useCallback((kind: 'correct' | 'wrong') => {
+    const id = nextIdRef.current++;
+    activeFlashIdRef.current = id;
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+    }
+    setActiveFlash({ id, kind });
+    flashTimerRef.current = window.setTimeout(() => {
+      if (activeFlashIdRef.current === id) {
+        activeFlashIdRef.current = null;
+        flashTimerRef.current = null;
+      }
+      setActiveFlash((prev) => (prev?.id === id ? null : prev));
+    }, 420);
+  }, []);
+
+  const clearActiveFlash = useCallback((id: number) => {
+    if (activeFlashIdRef.current !== id) return;
+    activeFlashIdRef.current = null;
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = null;
+    }
+    setActiveFlash((prev) => (prev?.id === id ? null : prev));
   }, []);
 
   const removeXpFlight = useCallback((id: number) => {
@@ -126,12 +190,12 @@ export function StudyFeedbackProvider({
   }, []);
 
   const notifyXpBadgeLanded = useCallback(() => {
-    setXpBadgePulseKey((k) => k + 1);
-  }, []);
+    emitDomEvent('xpLanded');
+  }, [emitDomEvent]);
 
   const triggerCorrectFeedback = useCallback(
     (xpEarned: number, options?: { label?: string }) => {
-      setCorrectFlashKey((k) => k + 1);
+      showFlash('correct');
       if (xpEarned <= 0 || typeof window === 'undefined') return;
 
       const id = nextIdRef.current++;
@@ -146,7 +210,21 @@ export function StudyFeedbackProvider({
         targetY: target.y,
       };
 
-      setXpFlights((prev) => [...prev.slice(-5), flight]);
+      setXpFlights((prev) => {
+        const next = [...prev, flight];
+        if (next.length <= MAX_CONCURRENT_FLIGHTS) {
+          return next;
+        }
+        const evicted = next.slice(0, next.length - MAX_CONCURRENT_FLIGHTS);
+        for (const item of evicted) {
+          const oldTimer = cleanupTimersRef.current.get(item.id);
+          if (oldTimer !== undefined) {
+            window.clearTimeout(oldTimer);
+            cleanupTimersRef.current.delete(item.id);
+          }
+        }
+        return next.slice(next.length - MAX_CONCURRENT_FLIGHTS);
+      });
 
       const safetyTimer = window.setTimeout(() => {
         cleanupTimersRef.current.delete(id);
@@ -154,13 +232,13 @@ export function StudyFeedbackProvider({
       }, 900);
       cleanupTimersRef.current.set(id, safetyTimer);
     },
-    []
+    [showFlash]
   );
 
   const triggerWrongFeedback = useCallback(() => {
-    setWrongFlashKey((k) => k + 1);
-    setScreenShakeKey((k) => k + 1);
-  }, []);
+    showFlash('wrong');
+    emitDomEvent('shake');
+  }, [showFlash, emitDomEvent]);
 
   const actionsValue = useMemo<StudyFeedbackActionsValue>(
     () => ({
@@ -168,30 +246,25 @@ export function StudyFeedbackProvider({
       triggerWrongFeedback,
       notifyXpBadgeLanded,
       removeXpFlight,
+      clearActiveFlash,
+      subscribeFeedbackEvent,
     }),
     [
       triggerCorrectFeedback,
       triggerWrongFeedback,
       notifyXpBadgeLanded,
       removeXpFlight,
+      clearActiveFlash,
+      subscribeFeedbackEvent,
     ]
   );
 
   const stateValue = useMemo<StudyFeedbackStateValue>(
     () => ({
       xpFlights,
-      correctFlashKey,
-      wrongFlashKey,
-      screenShakeKey,
-      xpBadgePulseKey,
+      activeFlash,
     }),
-    [
-      xpFlights,
-      correctFlashKey,
-      wrongFlashKey,
-      screenShakeKey,
-      xpBadgePulseKey,
-    ]
+    [xpFlights, activeFlash]
   );
 
   return (

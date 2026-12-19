@@ -36,7 +36,7 @@ import {
   getEffectiveSpendableXp,
 } from '@/lib/engine/petEconomy';
 import { useArena } from '@/components/providers/ArenaProvider';
-import { useStudyFeedbackState } from '@/components/feedback/StudyFeedbackContext';
+import { useStudyFeedbackActions } from '@/components/feedback/StudyFeedbackContext';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -76,35 +76,44 @@ export function TopFocusBar() {
     [],
     undefined
   );
-  const { xpBadgePulseKey } = useStudyFeedbackState();
+  const { subscribeFeedbackEvent } = useStudyFeedbackActions();
   const desktopXpRef = useRef<HTMLAnchorElement | null>(null);
   const mobileXpRef = useRef<HTMLAnchorElement | null>(null);
   const desktopPetFallbackRef = useRef<HTMLAnchorElement | null>(null);
 
   useEffect(() => {
-    if (xpBadgePulseKey === 0) return;
-    const targets = [
-      desktopXpRef.current,
-      mobileXpRef.current,
-      desktopPetFallbackRef.current,
-    ].filter((el): el is HTMLAnchorElement => Boolean(el));
+    let timer: number | null = null;
+    const unsubscribe = subscribeFeedbackEvent('xpLanded', () => {
+      const targets = [
+        desktopXpRef.current,
+        mobileXpRef.current,
+        desktopPetFallbackRef.current,
+      ].filter((el): el is HTMLAnchorElement => Boolean(el));
 
-    for (const el of targets) {
-      el.classList.remove('examforge-xp-pop-active');
-      void el.offsetWidth;
-      el.classList.add('examforge-xp-pop-active');
-    }
-
-    const timer = window.setTimeout(() => {
       for (const el of targets) {
         el.classList.remove('examforge-xp-pop-active');
+        void el.offsetWidth;
+        el.classList.add('examforge-xp-pop-active');
       }
-    }, 260);
+
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
+      timer = window.setTimeout(() => {
+        timer = null;
+        for (const el of targets) {
+          el.classList.remove('examforge-xp-pop-active');
+        }
+      }, 260);
+    });
 
     return () => {
-      window.clearTimeout(timer);
+      unsubscribe();
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
     };
-  }, [xpBadgePulseKey]);
+  }, [subscribeFeedbackEvent]);
 
   const spendableXp = getEffectiveSpendableXp(userStats);
 
