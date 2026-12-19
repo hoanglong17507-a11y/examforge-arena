@@ -23,7 +23,7 @@ export const PET_TIER_PRICE: Record<PetRarity, number> = {
   common: 5000,
   rare: 18000,
   epic: 50000,
-  legendary: 110000,
+  legendary: 100000,
 };
 
 export const PET_RARITY_META: Record<PetRarity, PetRarityMeta> = {
@@ -387,7 +387,7 @@ export const PET_CATALOG: PetDefinition[] = [
     ],
   },
 
-  // ================= LEGENDARY (4 Pet — 110.000 XP) =================
+  // ================= LEGENDARY (4 Pet — 100.000 XP) =================
   {
     id: '09-celestial-dragon',
     name: 'Thiên Long Ngọc Lục Bảo',

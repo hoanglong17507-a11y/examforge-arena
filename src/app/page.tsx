@@ -229,6 +229,7 @@ export default function DashboardPage() {
             <Link
               href="/arena?mode=blitz"
               data-testid="launch-blitz-btn"
+              title="60 giây câu ngắn về bản chất chương & công thức biến đổi"
               className="inline-flex w-full items-center justify-between gap-2.5 rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:w-auto"
             >
               <span className="inline-flex items-center gap-1.5">

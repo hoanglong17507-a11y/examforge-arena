@@ -12,6 +12,7 @@ import {
   interleaveQuestionsByType,
   makeUnassignedTopicId,
   matchesSelectedTopic,
+  selectQuickBlitzQuestions,
 } from '@/lib/engine/deckBuilder';
 import {
   hasLikelyUnbalancedLatex,
@@ -529,8 +530,8 @@ test('PET_CATALOG & petEconomy enforce 4 rarity tiers, anti-farm dampening, and 
   assert.ok(
     PET_CATALOG.every((p) => p.price === PET_TIER_PRICE[p.rarity])
   );
-  assert.equal(getPetById('09-celestial-dragon')?.price, 110000);
-  assert.equal(getPetById('23-inferno-lava-dragon')?.price, 110000);
+  assert.equal(getPetById('09-celestial-dragon')?.price, 100000);
+  assert.equal(getPetById('23-inferno-lava-dragon')?.price, 100000);
   assert.equal(getPetById('19-royal-amethyst-dragon')?.price, 50000);
   assert.equal(getPetById('16-tribal-dragon')?.price, 18000);
   assert.equal(getPetById('11-flame-dragon')?.price, 5000);
@@ -821,4 +822,56 @@ test('mockExamEngine grades all formats accurately and converts score/10 to GPA 
     userStats: [],
   });
   assert.equal(backupValid.success, true);
+});
+
+test('selectQuickBlitzQuestions keeps short conceptual/formula single_choice and falls back safely', () => {
+  const shortConcept1 = makeQuestion({ id: 'qc-1', difficulty: 1, stemLatex: 'Đơn vị của từ thông là gì?' });
+  const shortConcept2 = makeQuestion({ id: 'qc-2', difficulty: 1, stemLatex: 'Định luật Ohm cho toàn mạch?' });
+  const shortFeynman = makeQuestion({ id: 'qc-3', difficulty: 3, isFeynmanCheck: true, stemLatex: 'Nếu tăng gấp đôi $R$ thì dòng điện thay đổi thế nào?' });
+  const shortFormula = makeQuestion({ id: 'qc-4', difficulty: 2, stemLatex: 'Công thức biến đổi tổng trở $Z$ của mạch RLC?' });
+  const shortUnit = makeQuestion({ id: 'qc-5', difficulty: 2, stemLatex: 'Quan hệ giữa $U_0$ và giá trị hiệu dụng $U$?' });
+
+  // Should be excluded from Tier 1
+  const spotErr = makeQuestion({ id: 'ex-spot', type: 'spot_the_error', difficulty: 1 });
+  const multiQ = makeQuestion({ id: 'ex-multi', type: 'multi_choice', difficulty: 1 });
+  const shortAns = makeQuestion({ id: 'ex-sa', type: 'short_answer', difficulty: 1, options: [] });
+  const tableQ = makeQuestion({ id: 'ex-table', difficulty: 1, stemLatex: '| A | B |\n|---|---|\n| 1 | 2 |' });
+  const matrixQ = makeQuestion({ id: 'ex-mat', difficulty: 1, stemLatex: '$$\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}$$' });
+  const hardTrap = makeQuestion({ id: 'ex-hard', difficulty: 3, isFeynmanCheck: false, stemLatex: 'Bẫy tính nhanh?' });
+  const heavyNumPlug = makeQuestion({
+    id: 'ex-num',
+    difficulty: 2,
+    stemLatex: 'Cho $R=120\\,\\Omega$, $L=350\\,\\text{mH}$, $C=45\\,\\mu\\text{F}$, $U=220\\,\\text{V}$. Tính $I$?',
+  });
+
+  const pickedStrict = selectQuickBlitzQuestions([
+    shortConcept1,
+    shortConcept2,
+    shortFeynman,
+    shortFormula,
+    shortUnit,
+    spotErr,
+    multiQ,
+    shortAns,
+    tableQ,
+    matrixQ,
+    hardTrap,
+    heavyNumPlug,
+  ]);
+  assert.equal(pickedStrict.length, 5);
+  assert.deepEqual(
+    new Set(pickedStrict.map((q) => q.id)),
+    new Set(['qc-1', 'qc-2', 'qc-3', 'qc-4', 'qc-5'])
+  );
+
+  // When fewer than 5 Tier 1 questions exist, Tier 2 short difficulty <= 2 single_choice backfills safely
+  const fallbackPool = selectQuickBlitzQuestions([
+    shortConcept1,
+    heavyNumPlug,
+    spotErr,
+    hardTrap,
+  ]);
+  assert.equal(fallbackPool.length, 2);
+  assert.equal(fallbackPool[0].id, 'qc-1');
+  assert.equal(fallbackPool[1].id, 'ex-num');
 });

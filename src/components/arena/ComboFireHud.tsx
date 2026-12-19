@@ -62,6 +62,15 @@ export function ComboFireHud({
               : `Câu ${Math.min(currentIndex + 1, totalQuestions)}/${totalQuestions}`}
           </div>
 
+          {isBlitz ? (
+            <span
+              data-testid="blitz-mode-tag"
+              className="hidden rounded-xl border-2 border-[#18181B] bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-black text-[#065F46] sm:inline-flex"
+            >
+              60s · Bản chất &amp; Công thức
+            </span>
+          ) : null}
+
           <motion.div
             key={combo}
             initial={{ scale: 0.85 }}

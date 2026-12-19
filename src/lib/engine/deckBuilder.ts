@@ -139,3 +139,89 @@ export function interleaveBossQuestions(
 
   return interleaved;
 }
+
+const BLITZ_CONCEPT_FORMULA_REGEX =
+  /công thức|biểu thức|biến đổi|định luật|định lý|tỉ lệ|tỷ lệ|quan hệ|hệ thức|điều kiện|đơn vị|bản chất|nguyên lý|ý nghĩa|tăng gấp|giảm|phụ thuộc|phương trình|đạo hàm|tích phân|tổng trở|cộng hưởng/i;
+
+function measureCleanTextLength(latex: string): number {
+  return latex
+    .replace(/\$\$?/g, '')
+    .replace(/\\(?:mathrm|text|mathbf|boldsymbol|vec|hat|bar|left|right|displaystyle)\b/g, '')
+    .replace(/\\[a-zA-Z]+/g, 'x')
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim().length;
+}
+
+function hasHeavyVisualBlock(text: string): boolean {
+  return (
+    /\|[\s:-]+\|/.test(text) ||
+    /```/.test(text) ||
+    /\\begin\{(?:pmatrix|bmatrix|vmatrix|matrix|cases|array)\}/.test(text)
+  );
+}
+
+function isConceptOrFormulaBlitzQuestion(q: QuestionRecord): boolean {
+  if (q.difficulty === 1 || q.isFeynmanCheck) {
+    return true;
+  }
+  if (q.difficulty === 2) {
+    const hasMathOrKeyword =
+      q.stemLatex.includes('$') ||
+      q.stemLatex.includes('\\') ||
+      BLITZ_CONCEPT_FORMULA_REGEX.test(q.stemLatex);
+    if (!hasMathOrKeyword) return false;
+
+    const multiDigitNums = new Set(q.stemLatex.match(/\d{2,}/g) ?? []);
+    return multiDigitNums.size < 4;
+  }
+  return false;
+}
+
+/**
+ * Selects fast, short single-choice questions focused on chapter essence
+ * and formula transformations for Quick Blitz (60s), with graceful fallback
+ * so small courses never end up with an empty deck.
+ */
+export function selectQuickBlitzQuestions(
+  questions: QuestionRecord[]
+): QuestionRecord[] {
+  const singleChoice = questions.filter((q) => q.type === 'single_choice');
+
+  const tier1 = singleChoice.filter(
+    (q) =>
+      !hasHeavyVisualBlock(q.stemLatex) &&
+      measureCleanTextLength(q.stemLatex) <= 220 &&
+      q.options.every((opt) => measureCleanTextLength(opt.contentLatex) <= 140) &&
+      isConceptOrFormulaBlitzQuestion(q)
+  );
+
+  if (tier1.length >= 5) {
+    return shuffleInPlace(tier1);
+  }
+
+  const tier1Ids = new Set(tier1.map((q) => q.id));
+  const tier2 = singleChoice.filter(
+    (q) =>
+      !tier1Ids.has(q.id) &&
+      !hasHeavyVisualBlock(q.stemLatex) &&
+      measureCleanTextLength(q.stemLatex) <= 280 &&
+      q.difficulty <= 2
+  );
+
+  if (tier1.length + tier2.length > 0) {
+    return [...shuffleInPlace(tier1), ...shuffleInPlace(tier2)];
+  }
+
+  if (singleChoice.length > 0) {
+    return [...singleChoice].sort((a, b) => {
+      if (a.difficulty !== b.difficulty) return a.difficulty - b.difficulty;
+      return (
+        measureCleanTextLength(a.stemLatex) -
+        measureCleanTextLength(b.stemLatex)
+      );
+    });
+  }
+
+  return interleaveQuestionsByType(questions);
+}

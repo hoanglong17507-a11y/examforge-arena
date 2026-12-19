@@ -34,6 +34,7 @@ import {
 import {
   interleaveQuestionsByType,
   matchesSelectedTopic,
+  selectQuickBlitzQuestions,
 } from '@/lib/engine/deckBuilder';
 import { evaluateAnswer } from '@/lib/math/answerEvaluator';
 import { formatXpRewardBadge } from '@/lib/engine/petEconomy';
@@ -268,7 +269,7 @@ function ArenaContent() {
         allQuestions.filter((q) => targetIds.includes(q.id))
       );
     } else if (config.mode === 'blitz') {
-      pool = interleaveQuestionsByType(blitzScopedQuestions);
+      pool = selectQuickBlitzQuestions(blitzScopedQuestions);
     } else {
       const filtered = allQuestions.filter((q) => {
         if (q.parentQuestionId) return false;
@@ -680,7 +681,7 @@ function ArenaContent() {
   const restartBlitz = useCallback(() => {
     clearBlitzTimers();
     soundEngine.playPowerUp();
-    const pool = interleaveQuestionsByType(blitzScopedQuestions);
+    const pool = selectQuickBlitzQuestions(blitzScopedQuestions);
 
     sessionSavedRef.current = false;
     timeoutHandledRef.current = false;
