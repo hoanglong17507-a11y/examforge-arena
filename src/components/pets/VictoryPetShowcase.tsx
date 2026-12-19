@@ -15,7 +15,11 @@ import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
 import { PetAvatarStage } from '@/components/pets/PetAvatarStage';
 import { launchPetCelebrationConfetti } from '@/components/pets/petConfetti';
 
-export function VictoryPetShowcase() {
+export function VictoryPetShowcase({
+  suppressConfetti = false,
+}: {
+  suppressConfetti?: boolean;
+} = {}) {
   const userStats = useSafeLiveQuery(
     () => db.userStats.get('singleton'),
     [],
@@ -33,9 +37,9 @@ export function VictoryPetShowcase() {
     : null;
 
   useEffect(() => {
-    if (!rarityAccent) return;
+    if (suppressConfetti || !rarityAccent) return;
     return launchPetCelebrationConfetti(rarityAccent);
-  }, [rarityAccent]);
+  }, [rarityAccent, suppressConfetti]);
 
   if (!equippedPet) {
     return (

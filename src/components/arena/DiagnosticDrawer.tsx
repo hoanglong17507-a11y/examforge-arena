@@ -26,6 +26,8 @@ import { evaluateAnswer } from '@/lib/math/answerEvaluator';
 import { db, ensureUserStats } from '@/lib/db/dexie';
 import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
+import { useStudyFeedbackActions } from '@/components/feedback/StudyFeedbackContext';
 import type { OptionId, QuestionRecord } from '@/types/arena';
 
 const FRIENDLY_ROAST_QUIPS: readonly string[] = [
@@ -76,6 +78,8 @@ export function DiagnosticDrawer({
   onOpenSource,
   onRedemptionCleared,
 }: DiagnosticDrawerProps) {
+  const { triggerCorrectFeedback, triggerWrongFeedback } =
+    useStudyFeedbackActions();
   const [messages, setMessages] = useState<SocraticMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [isTutorThinking, setIsTutorThinking] = useState(false);
@@ -188,9 +192,11 @@ export function DiagnosticDrawer({
         .equals('singleton')
         .modify((s) => {
           s.totalXp += 80;
+          s.spendableXp = getEffectiveSpendableXp(s) + 80;
           s.updatedAt = Date.now();
         });
       scheduleBackgroundCloudSync();
+      triggerCorrectFeedback(80);
       setVariantResult({
         checked: true,
         passed: true,
@@ -199,6 +205,7 @@ export function DiagnosticDrawer({
       onRedemptionCleared?.(80);
     } else {
       soundEngine.playWrong();
+      triggerWrongFeedback();
       setVariantResult({
         checked: true,
         passed: false,

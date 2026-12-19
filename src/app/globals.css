@@ -72,6 +72,55 @@ body {
   font-size: 1.06em;
 }
 
+/* Global tactile study feedback animations (GPU-composited transform only) */
+@keyframes examforge-screen-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-6px, 0, 0);
+  }
+  40% {
+    transform: translate3d(6px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  80% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+.examforge-shake-active {
+  animation: examforge-screen-shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97)
+    both;
+}
+
+@keyframes examforge-xp-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.examforge-xp-pop-active {
+  animation: examforge-xp-pop 240ms ease-out;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .examforge-shake-active,
+  .examforge-xp-pop-active {
+    animation: none !important;
+  }
+}
+
 /* Printable A4 2-column Academic Cheat Sheet */
 @media print {
   @page {

@@ -24,6 +24,7 @@ import {
 } from '@/lib/cloud/syncEngine';
 import { isSupabaseConfigured } from '@/lib/cloud/supabaseClient';
 import { ALL_COURSES_ID } from '@/lib/engine/courseManager';
+import { StudyFeedbackProvider } from '@/components/feedback/StudyFeedbackContext';
 import type { AiProviderProfile, AiProviderStore } from '@/types/arena';
 
 const ACTIVE_COURSE_STORAGE_KEY = 'examforge_active_course_id';
@@ -290,16 +291,18 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ArenaContext.Provider value={value}>
-      {children}
-      {isSettingsModalOpen ? (
-        <LazyApiKeySettingsModal
-          isOpen={isSettingsModalOpen}
-          defaultTab={settingsDefaultTab}
-          providerStore={providerStore}
-          onSaveProviderStore={updateProviderStore}
-          onClose={closeSettingsModal}
-        />
-      ) : null}
+      <StudyFeedbackProvider>
+        {children}
+        {isSettingsModalOpen ? (
+          <LazyApiKeySettingsModal
+            isOpen={isSettingsModalOpen}
+            defaultTab={settingsDefaultTab}
+            providerStore={providerStore}
+            onSaveProviderStore={updateProviderStore}
+            onClose={closeSettingsModal}
+          />
+        ) : null}
+      </StudyFeedbackProvider>
     </ArenaContext.Provider>
   );
 }

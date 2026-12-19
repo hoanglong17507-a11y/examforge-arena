@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -31,8 +31,12 @@ import { db, incrementPomodoroCount } from '@/lib/db/dexie';
 import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import { soundEngine } from '@/lib/audio/soundEngine';
-import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
+import {
+  formatCompactXp,
+  getEffectiveSpendableXp,
+} from '@/lib/engine/petEconomy';
 import { useArena } from '@/components/providers/ArenaProvider';
+import { useStudyFeedbackState } from '@/components/feedback/StudyFeedbackContext';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -72,6 +76,37 @@ export function TopFocusBar() {
     [],
     undefined
   );
+  const { xpBadgePulseKey } = useStudyFeedbackState();
+  const desktopXpRef = useRef<HTMLAnchorElement | null>(null);
+  const mobileXpRef = useRef<HTMLAnchorElement | null>(null);
+  const desktopPetFallbackRef = useRef<HTMLAnchorElement | null>(null);
+
+  useEffect(() => {
+    if (xpBadgePulseKey === 0) return;
+    const targets = [
+      desktopXpRef.current,
+      mobileXpRef.current,
+      desktopPetFallbackRef.current,
+    ].filter((el): el is HTMLAnchorElement => Boolean(el));
+
+    for (const el of targets) {
+      el.classList.remove('examforge-xp-pop-active');
+      void el.offsetWidth;
+      el.classList.add('examforge-xp-pop-active');
+    }
+
+    const timer = window.setTimeout(() => {
+      for (const el of targets) {
+        el.classList.remove('examforge-xp-pop-active');
+      }
+    }, 260);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [xpBadgePulseKey]);
+
+  const spendableXp = getEffectiveSpendableXp(userStats);
 
   const [pomodoroPhase, setPomodoroPhase] = useState<'focus' | 'break'>(
     'focus'
@@ -161,6 +196,8 @@ export function TopFocusBar() {
               return (
                 <Link
                   key={item.href}
+                  ref={item.href === '/shop' ? desktopPetFallbackRef : undefined}
+                  data-xp-target={item.href === '/shop' ? 'fallback' : undefined}
                   href={item.href}
                   onClick={() => soundEngine.playClick()}
                   className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border-2 px-2 py-1 text-xs font-extrabold transition 2xl:gap-1.5 2xl:px-3 2xl:py-1.5 ${
@@ -255,14 +292,15 @@ export function TopFocusBar() {
 
           {/* XP Badge (links to Pet Shop) */}
           <Link
+            ref={desktopXpRef}
             href="/shop"
-            title={`XP mua sắm: ${getEffectiveSpendableXp(userStats).toLocaleString('vi-VN')} XP · Tổng thành tích: ${(userStats?.totalXp ?? 0).toLocaleString('vi-VN')} XP`}
+            data-xp-target="primary"
+            data-testid="desktop-xp-badge"
+            title={`XP mua sắm: ${spendableXp.toLocaleString('vi-VN')} XP · Tổng thành tích: ${(userStats?.totalXp ?? 0).toLocaleString('vi-VN')} XP`}
             className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#18181B] bg-[#FEF9C3] px-3 py-1 text-xs font-black text-[#854D0E] transition hover:brightness-95 xl:inline-flex"
           >
             <Flame className="h-3.5 w-3.5 fill-current text-[#EA580C]" />
-            <span>
-              {getEffectiveSpendableXp(userStats).toLocaleString('vi-VN')} XP
-            </span>
+            <span>{spendableXp.toLocaleString('vi-VN')} XP</span>
           </Link>
 
           {/* Cloud Sync Pill */}
@@ -340,28 +378,36 @@ export function TopFocusBar() {
       </div>
 
       {/* Mobile & Tablet Slim 1-Row Header (< lg) */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2 lg:hidden">
-        <Link href="/" className="flex items-center gap-2 text-[#18181B]">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#F59E0B] shadow-tactile-sm">
+      <div className="flex items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3 lg:hidden">
+        <Link
+          href="/"
+          aria-label="ExamForge Arena — Trang chủ"
+          className="flex shrink-0 items-center gap-2 text-[#18181B]"
+        >
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#F59E0B] shadow-tactile-sm">
             <Zap className="h-4 w-4 text-[#18181B]" />
           </div>
-          <span className="text-sm font-black tracking-tight text-[#18181B]">
+          <span className="hidden text-sm font-black tracking-tight text-[#18181B] min-[420px]:inline">
             ExamForge
           </span>
         </Link>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
           <Link
+            ref={mobileXpRef}
             href="/shop"
-            aria-label="Cửa hàng Pet"
-            className={`inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] px-2 py-1 text-[11px] font-black transition ${
+            data-xp-target="primary"
+            data-testid="mobile-xp-badge"
+            aria-label="Cửa hàng Pet & XP"
+            title={`XP mua sắm: ${spendableXp.toLocaleString('vi-VN')} XP · Tổng thành tích: ${(userStats?.totalXp ?? 0).toLocaleString('vi-VN')} XP`}
+            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border-2 border-[#18181B] px-2 py-1 text-[11px] font-black transition ${
               pathname.startsWith('/shop')
                 ? 'bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm'
                 : 'bg-[#FEF9C3] text-[#854D0E]'
             }`}
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#D97706]" />
-            <span>Pet</span>
+            <Flame className="h-3.5 w-3.5 shrink-0 fill-current text-[#EA580C]" />
+            <span className="font-mono">{formatCompactXp(spendableXp)}</span>
           </Link>
 
           <button
@@ -370,7 +416,7 @@ export function TopFocusBar() {
               cloudUserEmail ? void triggerCloudSync() : openSettingsModal('cloud')
             }
             aria-label={cloudLabel}
-            className="rounded-lg border-2 border-[#18181B] bg-white p-1.5 text-[#18181B]"
+            className="shrink-0 rounded-lg border-2 border-[#18181B] bg-white p-1.5 text-[#18181B]"
           >
             {cloudSyncState === 'syncing' ? (
               <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />
@@ -385,7 +431,7 @@ export function TopFocusBar() {
             type="button"
             onClick={() => setMobileToolsOpen((prev) => !prev)}
             data-testid="mobile-focus-drawer-toggle"
-            className="inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] bg-[#FFFDF7] px-2 py-1 text-[11px] font-black text-[#18181B]"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border-2 border-[#18181B] bg-[#FFFDF7] px-2 py-1 text-[11px] font-black text-[#18181B]"
           >
             <Timer className="h-3.5 w-3.5 text-[#059669]" />
             <span className="font-mono">{formatTimer(secondsLeft)}</span>
@@ -399,13 +445,13 @@ export function TopFocusBar() {
           <button
             type="button"
             onClick={() => openSettingsModal('api')}
-            className={`inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] px-2 py-1 text-[11px] font-black ${
+            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border-2 border-[#18181B] px-2 py-1 text-[11px] font-black ${
               hasApiKey
                 ? 'bg-[#10B981] text-[#18181B]'
                 : 'bg-[#FFBE0B] text-[#18181B]'
             }`}
           >
-            <KeyRound className="h-3.5 w-3.5" />
+            <KeyRound className="h-3.5 w-3.5 shrink-0" />
             <span>{hasApiKey ? 'AI' : 'Demo'}</span>
           </button>
         </div>

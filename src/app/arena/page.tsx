@@ -51,6 +51,8 @@ import {
   type TimeDeltaPopup,
 } from '@/components/arena/ComboFireHud';
 import { VictoryPetShowcase } from '@/components/pets/VictoryPetShowcase';
+import { SessionCelebrationBanner } from '@/components/feedback/SessionCelebrationBanner';
+import { useStudyFeedbackActions } from '@/components/feedback/StudyFeedbackContext';
 import { PowerUpDock, type PowerUpCharges } from '@/components/arena/PowerUpDock';
 import { QuizCard } from '@/components/arena/QuizCard';
 
@@ -99,6 +101,8 @@ function ArenaContent() {
   const searchParams = useSearchParams();
   const searchKey = searchParams.toString();
   const { activeCourseId } = useArena();
+  const { triggerCorrectFeedback, triggerWrongFeedback } =
+    useStudyFeedbackActions();
 
   const arenaData = useSafeLiveQuery<ArenaDbSnapshot | null>(
     async () => {
@@ -182,6 +186,7 @@ function ArenaContent() {
   const [isSourceOpen, setIsSourceOpen] = useState(false);
 
   const [score, setScore] = useState(0);
+  const [sessionXpEarned, setSessionXpEarned] = useState(0);
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -303,6 +308,7 @@ function ArenaContent() {
     setIsEditorOpen(false);
     setIsSourceOpen(false);
     setScore(0);
+    setSessionXpEarned(0);
     setCombo(0);
     setMaxCombo(0);
     setCorrectCount(0);
@@ -379,13 +385,11 @@ function ArenaContent() {
       };
       await db.studySessions.put(record);
 
-      let brokeBlitzRecord = false;
       if (launchConfig.mode === 'blitz') {
         const stats = await ensureUserStats();
         const prevHigh = stats.blitzHighScore ?? 0;
         setPreviousBlitzHighScore(prevHigh);
         if (finalScore > prevHigh && finalScore > 0) {
-          brokeBlitzRecord = true;
           await db.userStats.update('singleton', {
             blitzHighScore: finalScore,
             updatedAt: Date.now(),
@@ -396,14 +400,6 @@ function ArenaContent() {
       }
 
       scheduleBackgroundCloudSync();
-
-      if (brokeBlitzRecord || (finalTotal > 0 && finalCorrect / finalTotal >= 0.6)) {
-        void confetti({
-          particleCount: brokeBlitzRecord ? 120 : 90,
-          spread: brokeBlitzRecord ? 85 : 75,
-          origin: { y: 0.65 },
-        });
-      }
     },
     [launchConfig, sessionId, sessionStartedAt, clearBlitzTimers]
   );
@@ -468,6 +464,8 @@ function ArenaContent() {
 
       if (evalResult.isCorrect) {
         setCorrectCount((c) => c + 1);
+        setSessionXpEarned((x) => x + xpEarned);
+        triggerCorrectFeedback(xpEarned);
         triggerHaptic(15);
         soundEngine.playCorrect(nextCombo);
         if (nextCombo === 5) {
@@ -491,6 +489,7 @@ function ArenaContent() {
           setSecondsLeft((prev) => (prev !== null ? prev + 3 : prev));
         }
       } else {
+        triggerWrongFeedback();
         triggerHaptic([20, 30, 20]);
         soundEngine.playWrong();
         setMissedQuestionIds((prev) =>
@@ -530,6 +529,8 @@ function ArenaContent() {
       activePowerUps,
       score,
       showBlitzTimeDelta,
+      triggerCorrectFeedback,
+      triggerWrongFeedback,
     ]
   );
 
@@ -701,6 +702,7 @@ function ArenaContent() {
     setIsDiagnosticOpen(false);
     setHasOpenedDiagnostic(false);
     setScore(0);
+    setSessionXpEarned(0);
     setCombo(0);
     setMaxCombo(0);
     setCorrectCount(0);
@@ -810,6 +812,7 @@ function ArenaContent() {
     setIsDiagnosticOpen(false);
     setHasOpenedDiagnostic(false);
     setScore(0);
+    setSessionXpEarned(0);
     setCombo(0);
     setMaxCombo(0);
     setCorrectCount(0);
@@ -903,7 +906,20 @@ function ArenaContent() {
           </p>
         </div>
 
-        {shouldCelebratePet ? <VictoryPetShowcase /> : null}
+        <SessionCelebrationBanner
+          xpEarned={sessionXpEarned}
+          celebrationKey={`arena-${sessionId}`}
+          title={
+            isBlitzSummary && isNewBlitzRecord
+              ? 'Phá Kỷ Lục 60s Cấp Tốc!'
+              : isBlitzSummary
+                ? 'Hoàn Thành 60s Cấp Tốc!'
+                : 'Hoàn Thành Phiên Học!'
+          }
+          subtitle={`Đã làm ${answeredCount} câu · Đúng ${correctCount} câu (${accuracy}%)`}
+        />
+
+        {shouldCelebratePet ? <VictoryPetShowcase suppressConfetti /> : null}
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] p-3 text-center">
@@ -1080,7 +1096,10 @@ function ArenaContent() {
           onClose={() => setIsDiagnosticOpen(false)}
           onOpenEditor={() => setIsEditorOpen(true)}
           onOpenSource={() => setIsSourceOpen(true)}
-          onRedemptionCleared={(xp) => setScore((s) => s + xp)}
+          onRedemptionCleared={(xp) => {
+            setScore((s) => s + xp);
+            setSessionXpEarned((x) => x + xp);
+          }}
         />
       ) : null}
 

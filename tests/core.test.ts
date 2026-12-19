@@ -36,6 +36,7 @@ import {
 } from '@/data/pets';
 import {
   calculateBalancedXpGain,
+  formatCompactXp,
   getEffectiveSpendableXp,
 } from '@/lib/engine/petEconomy';
 import {
@@ -874,4 +875,15 @@ test('selectQuickBlitzQuestions keeps short conceptual/formula single_choice and
   assert.equal(fallbackPool.length, 2);
   assert.equal(fallbackPool[0].id, 'qc-1');
   assert.equal(fallbackPool[1].id, 'ex-num');
+});
+
+test('formatCompactXp formats XP cleanly for compact mobile headers', () => {
+  assert.equal(formatCompactXp(-50), '0');
+  assert.equal(formatCompactXp(0), '0');
+  assert.equal(formatCompactXp(850), '850');
+  assert.equal(formatCompactXp(9950), '9.950');
+  assert.equal(formatCompactXp(10000), '10k');
+  assert.equal(formatCompactXp(12500), '12,5k');
+  assert.equal(formatCompactXp(20000), '20k');
+  assert.equal(formatCompactXp(105400), '105k');
 });

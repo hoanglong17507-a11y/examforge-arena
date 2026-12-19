@@ -32,6 +32,8 @@ import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { DocumentChapterPicker } from '@/components/lobby/DocumentChapterPicker';
 import { CourseSwitcherBar } from '@/components/courses/CourseSwitcherBar';
 import { useArena } from '@/components/providers/ArenaProvider';
+import { SessionCelebrationBanner } from '@/components/feedback/SessionCelebrationBanner';
+import { useStudyFeedbackActions } from '@/components/feedback/StudyFeedbackContext';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import {
@@ -89,6 +91,7 @@ function MockExamContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { activeCourseId } = useArena();
+  const { triggerCorrectFeedback } = useStudyFeedbackActions();
 
   const userStats = useSafeLiveQuery(
     () => db.userStats.get('singleton'),
@@ -255,10 +258,19 @@ function MockExamContent() {
         startedAt: examStartedAt,
       });
       setEarnedXp(res.totalXpEarned);
+      if (res.totalXpEarned > 0) {
+        triggerCorrectFeedback(res.totalXpEarned);
+      }
     } finally {
       setIsSubmitting(false);
     }
-  }, [examQuestions, answersMap, examStartedAt, activeCourseId]);
+  }, [
+    examQuestions,
+    answersMap,
+    examStartedAt,
+    activeCourseId,
+    triggerCorrectFeedback,
+  ]);
 
   const hasRemainingSeconds = secondsLeft > 0;
 
@@ -825,7 +837,19 @@ function MockExamContent() {
               </div>
             </div>
 
-            {gradeReport.gpa.isHonors ? <VictoryPetShowcase /> : null}
+            <SessionCelebrationBanner
+              xpEarned={earnedXp}
+              isCalculatingXp={isSubmitting}
+              celebrationKey={`mock-${examStartedAt}`}
+              title={
+                gradeReport.gpa.isHonors
+                  ? 'Nộp bài thành công — Đạt mốc Khá/Giỏi!'
+                  : 'Đã hoàn thành bài Thi Thử!'
+              }
+              subtitle={`Điểm ${gradeReport.scoreOutOf10.toFixed(1)}/10 (${gradeReport.gpa.letter}) · Đúng ${gradeReport.correctCount}/${gradeReport.totalQuestions} câu`}
+            />
+
+            {gradeReport.gpa.isHonors ? <VictoryPetShowcase suppressConfetti /> : null}
 
             <div className="flex flex-wrap gap-2.5 pt-1">
               {gradeReport.wrongItems.length > 0 ? (

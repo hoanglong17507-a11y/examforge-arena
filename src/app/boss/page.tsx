@@ -13,7 +13,6 @@ import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import { createId } from '@/lib/utils/id';
-import confetti from 'canvas-confetti';
 import {
   ArrowRight,
   Award,
@@ -56,6 +55,8 @@ import {
   type PowerUpCharges,
 } from '@/components/arena/PowerUpDock';
 import { VictoryPetShowcase } from '@/components/pets/VictoryPetShowcase';
+import { SessionCelebrationBanner } from '@/components/feedback/SessionCelebrationBanner';
+import { useStudyFeedbackActions } from '@/components/feedback/StudyFeedbackContext';
 import {
   formatXpRewardBadge,
   getEffectiveSpendableXp,
@@ -107,6 +108,8 @@ function BossBattleContent() {
   const searchParams = useSearchParams();
   const fromLobby = searchParams.get('from') === 'lobby';
   const { activeCourseId, setActiveCourseId } = useArena();
+  const { triggerCorrectFeedback, triggerWrongFeedback } =
+    useStudyFeedbackActions();
 
   const userStats = useSafeLiveQuery(
     () => db.userStats.get('singleton'),
@@ -201,6 +204,7 @@ function BossBattleContent() {
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [score, setScore] = useState(0);
+  const [sessionXpEarned, setSessionXpEarned] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [answeredCount, setAnsweredCount] = useState(0);
 
@@ -312,6 +316,7 @@ function BossBattleContent() {
     setCombo(0);
     setMaxCombo(0);
     setScore(0);
+    setSessionXpEarned(0);
     setCorrectCount(0);
     setAnsweredCount(0);
     questionStartRef.current = Date.now();
@@ -359,16 +364,13 @@ function BossBattleContent() {
             stats.spendableXp = getEffectiveSpendableXp(stats) + 375;
             stats.updatedAt = Date.now();
           });
-        void confetti({
-          particleCount: 120,
-          spread: 85,
-          origin: { y: 0.6 },
-        });
+        setSessionXpEarned((x) => x + 375);
+        triggerCorrectFeedback(375);
       }
       scheduleBackgroundCloudSync();
       setPhase(outcome);
     },
-    [sessionId, selectedTopicIds, sessionStart]
+    [sessionId, selectedTopicIds, sessionStart, triggerCorrectFeedback]
   );
 
   const submitAnswer = useCallback(
@@ -418,6 +420,8 @@ function BossBattleContent() {
       if (evalRes.isCorrect) {
         const nextCorrect = correctCount + 1;
         setCorrectCount(nextCorrect);
+        setSessionXpEarned((x) => x + xpEarned);
+        triggerCorrectFeedback(xpEarned);
 
         const baseDmg = currentQuestion.difficulty === 3 ? 160 : 120;
         const mult = getComboMultiplier(nextCombo);
@@ -451,6 +455,7 @@ function BossBattleContent() {
           }, 700);
         }
       } else {
+        triggerWrongFeedback();
         triggerHaptic([20, 30, 20]);
         soundEngine.playWrong();
         const nextShields = Math.max(0, shields - 1);
@@ -475,6 +480,8 @@ function BossBattleContent() {
       bossHp,
       shields,
       finishBossSession,
+      triggerCorrectFeedback,
+      triggerWrongFeedback,
     ]
   );
 
@@ -731,7 +738,22 @@ function BossBattleContent() {
             : 'Các câu bạn làm sai đã được lưu tự động vào Kho Lỗi Sai để ôn tập lại.'}
         </p>
 
-        {isVictory ? <VictoryPetShowcase /> : null}
+        <SessionCelebrationBanner
+          xpEarned={sessionXpEarned}
+          celebrationKey={`boss-${sessionId}-${phase}`}
+          title={
+            isVictory
+              ? 'Hạ Gục Trùm Cuối Kì!'
+              : 'Kết Thúc Trận Đấu Trùm!'
+          }
+          subtitle={
+            isVictory
+              ? 'Đã cộng thưởng +375 XP (x2.5 Hạ Boss) cùng XP từng đòn trúng!'
+              : 'Mỗi đòn trúng đều đã cộng XP và câu sai đã lưu vào Kho Lỗi Sai.'
+          }
+        />
+
+        {isVictory ? <VictoryPetShowcase suppressConfetti /> : null}
 
         <div className="grid grid-cols-3 gap-3">
           <div className="rounded-2xl border-2 border-[#18181B] bg-[#ECFDF5] p-3">
@@ -749,7 +771,7 @@ function BossBattleContent() {
           <div className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] p-3">
             <div className="text-[11px] font-bold text-[#854D0E]">Điểm XP</div>
             <div className="mt-1 font-mono text-lg font-black text-[#18181B]">
-              {score}
+              +{sessionXpEarned.toLocaleString('vi-VN')}
             </div>
           </div>
         </div>
@@ -891,7 +913,10 @@ function BossBattleContent() {
           onClose={() => setIsDiagnosticOpen(false)}
           onOpenEditor={() => setIsEditorOpen(true)}
           onOpenSource={() => setIsSourceOpen(true)}
-          onRedemptionCleared={(xp) => setScore((s) => s + xp)}
+          onRedemptionCleared={(xp) => {
+            setScore((s) => s + xp);
+            setSessionXpEarned((x) => x + xp);
+          }}
         />
       ) : null}
 

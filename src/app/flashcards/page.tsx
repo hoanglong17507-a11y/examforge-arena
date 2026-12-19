@@ -30,6 +30,8 @@ import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { DocumentChapterPicker } from '@/components/lobby/DocumentChapterPicker';
 import { CourseSwitcherBar } from '@/components/courses/CourseSwitcherBar';
 import { useArena } from '@/components/providers/ArenaProvider';
+import { SessionCelebrationBanner } from '@/components/feedback/SessionCelebrationBanner';
+import { useStudyFeedbackActions } from '@/components/feedback/StudyFeedbackContext';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import {
@@ -60,6 +62,8 @@ function FlashcardsContent() {
   const searchParams = useSearchParams();
   const { activeCourseId, setActiveCourseId, hasApiKey, openSettingsModal } =
     useArena();
+  const { triggerCorrectFeedback, triggerWrongFeedback } =
+    useStudyFeedbackActions();
 
   const userStats = useSafeLiveQuery(
     () => db.userStats.get('singleton'),
@@ -222,6 +226,12 @@ function FlashcardsContent() {
         setReviewedCount((c) => c + 1);
         setSessionXp((x) => x + res.xpEarned);
 
+        if (rating === 'known' || rating === 'fuzzy') {
+          triggerCorrectFeedback(res.xpEarned);
+        } else {
+          triggerWrongFeedback();
+        }
+
         let nextQueue = sessionQueue;
         if (rating === 'forgot') {
           setForgottenCards((prev) =>
@@ -250,7 +260,14 @@ function FlashcardsContent() {
         ratingBusyRef.current = false;
       }
     },
-    [currentCard, phase, sessionQueue, cardIndex]
+    [
+      currentCard,
+      phase,
+      sessionQueue,
+      cardIndex,
+      triggerCorrectFeedback,
+      triggerWrongFeedback,
+    ]
   );
 
   useEffect(() => {
@@ -718,6 +735,13 @@ function FlashcardsContent() {
               Lịch ôn tập SRS đã được cập nhật và đồng bộ đám mây.
             </p>
           </div>
+
+          <SessionCelebrationBanner
+            xpEarned={sessionXp}
+            celebrationKey={`fc-${reviewedCount}-${knownCount}-${sessionXp}`}
+            title="Xuất sắc hoàn thành bộ thẻ!"
+            subtitle={`Đã lật ${reviewedCount} lượt · Đã thuộc ${knownCount} thẻ`}
+          />
 
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-2xl border-2 border-[#18181B] bg-[#EDE9FE] p-3">

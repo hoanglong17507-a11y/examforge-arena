@@ -28,6 +28,21 @@ export function getEffectiveSpendableXp(
 }
 
 /**
+ * Định dạng XP gọn cho thanh header Mobile (< lg) để không tràn chiều ngang 390px.
+ */
+export function formatCompactXp(xp: number): string {
+  const safe = Math.max(0, Math.round(Number.isFinite(xp) ? xp : 0));
+  if (safe < 10_000) {
+    return safe.toLocaleString('vi-VN');
+  }
+  if (safe < 100_000) {
+    const compact = (safe / 1000).toFixed(1).replace(/\.0$/, '').replace('.', ',');
+    return `${compact}k`;
+  }
+  return `${Math.floor(safe / 1000)}k`;
+}
+
+/**
  * Cân bằng kinh tế XP chống farm câu dễ:
  * - Đấu Trùm (/boss): thưởng x2.5 XP.
  * - Kho Lỗi Sai (Phục thù) hoặc Ôn SRS (câu có bản ghi mistake chưa cleared): thưởng x2 XP.
