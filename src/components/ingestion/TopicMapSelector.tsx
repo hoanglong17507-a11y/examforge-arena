@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import {
   BookOpen,
+  CheckCircle2,
   CheckSquare,
   ChevronDown,
   ChevronUp,
@@ -12,6 +13,7 @@ import {
   FileText,
   HardDrive,
   Loader2,
+  Play,
   PlusCircle,
   Search,
   Sparkles,
@@ -24,6 +26,7 @@ import { db } from '@/lib/db/dexie';
 import {
   deleteDocumentCascade,
   generateMoreQuestionsForChunk,
+  getIncompleteDocumentInfo,
 } from '@/lib/ai/ingestionPipeline';
 import { GenerationOrderControls } from '@/components/ingestion/GenerationOrderControls';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
@@ -57,7 +60,15 @@ const PRIORITY_META: Record<
   },
 };
 
-export function TopicMapSelector() {
+interface TopicMapSelectorProps {
+  onResumeDocument?: (doc: DocumentRecord) => void;
+  isResumingBusy?: boolean;
+}
+
+export function TopicMapSelector({
+  onResumeDocument,
+  isResumingBusy = false,
+}: TopicMapSelectorProps = {}) {
   const router = useRouter();
   const { activeCourseId, setActiveCourseId } = useArena();
   const userStats = useSafeLiveQuery(
@@ -375,6 +386,7 @@ export function TopicMapSelector() {
           {filteredDocuments.map((doc, docIdx) => {
             const docTopics = topics.filter((t) => t.documentId === doc.id);
             const docQCount = questionCountByDoc.get(doc.id) ?? 0;
+            const incompleteInfo = getIncompleteDocumentInfo(doc);
             const isCollapsed =
               collapsedDocIds[doc.id] !== undefined
                 ? collapsedDocIds[doc.id]
@@ -426,6 +438,10 @@ export function TopicMapSelector() {
                         <span className="rounded-lg border border-[#18181B] bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-black text-[#92400E]">
                           Đang bóc tách ({doc.processedChunks}/{doc.totalChunks})
                         </span>
+                      ) : incompleteInfo.isIncomplete ? (
+                        <span className="rounded-lg border border-[#18181B] bg-[#FFE4E6] px-2 py-0.5 text-[11px] font-black text-[#BE123C]">
+                          Chưa xong ({incompleteInfo.completedCount}/{incompleteInfo.totalCount} cụm)
+                        </span>
                       ) : null}
                       {courses.length > 0 ? (
                         <select
@@ -462,6 +478,18 @@ export function TopicMapSelector() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {incompleteInfo.isIncomplete && onResumeDocument ? (
+                      <button
+                        type="button"
+                        disabled={isResumingBusy}
+                        data-testid="doc-resume-btn"
+                        onClick={() => onResumeDocument(doc)}
+                        className="inline-flex items-center gap-1 rounded-xl border-2 border-[#18181B] bg-[#FFBE0B] px-2.5 py-1.5 text-[11px] font-black text-[#18181B] shadow-tactile-sm hover:brightness-105 disabled:opacity-50"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        Tiếp tục bóc tách
+                      </button>
+                    ) : null}
                     {doc.fileType !== 'demo' ? (
                       <button
                         type="button"
@@ -536,14 +564,22 @@ export function TopicMapSelector() {
                                     range.endPage
                                   )
                                 }
-                                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#18181B] bg-[#FFFDF7] px-2.5 py-1 text-[11px] font-extrabold text-[#18181B] hover:bg-[#EFF6FF] disabled:opacity-60"
+                                className={`inline-flex items-center gap-1 rounded-xl border-2 border-[#18181B] px-2.5 py-1 text-[11px] font-extrabold text-[#18181B] hover:brightness-95 disabled:opacity-60 ${
+                                  range.completed
+                                    ? 'bg-[#ECFDF5]'
+                                    : 'bg-[#FEF3C7]'
+                                }`}
                               >
                                 {isBusy ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : range.completed ? (
+                                  <CheckCircle2 className="h-3 w-3 text-[#059669]" />
                                 ) : (
-                                  <PlusCircle className="h-3 w-3 text-[#059669]" />
+                                  <PlusCircle className="h-3 w-3 text-[#D97706]" />
                                 )}
-                                Sinh thêm câu · Tr.{range.startPage}–{range.endPage}
+                                {range.completed
+                                  ? `Sinh thêm · Tr.${range.startPage}–${range.endPage}`
+                                  : `Chưa xong · Tr.${range.startPage}–${range.endPage}`}
                               </button>
                             );
                           })}

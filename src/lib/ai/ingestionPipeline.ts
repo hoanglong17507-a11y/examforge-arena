@@ -97,6 +97,84 @@ export interface IngestionResumeState {
   warnings: string[];
 }
 
+export interface IncompleteDocumentInfo {
+  isIncomplete: boolean;
+  completedCount: number;
+  totalCount: number;
+  nextChunkIndex: number;
+  nextChunkLabel: string | null;
+}
+
+export function getIncompleteDocumentInfo(
+  doc: Pick<
+    DocumentRecord,
+    'fileType' | 'status' | 'processedChunks' | 'totalChunks' | 'chunkRanges'
+  >
+): IncompleteDocumentInfo {
+  if (doc.fileType === 'demo') {
+    const total = Math.max(0, doc.totalChunks);
+    return {
+      isIncomplete: false,
+      completedCount: total,
+      totalCount: total,
+      nextChunkIndex: total,
+      nextChunkLabel: null,
+    };
+  }
+
+  if (doc.chunkRanges && doc.chunkRanges.length > 0) {
+    const totalCount = doc.chunkRanges.length;
+    const completedCount = doc.chunkRanges.filter((r) => r.completed).length;
+    const firstPendingIdx = doc.chunkRanges.findIndex((r) => !r.completed);
+    if (firstPendingIdx !== -1) {
+      const pendingRange = doc.chunkRanges[firstPendingIdx];
+      const nextChunkLabel =
+        doc.fileType === 'pdf'
+          ? `Tr.${pendingRange.startPage}–${pendingRange.endPage}`
+          : doc.fileType === 'image'
+            ? 'Ảnh gốc'
+            : `Phần ${firstPendingIdx + 1}/${totalCount}`;
+      return {
+        isIncomplete: true,
+        completedCount,
+        totalCount,
+        nextChunkIndex: firstPendingIdx,
+        nextChunkLabel,
+      };
+    }
+    return {
+      isIncomplete: false,
+      completedCount,
+      totalCount,
+      nextChunkIndex: totalCount,
+      nextChunkLabel: null,
+    };
+  }
+
+  const totalCount = Math.max(1, doc.totalChunks || 1);
+  const completedCount = Math.max(0, Math.min(totalCount, doc.processedChunks || 0));
+  if (
+    (doc.status === 'error' || doc.status === 'processing') &&
+    completedCount < totalCount
+  ) {
+    return {
+      isIncomplete: true,
+      completedCount,
+      totalCount,
+      nextChunkIndex: completedCount,
+      nextChunkLabel: `Phần ${completedCount + 1}/${totalCount}`,
+    };
+  }
+
+  return {
+    isIncomplete: false,
+    completedCount,
+    totalCount,
+    nextChunkIndex: totalCount,
+    nextChunkLabel: null,
+  };
+}
+
 export interface IngestionBatchResult {
   status: 'completed' | 'missing_key' | 'quota_paused' | 'aborted' | 'error';
   createdDocumentIds: string[];
@@ -104,6 +182,7 @@ export interface IngestionBatchResult {
   totalQuestionsCreated: number;
   warnings: string[];
   resumeState?: IngestionResumeState;
+  pausedAtLabel?: string;
   quotaError?: {
     statusCode: QuotaStatusCode;
     providerLabel: string;
@@ -338,6 +417,49 @@ export async function runIngestionPipeline(params: {
   let currentTopicRecords: TopicRecord[] = resumeState?.topicRecords ?? [];
   let currentFileLabel = '';
 
+  const buildResumeSnapshot = (): IngestionResumeState | undefined => {
+    if (currentFileIdx >= activeFiles.length) return undefined;
+    const hasPreparedDoc =
+      Boolean(currentDocId) && currentChunks.length > 0;
+    if (
+      hasPreparedDoc &&
+      currentChunkIdx >= currentChunks.length &&
+      currentFileIdx + 1 >= activeFiles.length
+    ) {
+      return undefined;
+    }
+    if (!hasPreparedDoc) {
+      return {
+        remainingFiles: activeFiles,
+        currentFileIndex: currentFileIdx,
+        documentId: '',
+        fileType: currentFileType,
+        preparedChunks: [],
+        nextChunkIndex: 0,
+        topicRecords: [],
+        createdDocumentIds,
+        totalTopicsCreated,
+        totalQuestionsCreated,
+        warnings,
+      };
+    }
+    return {
+      remainingFiles: activeFiles,
+      currentFileIndex: currentFileIdx,
+      documentId: currentDocId,
+      fileType: currentFileType,
+      pdfBuffer: currentPdfBuffer,
+      outlineTitles: currentOutlineTitles,
+      preparedChunks: currentChunks,
+      nextChunkIndex: currentChunkIdx,
+      topicRecords: currentTopicRecords,
+      createdDocumentIds,
+      totalTopicsCreated,
+      totalQuestionsCreated,
+      warnings,
+    };
+  };
+
   try {
     for (let fileIdx = startFileIdx; fileIdx < activeFiles.length; fileIdx += 1) {
       currentFileIdx = fileIdx;
@@ -350,7 +472,10 @@ export async function runIngestionPipeline(params: {
       }
 
       const isResumingThisFile =
-        Boolean(resumeState) && fileIdx === startFileIdx;
+        Boolean(resumeState) &&
+        fileIdx === startFileIdx &&
+        Boolean(resumeState?.documentId) &&
+        (resumeState?.preparedChunks.length ?? 0) > 0;
 
       if (!isResumingThisFile) {
         currentFileType = detectedType;
@@ -594,16 +719,24 @@ export async function runIngestionPipeline(params: {
       ) {
         currentChunkIdx = cIdx;
         if (signal?.aborted) {
-          await db.documents.update(currentDocId, {
-            status: 'ready',
-            updatedAt: Date.now(),
-          });
+          if (currentDocId) {
+            await db.documents.update(currentDocId, {
+              status: 'error',
+              updatedAt: Date.now(),
+            });
+          }
+          if (totalTopicsCreated > 0 || totalQuestionsCreated > 0) {
+            scheduleBackgroundCloudSync();
+          }
+          const resumeSnap = buildResumeSnapshot();
           return {
             status: 'aborted',
             createdDocumentIds,
             totalTopicsCreated,
             totalQuestionsCreated,
             warnings,
+            resumeState: resumeSnap,
+            pausedAtLabel: currentFileLabel || 'Điểm tạm dừng',
           };
         }
 
@@ -704,6 +837,7 @@ export async function runIngestionPipeline(params: {
           chunkRanges: nextRanges,
           updatedAt: Date.now(),
         });
+        currentChunkIdx = cIdx + 1;
       }
 
       await db.documents.update(currentDocId, {
@@ -772,39 +906,40 @@ export async function runIngestionPipeline(params: {
     };
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
+      if (currentDocId) {
+        const doc = await db.documents.get(currentDocId);
+        if (doc && getIncompleteDocumentInfo(doc).isIncomplete) {
+          await db.documents.update(currentDocId, {
+            status: 'error',
+            updatedAt: Date.now(),
+          });
+        }
+      }
+      if (totalTopicsCreated > 0 || totalQuestionsCreated > 0) {
+        scheduleBackgroundCloudSync();
+      }
       return {
         status: 'aborted',
         createdDocumentIds,
         totalTopicsCreated,
         totalQuestionsCreated,
         warnings,
+        resumeState: buildResumeSnapshot(),
+        pausedAtLabel: currentFileLabel || 'Điểm tạm dừng',
       };
     }
 
     if (err instanceof AiQuotaError) {
       if (currentDocId) {
         await db.documents.update(currentDocId, {
-          status: 'ready',
+          status: 'error',
           updatedAt: Date.now(),
         });
       }
       scheduleBackgroundCloudSync();
 
-      const resumeStatePayload: IngestionResumeState = {
-        remainingFiles: activeFiles,
-        currentFileIndex: currentFileIdx,
-        documentId: currentDocId,
-        fileType: currentFileType,
-        pdfBuffer: currentPdfBuffer,
-        outlineTitles: currentOutlineTitles,
-        preparedChunks: currentChunks,
-        nextChunkIndex: currentChunkIdx,
-        topicRecords: currentTopicRecords,
-        createdDocumentIds,
-        totalTopicsCreated,
-        totalQuestionsCreated,
-        warnings,
-      };
+      const pausedLabel = currentFileLabel || 'Cụm hiện tại';
+      const resumeStatePayload = buildResumeSnapshot();
 
       return {
         status: 'quota_paused',
@@ -813,11 +948,12 @@ export async function runIngestionPipeline(params: {
         totalQuestionsCreated,
         warnings,
         resumeState: resumeStatePayload,
+        pausedAtLabel: pausedLabel,
         quotaError: {
           statusCode: err.statusCode,
           providerLabel: err.providerLabel,
           message: err.message,
-          pausedAtLabel: currentFileLabel || 'Cụm hiện tại',
+          pausedAtLabel: pausedLabel,
         },
       };
     }
@@ -831,6 +967,9 @@ export async function runIngestionPipeline(params: {
         });
       }
     }
+    if (totalTopicsCreated > 0 || totalQuestionsCreated > 0) {
+      scheduleBackgroundCloudSync();
+    }
 
     return {
       status: 'error',
@@ -838,12 +977,258 @@ export async function runIngestionPipeline(params: {
       totalTopicsCreated,
       totalQuestionsCreated,
       warnings,
+      resumeState: buildResumeSnapshot(),
+      pausedAtLabel: currentFileLabel || 'Cụm hiện tại',
       errorMessage:
         err instanceof Error
           ? err.message
           : 'Lỗi không xác định trong quá trình bóc tách tài liệu.',
     };
   }
+}
+
+export async function resumeDocumentFromDb(params: {
+  documentId: string;
+  config: IngestionConfig;
+  signal?: AbortSignal;
+  onProgress?: (progress: IngestionProgress) => void;
+}): Promise<IngestionBatchResult> {
+  const { documentId, config, signal, onProgress } = params;
+
+  if (!hasAnyConfiguredProvider()) {
+    return {
+      status: 'missing_key',
+      createdDocumentIds: [documentId],
+      totalTopicsCreated: 0,
+      totalQuestionsCreated: 0,
+      warnings: [],
+    };
+  }
+
+  const [doc, existingTopics, existingQuestionsCount] = await Promise.all([
+    db.documents.get(documentId),
+    db.topics.where('documentId').equals(documentId).sortBy('orderIndex'),
+    db.questions.where('documentId').equals(documentId).count(),
+  ]);
+
+  if (!doc) {
+    return {
+      status: 'error',
+      createdDocumentIds: [],
+      totalTopicsCreated: 0,
+      totalQuestionsCreated: 0,
+      warnings: [],
+      errorMessage: 'Không tìm thấy tài liệu này trong IndexedDB.',
+    };
+  }
+
+  const info = getIncompleteDocumentInfo(doc);
+  if (!info.isIncomplete) {
+    return {
+      status: 'completed',
+      createdDocumentIds: [doc.id],
+      totalTopicsCreated: existingTopics.length,
+      totalQuestionsCreated: existingQuestionsCount,
+      warnings: [],
+    };
+  }
+
+  let localBlob: { data: ArrayBuffer; mimeType: string; fileName: string } | null =
+    null;
+  try {
+    localBlob = await ensureLocalDocumentBlob(doc, (statusText) =>
+      onProgress?.({
+        fileIndex: 0,
+        totalFiles: 1,
+        fileName: doc.fileName,
+        currentChunk: info.completedCount,
+        totalChunks: info.totalCount,
+        pageRangeLabel: 'Chuẩn bị file gốc',
+        topicsFound: existingTopics.length,
+        questionsSaved: existingQuestionsCount,
+        statusText,
+      })
+    );
+  } catch (err) {
+    return {
+      status: 'error',
+      createdDocumentIds: [doc.id],
+      totalTopicsCreated: existingTopics.length,
+      totalQuestionsCreated: existingQuestionsCount,
+      warnings: [],
+      errorMessage:
+        err instanceof Error
+          ? err.message
+          : 'Không thể tải lại tệp gốc để tiếp tục bóc tách.',
+    };
+  }
+
+  if (!localBlob) {
+    return {
+      status: 'error',
+      createdDocumentIds: [doc.id],
+      totalTopicsCreated: existingTopics.length,
+      totalQuestionsCreated: existingQuestionsCount,
+      warnings: [],
+      errorMessage:
+        'Không tìm thấy tệp gốc trên thiết bị hoặc trên Cloud để tiếp tục bóc tách.',
+    };
+  }
+
+  onProgress?.({
+    fileIndex: 0,
+    totalFiles: 1,
+    fileName: doc.fileName,
+    currentChunk: info.completedCount,
+    totalChunks: info.totalCount,
+    pageRangeLabel: info.nextChunkLabel ?? 'Đang khôi phục cụm trang...',
+    topicsFound: existingTopics.length,
+    questionsSaved: existingQuestionsCount,
+    statusText: `Đang khôi phục tiến độ "${doc.fileName}" từ ${info.nextChunkLabel ?? 'điểm tạm dừng'}...`,
+  });
+
+  const preparedChunks: PreparedChunkItem[] = [];
+  let outlineTitles: string[] = [];
+  let pdfBuffer: ArrayBuffer | undefined;
+  let nextChunkIndex = info.nextChunkIndex;
+
+  try {
+    if (doc.fileType === 'pdf') {
+      pdfBuffer = localBlob.data;
+      if (existingTopics.length === 0) {
+        try {
+          const pdfInfo = await getPdfInfoAndOutline(localBlob.data);
+          outlineTitles = pdfInfo.outlineTitles;
+        } catch {
+          outlineTitles = [];
+        }
+      }
+
+      if (doc.chunkRanges && doc.chunkRanges.length > 0) {
+        for (let i = 0; i < doc.chunkRanges.length; i += 1) {
+          const range = doc.chunkRanges[i];
+          const label = `Trang ${range.startPage}–${range.endPage} / ${doc.pageCount}`;
+          if (range.completed && i < info.nextChunkIndex) {
+            preparedChunks.push({
+              label,
+              startPage: range.startPage,
+              endPage: range.endPage,
+              kind: 'pdf_chunk',
+            });
+          } else {
+            const sliced = await slicePdfRange(
+              localBlob.data,
+              range.startPage,
+              range.endPage
+            );
+            preparedChunks.push({
+              label,
+              startPage: sliced.startPage,
+              endPage: sliced.endPage,
+              kind: 'pdf_chunk',
+              pdfBase64: sliced.base64,
+            });
+          }
+        }
+      } else {
+        const chunked = await inspectAndChunkPdf(localBlob.data, {
+          pagesPerChunk: 10,
+          overlapPages: 1,
+          fileName: doc.fileName,
+        });
+        for (const ch of chunked.chunks) {
+          preparedChunks.push({
+            label: `Trang ${ch.startPage}–${ch.endPage} / ${chunked.totalPages}`,
+            startPage: ch.startPage,
+            endPage: ch.endPage,
+            kind: 'pdf_chunk',
+            pdfBase64: ch.base64,
+          });
+        }
+        nextChunkIndex = Math.min(nextChunkIndex, preparedChunks.length);
+        await db.documents.update(doc.id, {
+          totalChunks: preparedChunks.length,
+          chunkRanges: preparedChunks.map((c, idx) => ({
+            startPage: c.startPage,
+            endPage: c.endPage,
+            completed: idx < nextChunkIndex,
+          })),
+          updatedAt: Date.now(),
+        });
+      }
+    } else if (doc.fileType === 'image') {
+      preparedChunks.push({
+        label: 'Ảnh bài tập / ghi chú',
+        startPage: 1,
+        endPage: 1,
+        kind: 'image',
+        imageBase64: uint8ArrayToBase64(new Uint8Array(localBlob.data)),
+        imageMimeType: localBlob.mimeType || 'image/png',
+      });
+      nextChunkIndex = 0;
+    } else {
+      const rawText = new TextDecoder().decode(localBlob.data);
+      const slices = splitTextIntoChunks(rawText);
+      slices.forEach((slice, idx) => {
+        preparedChunks.push({
+          label: `Phần ${idx + 1} / ${slices.length}`,
+          startPage: idx + 1,
+          endPage: idx + 1,
+          kind: 'text',
+          textContent: slice,
+        });
+      });
+      nextChunkIndex = Math.min(nextChunkIndex, Math.max(0, slices.length - 1));
+    }
+  } catch (err) {
+    return {
+      status: 'error',
+      createdDocumentIds: [doc.id],
+      totalTopicsCreated: existingTopics.length,
+      totalQuestionsCreated: existingQuestionsCount,
+      warnings: [],
+      errorMessage:
+        err instanceof Error
+          ? err.message
+          : 'Không thể tách lại cụm trang PDF từ dữ liệu đã lưu.',
+    };
+  }
+
+  await db.documents.update(doc.id, {
+    status: 'processing',
+    updatedAt: Date.now(),
+  });
+
+  const virtualFile = new File([], doc.fileName, {
+    type: localBlob.mimeType || inferDocumentMimeType(doc.fileName, doc.fileType),
+  });
+
+  const reconstructed: IngestionResumeState = {
+    remainingFiles: [virtualFile],
+    currentFileIndex: 0,
+    documentId: doc.id,
+    fileType: doc.fileType,
+    pdfBuffer,
+    outlineTitles,
+    preparedChunks,
+    nextChunkIndex,
+    topicRecords: existingTopics,
+    createdDocumentIds: [doc.id],
+    totalTopicsCreated: existingTopics.length,
+    totalQuestionsCreated: existingQuestionsCount,
+    warnings: [],
+  };
+
+  return runIngestionPipeline({
+    files: [virtualFile],
+    config: {
+      ...config,
+      courseId: config.courseId ?? doc.courseId,
+    },
+    resumeState: reconstructed,
+    signal,
+    onProgress,
+  });
 }
 
 async function ensureLocalDocumentBlob(

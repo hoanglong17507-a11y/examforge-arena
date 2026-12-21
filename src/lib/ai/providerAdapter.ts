@@ -40,17 +40,10 @@ function stripJsonFences(rawText: string): string {
   return trimmed;
 }
 
-function classifyQuotaStatus(statusOrMsg: number | string): QuotaStatusCode | null {
+export function classifyQuotaStatus(
+  statusOrMsg: number | string
+): QuotaStatusCode | null {
   const str = String(statusOrMsg).toLowerCase();
-  if (
-    statusOrMsg === 429 ||
-    str.includes('429') ||
-    str.includes('resource_exhausted') ||
-    str.includes('rate limit') ||
-    str.includes('too many requests')
-  ) {
-    return 429;
-  }
   if (
     statusOrMsg === 402 ||
     str.includes('402') ||
@@ -63,10 +56,22 @@ function classifyQuotaStatus(statusOrMsg: number | string): QuotaStatusCode | nu
     return 402;
   }
   if (
+    statusOrMsg === 429 ||
+    str.includes('429') ||
+    str.includes('resource_exhausted') ||
+    str.includes('rate limit') ||
+    str.includes('too many requests') ||
+    str.includes('quota') ||
+    str.includes('exhausted')
+  ) {
+    return 429;
+  }
+  if (
     statusOrMsg === 401 ||
     str.includes('401') ||
     str.includes('invalid_api_key') ||
     str.includes('api_key_invalid') ||
+    str.includes('api key not valid') ||
     str.includes('unauthorized')
   ) {
     return 401;
@@ -79,6 +84,15 @@ function classifyQuotaStatus(statusOrMsg: number | string): QuotaStatusCode | nu
   ) {
     return 403;
   }
+  return null;
+}
+
+function getSdkErrorStatus(err: unknown): number | null {
+  if (!err || typeof err !== 'object') return null;
+  const candidate = (err as { status?: unknown; code?: unknown }).status;
+  if (typeof candidate === 'number') return candidate;
+  const code = (err as { code?: unknown }).code;
+  if (typeof code === 'number') return code;
   return null;
 }
 
@@ -189,7 +203,10 @@ export async function callProviderStructuredJson<T>(params: {
           throw new DOMException('Đã hủy tác vụ.', 'AbortError');
         }
         const msg = err instanceof Error ? err.message : String(err);
-        const quotaCode = classifyQuotaStatus(msg);
+        const sdkStatus = getSdkErrorStatus(err);
+        const quotaCode =
+          (sdkStatus !== null ? classifyQuotaStatus(sdkStatus) : null) ??
+          classifyQuotaStatus(msg);
         if (quotaCode) {
           throw new AiQuotaError(
             quotaCode,
@@ -310,7 +327,10 @@ export async function callProviderChat(params: {
       return text;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      const quotaCode = classifyQuotaStatus(msg);
+      const sdkStatus = getSdkErrorStatus(err);
+      const quotaCode =
+        (sdkStatus !== null ? classifyQuotaStatus(sdkStatus) : null) ??
+        classifyQuotaStatus(msg);
       if (quotaCode) {
         throw new AiQuotaError(quotaCode, profile.label, msg);
       }

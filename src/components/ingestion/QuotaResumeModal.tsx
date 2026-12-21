@@ -7,16 +7,15 @@ import {
   KeyRound,
   Play,
   Plus,
+  Settings,
   ShieldCheck,
   X,
 } from 'lucide-react';
 import type { IngestionBatchResult } from '@/lib/ai/ingestionPipeline';
+import { useArena } from '@/components/providers/ArenaProvider';
 import {
   AI_PROVIDER_PRESETS,
   DEFAULT_GEMINI_MODEL,
-  loadProviderStore,
-  setActiveProviderProfile,
-  upsertProviderProfile,
 } from '@/lib/settings/aiProviders';
 import { createId } from '@/lib/utils/id';
 import type { AiProviderKind, AiProviderProfile } from '@/types/arena';
@@ -41,20 +40,37 @@ export function QuotaResumeModal({
   onResume,
   onClose,
 }: QuotaResumeModalProps) {
-  const [store, setStore] = useState(() => loadProviderStore());
+  const { providerStore, updateProviderStore, openSettingsModal } = useArena();
   const [quickKind, setQuickKind] = useState<AiProviderKind>('gemini_native');
   const [quickLabel, setQuickLabel] = useState('API Dự Phòng');
   const [quickBaseUrl, setQuickBaseUrl] = useState('https://api.openai.com/v1');
   const [quickModel, setQuickModel] = useState(DEFAULT_GEMINI_MODEL);
   const [quickApiKey, setQuickApiKey] = useState('');
 
-  if (!isOpen || !pausedResult || !pausedResult.quotaError) return null;
+  if (!isOpen || !pausedResult || !pausedResult.resumeState) return null;
 
-  const { quotaError, totalQuestionsCreated, totalTopicsCreated } = pausedResult;
+  const {
+    quotaError,
+    errorMessage,
+    pausedAtLabel,
+    totalQuestionsCreated,
+    totalTopicsCreated,
+  } = pausedResult;
+
+  const modalTitle = quotaError
+    ? (QUOTA_TITLE[quotaError.statusCode] ?? 'API Tạm Dừng Do Hạn Mức')
+    : 'API Gặp Lỗi — Đã Bảo Toàn Tiến Độ';
+  const modalSubtitle = quotaError
+    ? `Nhà cung cấp: ${quotaError.providerLabel}`
+    : 'Bạn có thể đổi API Key / quét lại Model rồi bấm Tiếp tục ngay';
+  const checkpointLabel =
+    quotaError?.pausedAtLabel || pausedAtLabel || 'Điểm tạm dừng hiện tại';
 
   const handleSelectProfile = (profileId: string) => {
-    const next = setActiveProviderProfile(profileId);
-    setStore(next);
+    updateProviderStore({
+      ...providerStore,
+      activeProfileId: profileId,
+    });
   };
 
   const handleAddQuickAndResume = (e: React.FormEvent) => {
@@ -69,8 +85,10 @@ export function QuotaResumeModal({
       model: quickModel.trim().replace(/^models\//, '') || DEFAULT_GEMINI_MODEL,
       supportsVision: true,
     };
-    const updated = upsertProviderProfile(newProfile, true);
-    setStore(updated);
+    updateProviderStore({
+      activeProfileId: newProfile.id,
+      profiles: [...providerStore.profiles, newProfile],
+    });
     setQuickApiKey('');
     onResume();
   };
@@ -80,20 +98,21 @@ export function QuotaResumeModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="Cảnh báo hết hạn mức API và Tiếp tục xử lý"
+      aria-label="Cảnh báo lỗi API và Tiếp tục xử lý"
+      data-testid="quota-resume-modal"
     >
       <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border-2 border-[#18181B] bg-white shadow-tactile-lg">
         <div className="flex items-center justify-between border-b-2 border-[#18181B] bg-[#FEF9C3] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#FFBE0B] text-[#18181B] shadow-tactile-sm">
               <AlertOctagon className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-base font-black text-[#18181B]">
-                {QUOTA_TITLE[quotaError.statusCode] ?? 'API Tạm Dừng Do Hạn Mức'}
+                {modalTitle}
               </h2>
               <p className="text-xs font-bold text-[#854D0E]">
-                Nhà cung cấp: {quotaError.providerLabel}
+                {modalSubtitle}
               </p>
             </div>
           </div>
@@ -125,21 +144,39 @@ export function QuotaResumeModal({
               </strong>{' '}
               vào IndexedDB. Điểm tạm dừng:{' '}
               <strong className="font-black text-[#B45309]">
-                {quotaError.pausedAtLabel}
+                {checkpointLabel}
               </strong>
               .
             </p>
+            {errorMessage && !quotaError ? (
+              <p className="mt-2 rounded-xl border border-[#F59E0B] bg-white/80 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[#9F1239] break-words">
+                Chi tiết lỗi: {errorMessage}
+              </p>
+            ) : null}
           </div>
 
+          {/* Open full Settings to scan/change model */}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              openSettingsModal('api');
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#EFF6FF] px-4 py-2.5 text-xs font-black text-[#1D4ED8] hover:brightness-95"
+          >
+            <Settings className="h-4 w-4" />
+            Mở Cài đặt AI &amp; Quét Model (vẫn giữ điểm tạm dừng)
+          </button>
+
           {/* Switch existing backup profile */}
-          {store.profiles.length > 0 ? (
+          {providerStore.profiles.length > 0 ? (
             <div className="space-y-2">
               <div className="text-xs font-black text-[#18181B]">
                 Chọn nhanh API dự phòng trong Key Pool:
               </div>
               <div className="space-y-1.5">
-                {store.profiles.map((p) => {
-                  const isActive = p.id === store.activeProfileId;
+                {providerStore.profiles.map((p) => {
+                  const isActive = p.id === providerStore.activeProfileId;
                   return (
                     <button
                       key={p.id}
@@ -151,9 +188,11 @@ export function QuotaResumeModal({
                           : 'border-[#D4D4D8] bg-[#FFFDF7] text-[#52525B] hover:border-[#18181B]'
                       }`}
                     >
-                      <div>
-                        <div className="font-extrabold text-[#18181B]">{p.label}</div>
-                        <div className="font-mono text-[11px] text-[#52525B]">
+                      <div className="min-w-0 pr-2">
+                        <div className="truncate font-extrabold text-[#18181B]">
+                          {p.label}
+                        </div>
+                        <div className="truncate font-mono text-[11px] text-[#52525B]">
                           {p.kind === 'gemini_native'
                             ? 'Gemini Native'
                             : p.baseUrl}{' '}
@@ -161,7 +200,7 @@ export function QuotaResumeModal({
                         </div>
                       </div>
                       {isActive ? (
-                        <CheckCircle2 className="h-4 w-4 text-[#059669]" />
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669]" />
                       ) : null}
                     </button>
                   );
@@ -170,6 +209,7 @@ export function QuotaResumeModal({
               <button
                 type="button"
                 onClick={onResume}
+                data-testid="modal-resume-btn"
                 className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile-sm transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
               >
                 <Play className="h-4 w-4" />

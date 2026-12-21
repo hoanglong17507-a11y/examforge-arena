@@ -39,6 +39,8 @@ import {
   formatCompactXp,
   getEffectiveSpendableXp,
 } from '@/lib/engine/petEconomy';
+import { classifyQuotaStatus } from '@/lib/ai/providerAdapter';
+import { getIncompleteDocumentInfo } from '@/lib/ai/ingestionPipeline';
 import {
   parsePrebuiltQuestionsInput,
   SAMPLE_PREBUILT_JSON,
@@ -886,4 +888,68 @@ test('formatCompactXp formats XP cleanly for compact mobile headers', () => {
   assert.equal(formatCompactXp(12500), '12,5k');
   assert.equal(formatCompactXp(20000), '20k');
   assert.equal(formatCompactXp(105400), '105k');
+});
+
+test('classifyQuotaStatus identifies quota/auth errors and ignores non-quota statuses', () => {
+  assert.equal(classifyQuotaStatus(429), 429);
+  assert.equal(classifyQuotaStatus('RESOURCE_EXHAUSTED: quota exceeded'), 429);
+  assert.equal(classifyQuotaStatus(402), 402);
+  assert.equal(classifyQuotaStatus('insufficient_quota / billing'), 402);
+  assert.equal(classifyQuotaStatus(401), 401);
+  assert.equal(classifyQuotaStatus('API key not valid. Please pass a valid key'), 401);
+  assert.equal(classifyQuotaStatus(403), 403);
+  assert.equal(classifyQuotaStatus('PERMISSION_DENIED'), 403);
+  assert.equal(classifyQuotaStatus(404), null);
+  assert.equal(classifyQuotaStatus('HTTP 500 Internal Server Error'), null);
+});
+
+test('getIncompleteDocumentInfo detects resumable PDF/text docs accurately', () => {
+  const demoDoc = getIncompleteDocumentInfo({
+    fileType: 'demo',
+    status: 'ready',
+    processedChunks: 1,
+    totalChunks: 1,
+  });
+  assert.equal(demoDoc.isIncomplete, false);
+
+  const donePdf = getIncompleteDocumentInfo({
+    fileType: 'pdf',
+    status: 'ready',
+    processedChunks: 3,
+    totalChunks: 3,
+    chunkRanges: [
+      { startPage: 1, endPage: 10, completed: true },
+      { startPage: 10, endPage: 19, completed: true },
+      { startPage: 19, endPage: 25, completed: true },
+    ],
+  });
+  assert.equal(donePdf.isIncomplete, false);
+  assert.equal(donePdf.completedCount, 3);
+
+  const pausedPdf = getIncompleteDocumentInfo({
+    fileType: 'pdf',
+    status: 'error',
+    processedChunks: 1,
+    totalChunks: 3,
+    chunkRanges: [
+      { startPage: 1, endPage: 10, completed: true },
+      { startPage: 10, endPage: 19, completed: false },
+      { startPage: 19, endPage: 25, completed: false },
+    ],
+  });
+  assert.equal(pausedPdf.isIncomplete, true);
+  assert.equal(pausedPdf.completedCount, 1);
+  assert.equal(pausedPdf.totalCount, 3);
+  assert.equal(pausedPdf.nextChunkIndex, 1);
+  assert.equal(pausedPdf.nextChunkLabel, 'Tr.10–19');
+
+  const pausedNoRanges = getIncompleteDocumentInfo({
+    fileType: 'markdown',
+    status: 'error',
+    processedChunks: 0,
+    totalChunks: 2,
+  });
+  assert.equal(pausedNoRanges.isIncomplete, true);
+  assert.equal(pausedNoRanges.nextChunkIndex, 0);
+  assert.equal(pausedNoRanges.nextChunkLabel, 'Phần 1/2');
 });
