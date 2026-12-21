@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
+  ArrowRight,
   Check,
   CheckCircle2,
   Copy,
@@ -11,6 +13,7 @@ import {
   FileJson2,
   FolderPlus,
   Loader2,
+  Sparkles,
   UploadCloud,
   X,
 } from 'lucide-react';
@@ -31,6 +34,9 @@ import {
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { soundEngine } from '@/lib/audio/soundEngine';
+
+const DC_PACK_TITLE = 'Mạch Điện DC — 6 Chương Trọng Tâm (Ch.3 → Ch.8)';
+const DC_PACK_URL = '/packs/dc-circuits-ch3-ch8.json';
 
 interface PrebuiltQuestionImporterProps {
   onImportSuccess?: (summary: {
@@ -70,6 +76,7 @@ export function PrebuiltQuestionImporter({
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [installingPack, setInstallingPack] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -123,6 +130,53 @@ export function PrebuiltQuestionImporter({
     () => topics.filter((t) => t.documentId === effectiveDocId),
     [topics, effectiveDocId]
   );
+
+  const existingDcPack = useMemo(
+    () => documents.find((d) => d.title === DC_PACK_TITLE),
+    [documents]
+  );
+
+  const handleInstallDcPack = async () => {
+    soundEngine.playPowerUp();
+    setInstallingPack(true);
+    setSaveFeedback(null);
+    try {
+      const response = await fetch(DC_PACK_URL);
+      if (!response.ok) {
+        throw new Error(`Không tải được gói câu hỏi (HTTP ${response.status}).`);
+      }
+      const rawText = await response.text();
+      const packParsed = parsePrebuiltQuestionsInput(rawText);
+      if (packParsed.validItems.length === 0) {
+        throw new Error(
+          packParsed.errors[0]?.message ?? 'Gói câu hỏi không có câu hợp lệ.'
+        );
+      }
+      const res = await saveImportedQuestionSet({
+        parsed: packParsed,
+        targetMode: 'new',
+        newDocumentTitle: packParsed.detectedTitle ?? DC_PACK_TITLE,
+        courseId: effectiveCourseId || undefined,
+      });
+      soundEngine.playCorrect(3);
+      setSaveFeedback({
+        type: 'success',
+        message: `Đã cài xong ${res.questionCount} câu hỏi và ${res.topicCount} chương mới (Mạch Điện DC Ch.3 → Ch.8) vào Kho & kích hoạt đồng bộ Cloud.`,
+      });
+      onImportSuccess?.(res);
+    } catch (err) {
+      soundEngine.playWrong();
+      setSaveFeedback({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Không thể cài bộ đề Mạch Điện DC.',
+      });
+    } finally {
+      setInstallingPack(false);
+    }
+  };
 
   const handleDownloadSample = () => {
     soundEngine.playClick();
@@ -248,6 +302,71 @@ export function PrebuiltQuestionImporter({
             )}
             {copiedPrompt ? 'Đã copy Prompt!' : 'Copy Prompt tạo file chuẩn'}
           </button>
+        </div>
+      </div>
+
+      {/* Built-in Verified Pack: EE3706 DC Circuits Ch.3 -> Ch.8 */}
+      <div
+        data-testid="prebuilt-dc-circuits-pack"
+        className="flex flex-col justify-between gap-3 rounded-2xl border-2 border-[#18181B] bg-gradient-to-r from-[#EFF6FF] via-[#FFFDF7] to-[#ECFDF5] p-4 shadow-tactile-sm md:flex-row md:items-center"
+      >
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-[#18181B] bg-[#FDE047] px-2 py-0.5 text-[10px] font-black uppercase text-[#18181B]">
+              <Sparkles className="h-3 w-3" />
+              Gói sẵn 0 Token
+            </span>
+            {existingDcPack ? (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[#059669] bg-[#D1FAE5] px-2 py-0.5 text-[10px] font-black text-[#065F46]">
+                <CheckCircle2 className="h-3 w-3" />
+                Đã có trong kho
+              </span>
+            ) : null}
+          </div>
+          <h3 className="text-sm font-black text-[#18181B] sm:text-base">
+            {DC_PACK_TITLE}
+          </h3>
+          <p className="text-xs font-medium text-[#52525B]">
+            <strong>108 câu hỏi</strong> (18 câu/chương) bám sát slide EE3706 ĐHBK HN: Nodal/Mesh, Định lý mạch, Op-Amp, Tụ &amp; Cuộn, RC/RL bậc 1, RLC bậc 2 · Đủ 4 dạng bài, công thức SI, bẫy phòng thi &amp; kiểm tra Feynman.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <a
+            href={DC_PACK_URL}
+            download="dc-circuits-ch3-ch8.json"
+            className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-white px-3 py-2 text-xs font-black text-[#18181B] shadow-tactile-sm hover:bg-[#F4F4F5]"
+          >
+            <Download className="h-3.5 w-3.5 text-[#2563EB]" />
+            Tải file .json
+          </a>
+          <button
+            type="button"
+            data-testid="install-dc-pack-btn"
+            disabled={installingPack || saving}
+            onClick={() => void handleInstallDcPack()}
+            className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#18181B] bg-[#10B981] px-3.5 py-2 text-xs font-black text-[#18181B] shadow-tactile-sm transition hover:brightness-105 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {installingPack ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            )}
+            {installingPack
+              ? 'Đang cài 108 câu...'
+              : existingDcPack
+                ? 'Cài lại (108 câu · 0 Token)'
+                : 'Cài Ngay 6 Chương (108 Câu · 0 Token)'}
+          </button>
+          {existingDcPack ? (
+            <Link
+              href="/lobby"
+              className="inline-flex items-center gap-1 rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-3 py-2 text-xs font-black text-white shadow-tactile-sm hover:brightness-105"
+            >
+              Vào Sảnh Đấu
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          ) : null}
         </div>
       </div>
 
@@ -513,7 +632,18 @@ export function PrebuiltQuestionImporter({
           ) : (
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           )}
-          <span>{saveFeedback.message}</span>
+          <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+            <span>{saveFeedback.message}</span>
+            {saveFeedback.type === 'success' ? (
+              <Link
+                href="/lobby"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#18181B] bg-white px-2.5 py-1 text-[11px] font-black text-[#065F46] hover:bg-[#ECFDF5]"
+              >
+                Vào Sảnh Đấu
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            ) : null}
+          </div>
         </div>
       ) : null}
 

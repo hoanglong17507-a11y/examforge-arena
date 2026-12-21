@@ -11,8 +11,16 @@ import type {
   DocumentRecord,
   OptionId,
   QuestionType,
+  TopicPriorityTag,
   TopicRecord,
 } from '@/types/arena';
+
+export interface PrebuiltTopicMeta {
+  title: string;
+  priorityTag?: TopicPriorityTag;
+  summary?: string;
+  keyFormulasLatex?: string[];
+}
 
 export interface PrebuiltParseError {
   index: number;
@@ -25,6 +33,7 @@ export interface ParsedPrebuiltResult {
   detectedTitle?: string;
   detectedSummary?: string;
   detectedTopics: string[];
+  topicMetaByTitle?: Record<string, PrebuiltTopicMeta>;
   validItems: AiQuestionItem[];
   errors: PrebuiltParseError[];
 }
@@ -182,6 +191,13 @@ QUY TẮC BẮT BUỘC:
 3. Với "short_answer": đặt options = [], correctOptionIds = [], điền numericValue (số) và acceptedTexts.`;
 
 const OPTION_LETTERS: OptionId[] = ['A', 'B', 'C', 'D'];
+
+function normalizePriorityTag(raw: unknown): TopicPriorityTag {
+  if (raw === 'high_yield' || raw === 'trap_heavy' || raw === 'core') {
+    return raw;
+  }
+  return 'core';
+}
 
 function stripCodeFences(raw: string): string {
   const trimmed = raw.trim();
@@ -382,6 +398,8 @@ function parseJsonPayload(cleaned: string): ParsedPrebuiltResult {
   let detectedTitle: string | undefined;
   let detectedSummary: string | undefined;
   let rawQuestions: unknown[] = [];
+  const topicMetaByTitle: Record<string, PrebuiltTopicMeta> = {};
+  const topicSet = new Set<string>();
 
   if (Array.isArray(sanitizedRoot)) {
     rawQuestions = sanitizedRoot;
@@ -394,6 +412,38 @@ function parseJsonPayload(cleaned: string): ParsedPrebuiltResult {
     }
     if (typeof obj.summary === 'string' && obj.summary.trim()) {
       detectedSummary = obj.summary.trim();
+    }
+    if (Array.isArray(obj.topics)) {
+      for (const rawTopic of obj.topics) {
+        if (typeof rawTopic === 'string' && rawTopic.trim()) {
+          topicSet.add(rawTopic.trim());
+        } else if (
+          rawTopic &&
+          typeof rawTopic === 'object' &&
+          !Array.isArray(rawTopic)
+        ) {
+          const tObj = rawTopic as Record<string, unknown>;
+          const title = typeof tObj.title === 'string' ? tObj.title.trim() : '';
+          if (!title) continue;
+          topicSet.add(title);
+          const keyFormulasLatex = Array.isArray(tObj.keyFormulasLatex)
+            ? tObj.keyFormulasLatex
+                .map((f) => String(f).trim())
+                .filter(Boolean)
+            : [];
+          const summary =
+            typeof tObj.summary === 'string' && tObj.summary.trim()
+              ? tObj.summary.trim()
+              : undefined;
+          topicMetaByTitle[title.toLowerCase()] = {
+            title,
+            priorityTag: normalizePriorityTag(tObj.priorityTag),
+            summary,
+            keyFormulasLatex:
+              keyFormulasLatex.length > 0 ? keyFormulasLatex : undefined,
+          };
+        }
+      }
     }
     if (Array.isArray(obj.questions)) {
       rawQuestions = obj.questions;
@@ -431,7 +481,6 @@ function parseJsonPayload(cleaned: string): ParsedPrebuiltResult {
 
   const validItems: AiQuestionItem[] = [];
   const errors: PrebuiltParseError[] = [];
-  const topicSet = new Set<string>();
 
   for (let i = 0; i < rawQuestions.length; i += 1) {
     const item = rawQuestions[i];
@@ -465,6 +514,8 @@ function parseJsonPayload(cleaned: string): ParsedPrebuiltResult {
     detectedTitle,
     detectedSummary,
     detectedTopics: Array.from(topicSet),
+    topicMetaByTitle:
+      Object.keys(topicMetaByTitle).length > 0 ? topicMetaByTitle : undefined,
     validItems,
     errors,
   };
@@ -806,15 +857,18 @@ export async function saveImportedQuestionSet(params: {
             const key = title.trim().toLowerCase();
             if (!topicMapByTitle.has(key)) {
               const tId = createId('topic');
+              const meta = parsed.topicMetaByTitle?.[key];
               topicMapByTitle.set(key, tId);
               newTopics.push({
                 id: tId,
                 documentId: finalDocId,
                 title,
                 orderIndex: nextIdx,
-                priorityTag: 'core',
-                keyFormulasLatex: [],
-                summary: `Chương nhập sẵn từ bộ câu hỏi (${parsed.format.toUpperCase()}).`,
+                priorityTag: meta?.priorityTag ?? 'core',
+                keyFormulasLatex: meta?.keyFormulasLatex ?? [],
+                summary:
+                  meta?.summary ??
+                  `Chương nhập sẵn từ bộ câu hỏi (${parsed.format.toUpperCase()}).`,
                 masteryScore: 0,
                 totalAttempts: 0,
                 avgResponseMs: 0,
@@ -865,15 +919,19 @@ export async function saveImportedQuestionSet(params: {
 
         topicNames.forEach((title, idx) => {
           const tId = createId('topic');
-          topicMapByTitle.set(title.trim().toLowerCase(), tId);
+          const key = title.trim().toLowerCase();
+          const meta = parsed.topicMetaByTitle?.[key];
+          topicMapByTitle.set(key, tId);
           newTopics.push({
             id: tId,
             documentId: finalDocId,
             title,
             orderIndex: idx,
-            priorityTag: 'core',
-            keyFormulasLatex: [],
-            summary: `Chương nhập trực tiếp gồm câu hỏi chọn lọc.`,
+            priorityTag: meta?.priorityTag ?? 'core',
+            keyFormulasLatex: meta?.keyFormulasLatex ?? [],
+            summary:
+              meta?.summary ??
+              `Chương nhập trực tiếp gồm câu hỏi chọn lọc.`,
             masteryScore: 0,
             totalAttempts: 0,
             avgResponseMs: 0,

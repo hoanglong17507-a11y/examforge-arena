@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { evaluateAnswer } from '@/lib/math/answerEvaluator';
 import {
@@ -952,4 +954,92 @@ test('getIncompleteDocumentInfo detects resumable PDF/text docs accurately', () 
   assert.equal(pausedNoRanges.isIncomplete, true);
   assert.equal(pausedNoRanges.nextChunkIndex, 0);
   assert.equal(pausedNoRanges.nextChunkLabel, 'Phần 1/2');
+});
+
+test('dc-circuits-ch3-ch8 prebuilt pack passes strict schema, LaTeX, topic metadata, and Blitz checks', () => {
+  const packPath = path.resolve(
+    process.cwd(),
+    'public/packs/dc-circuits-ch3-ch8.json'
+  );
+  const raw = fs.readFileSync(packPath, 'utf8');
+  const parsed = parsePrebuiltQuestionsInput(raw);
+
+  assert.equal(parsed.format, 'json');
+  assert.equal(parsed.errors.length, 0);
+  assert.equal(parsed.detectedTopics.length, 6);
+  assert.equal(parsed.validItems.length, 108);
+  assert.ok(parsed.topicMetaByTitle);
+
+  for (const title of parsed.detectedTopics) {
+    const meta = parsed.topicMetaByTitle[title.toLowerCase()];
+    assert.ok(meta, `Missing topicMeta for ${title}`);
+    assert.ok(meta.summary && meta.summary.length > 20);
+    assert.ok(
+      Array.isArray(meta.keyFormulasLatex) && meta.keyFormulasLatex.length >= 4
+    );
+    const chapterItems = parsed.validItems.filter(
+      (q) => q.topicTitle === title
+    );
+    assert.equal(chapterItems.length, 18, `Expected 18 items for ${title}`);
+    assert.equal(
+      chapterItems.filter((q) => q.difficulty === 1).length,
+      6,
+      `Expected 6 D1 items for ${title}`
+    );
+    assert.equal(
+      chapterItems.filter((q) => q.difficulty === 2).length,
+      6,
+      `Expected 6 D2 items for ${title}`
+    );
+    assert.equal(
+      chapterItems.filter((q) => q.difficulty === 3).length,
+      6,
+      `Expected 6 D3 items for ${title}`
+    );
+  }
+
+  const typeSet = new Set(parsed.validItems.map((q) => q.type));
+  assert.deepEqual(
+    typeSet,
+    new Set(['single_choice', 'multi_choice', 'short_answer', 'spot_the_error'])
+  );
+  assert.ok(parsed.validItems.filter((q) => q.isFeynmanCheck).length >= 12);
+
+  for (let i = 0; i < parsed.validItems.length; i += 1) {
+    const q = parsed.validItems[i];
+    const fields = [
+      q.stemLatex,
+      q.intuitionHintLatex,
+      q.stepByStepSolutionLatex,
+      ...q.options.flatMap((o) => [o.contentLatex, o.trapDiagnosis]),
+      ...q.socraticPrompts,
+    ];
+    for (const text of fields) {
+      assert.equal(
+        hasLikelyUnbalancedLatex(text),
+        false,
+        `Unbalanced LaTeX in q#${i + 1}: ${text.slice(0, 80)}`
+      );
+    }
+  }
+
+  // Verify Quick Blitz selects plenty of short conceptual/formula questions
+  const questionRecords: QuestionRecord[] = parsed.validItems.map((item, idx) =>
+    makeQuestion({
+      id: `dc-q-${idx}`,
+      documentId: 'doc-dc',
+      topicId: item.topicTitle,
+      type: item.type,
+      difficulty: item.difficulty as 1 | 2 | 3,
+      isFeynmanCheck: item.isFeynmanCheck,
+      stemLatex: item.stemLatex,
+      options: item.options,
+      correctOptionIds: item.correctOptionIds,
+    })
+  );
+  const blitzPicked = selectQuickBlitzQuestions(questionRecords);
+  assert.ok(
+    blitzPicked.length >= 24,
+    `Expected >=24 Blitz questions, got ${blitzPicked.length}`
+  );
 });
