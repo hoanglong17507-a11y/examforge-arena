@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import {
@@ -59,7 +59,11 @@ function LobbyContent() {
   const focusMode = searchParams.get('focus');
   const { activeCourseId, setActiveCourseId } = useArena();
 
-  const allDocuments = useSafeLiveQuery(() => db.documents.toArray(), [], []);
+  const allDocuments = useSafeLiveQuery(
+    () => db.documents.orderBy('createdAt').reverse().toArray(),
+    [],
+    []
+  );
   const allTopics = useSafeLiveQuery(
     () => db.topics.orderBy('orderIndex').toArray(),
     [],
@@ -140,8 +144,46 @@ function LobbyContent() {
   const [pace, setPace] = useState<ArenaPaceMode>('exam_pressure');
   const [secondsPerQuestion, setSecondsPerQuestion] = useState<number>(45);
 
+  const docParam = searchParams.get('doc');
+  const prevCourseRef = useRef(activeCourseId);
+
+  const validTopicIds = useMemo(
+    () => new Set(topics.map((t) => t.id)),
+    [topics]
+  );
+
   useEffect(() => {
-    if (initializedFromQuery || topics.length === 0) return;
+    if (prevCourseRef.current !== activeCourseId) {
+      prevCourseRef.current = activeCourseId;
+      setSelectedTopicIds((prev) => prev.filter((id) => validTopicIds.has(id)));
+    }
+  }, [activeCourseId, validTopicIds]);
+
+  useEffect(() => {
+    if (initializedFromQuery) return;
+    if (docParam) {
+      if (allDocuments.length === 0) return;
+      const targetDoc = allDocuments.find((d) => d.id === docParam);
+      if (!targetDoc) {
+        setInitializedFromQuery(true);
+        return;
+      }
+      if (!documents.some((d) => d.id === docParam)) {
+        setActiveCourseId(ALL_COURSES_ID);
+        return;
+      }
+      const docTopicIds = topics
+        .filter((t) => t.documentId === docParam)
+        .map((t) => t.id);
+      if (docTopicIds.length === 0 && allTopics.some((t) => t.documentId === docParam)) {
+        return;
+      }
+      setSelectedTopicIds(docTopicIds);
+      setInitializedFromQuery(true);
+      return;
+    }
+
+    if (topics.length === 0) return;
     const topicsParam = searchParams.get('topics');
     if (topicsParam) {
       const requested = topicsParam
@@ -151,12 +193,16 @@ function LobbyContent() {
       setSelectedTopicIds(requested);
     }
     setInitializedFromQuery(true);
-  }, [topics, searchParams, initializedFromQuery]);
-
-  const validTopicIds = useMemo(
-    () => new Set(topics.map((t) => t.id)),
-    [topics]
-  );
+  }, [
+    docParam,
+    allDocuments,
+    documents,
+    allTopics,
+    topics,
+    searchParams,
+    initializedFromQuery,
+    setActiveCourseId,
+  ]);
 
   // Questions matching selected files/chapters + difficulty + Feynman (before format filter)
   const topicScopedQuestions = useMemo(() => {
@@ -308,6 +354,8 @@ function LobbyContent() {
             selectedTopicIds={selectedTopicIds}
             onChangeSelected={setSelectedTopicIds}
             accent="blue"
+            hideEmptyDocs
+            initialExpandedDocId={docParam ?? undefined}
           />
 
           {/* Difficulty Tiers */}

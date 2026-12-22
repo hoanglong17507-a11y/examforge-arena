@@ -808,7 +808,12 @@ export async function saveImportedQuestionSet(params: {
   courseId?: string;
   existingDocumentId?: string;
   existingTopicId?: string; // '' hoặc undefined => tự tạo chương theo file trong doc đã chọn
-}): Promise<{ documentId: string; topicCount: number; questionCount: number }> {
+}): Promise<{
+  documentId: string;
+  topicCount: number;
+  questionCount: number;
+  topicIds: string[];
+}> {
   const {
     parsed,
     targetMode,
@@ -826,6 +831,7 @@ export async function saveImportedQuestionSet(params: {
   let finalDocId = '';
   let createdTopicCount = 0;
   let savedQuestionCount = 0;
+  let resolvedTopicIds: string[] = [];
 
   await db.transaction(
     'rw',
@@ -963,6 +969,8 @@ export async function saveImportedQuestionSet(params: {
         await db.questions.bulkPut(validQuestions);
         savedQuestionCount = validQuestions.length;
       }
+
+      resolvedTopicIds = Array.from(new Set(topicMapByTitle.values()));
     }
   );
 
@@ -972,5 +980,6 @@ export async function saveImportedQuestionSet(params: {
     documentId: finalDocId,
     topicCount: createdTopicCount,
     questionCount: savedQuestionCount,
+    topicIds: resolvedTopicIds,
   };
 }

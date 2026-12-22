@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   CheckSquare,
   ChevronDown,
@@ -11,7 +11,10 @@ import {
   Search,
   Square,
 } from 'lucide-react';
-import { makeUnassignedTopicId } from '@/lib/engine/deckBuilder';
+import {
+  compareDocumentGroupsForPicker,
+  makeUnassignedTopicId,
+} from '@/lib/engine/deckBuilder';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import type {
   DocumentRecord,
@@ -46,6 +49,8 @@ interface DocumentChapterPickerProps {
   onChangeSelected: (nextIds: string[]) => void;
   accent?: 'blue' | 'coral';
   maxHeightClass?: string;
+  hideEmptyDocs?: boolean;
+  initialExpandedDocId?: string;
 }
 
 export function DocumentChapterPicker({
@@ -56,16 +61,33 @@ export function DocumentChapterPicker({
   onChangeSelected,
   accent = 'blue',
   maxHeightClass = 'max-h-[420px]',
+  hideEmptyDocs = false,
+  initialExpandedDocId,
 }: DocumentChapterPickerProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
+  const [showEmptyDocs, setShowEmptyDocs] = useState(false);
   const [expandedDocIds, setExpandedDocIds] = useState<Record<string, boolean>>(
-    {}
+    () => (initialExpandedDocId ? { [initialExpandedDocId]: true } : {})
   );
 
   const validTopicIdSet = useMemo(
     () => new Set(topics.map((t) => t.id)),
     [topics]
   );
+
+  const topicsByDocId = useMemo(() => {
+    const map = new Map<string, TopicRecord[]>();
+    for (const t of topics) {
+      const list = map.get(t.documentId);
+      if (list) {
+        list.push(t);
+      } else {
+        map.set(t.documentId, [t]);
+      }
+    }
+    return map;
+  }, [topics]);
 
   const questionCountByBucket = useMemo(() => {
     const map = new Map<string, number>();
@@ -82,7 +104,7 @@ export function DocumentChapterPicker({
   const docGroups = useMemo(() => {
     return documents
       .map((doc) => {
-        const docTopics = topics.filter((t) => t.documentId === doc.id);
+        const docTopics = topicsByDocId.get(doc.id) ?? [];
         const unassignedKey = makeUnassignedTopicId(doc.id);
         const unassignedCount = questionCountByBucket.get(unassignedKey) ?? 0;
 
@@ -105,8 +127,31 @@ export function DocumentChapterPicker({
           totalQuestions,
         };
       })
-      .filter((g) => g.selectableIds.length > 0 || g.totalQuestions > 0);
-  }, [documents, topics, questionCountByBucket]);
+      .filter((g) => g.selectableIds.length > 0 || g.totalQuestions > 0)
+      .sort(compareDocumentGroupsForPicker);
+  }, [documents, topicsByDocId, questionCountByBucket]);
+
+  const emptyDocCount = useMemo(
+    () => docGroups.filter((g) => g.totalQuestions === 0).length,
+    [docGroups]
+  );
+
+  const visibleGroups = useMemo(() => {
+    if (hideEmptyDocs && !showEmptyDocs) {
+      return docGroups.filter((g) => g.totalQuestions > 0);
+    }
+    return docGroups;
+  }, [docGroups, hideEmptyDocs, showEmptyDocs]);
+
+  // Expand initialExpandedDocId when provided (e.g. from /lobby?doc=...)
+  useEffect(() => {
+    if (!initialExpandedDocId) return;
+    setExpandedDocIds((prev) =>
+      prev[initialExpandedDocId]
+        ? prev
+        : { ...prev, [initialExpandedDocId]: true }
+    );
+  }, [initialExpandedDocId]);
 
   // Expand documents that already contain pre-selected items (e.g., from /library?topics=...)
   useEffect(() => {
@@ -128,15 +173,15 @@ export function DocumentChapterPicker({
   }, [docGroups, selectedTopicIds]);
 
   const allSelectableIds = useMemo(
-    () => docGroups.flatMap((g) => g.selectableIds),
-    [docGroups]
+    () => visibleGroups.flatMap((g) => g.selectableIds),
+    [visibleGroups]
   );
 
   const filteredGroups = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return docGroups;
+    const q = deferredSearch.trim().toLowerCase();
+    if (!q) return visibleGroups;
 
-    return docGroups
+    return visibleGroups
       .map((group) => {
         const docMatches = group.doc.title.toLowerCase().includes(q);
         if (docMatches) return group;
@@ -150,7 +195,7 @@ export function DocumentChapterPicker({
         };
       })
       .filter((g): g is NonNullable<typeof g> => Boolean(g));
-  }, [docGroups, searchQuery]);
+  }, [visibleGroups, deferredSearch]);
 
   const selectedSet = useMemo(
     () => new Set(selectedTopicIds),
@@ -480,6 +525,22 @@ export function DocumentChapterPicker({
           })
         )}
       </div>
+
+      {hideEmptyDocs && emptyDocCount > 0 ? (
+        <button
+          type="button"
+          data-testid="toggle-empty-docs-btn"
+          onClick={() => {
+            soundEngine.playClick();
+            setShowEmptyDocs((prev) => !prev);
+          }}
+          className="w-full rounded-xl border-2 border-dashed border-[#D4D4D8] bg-[#FFFDF7] px-3 py-1.5 text-[11px] font-bold text-[#52525B] transition hover:border-[#18181B] hover:text-[#18181B]"
+        >
+          {showEmptyDocs
+            ? 'Ẩn tài liệu 0 câu'
+            : `Hiện ${emptyDocCount} tài liệu chưa có câu hỏi`}
+        </button>
+      ) : null}
     </div>
   );
 }

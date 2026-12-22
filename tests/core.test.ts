@@ -10,6 +10,7 @@ import {
   computeNextDailyStreak,
 } from '@/lib/engine/masteryCalculator';
 import {
+  compareDocumentGroupsForPicker,
   interleaveBossQuestions,
   interleaveQuestionsByType,
   makeUnassignedTopicId,
@@ -1042,4 +1043,22 @@ test('dc-circuits-ch3-ch8 prebuilt pack passes strict schema, LaTeX, topic metad
     blitzPicked.length >= 24,
     `Expected >=24 Blitz questions, got ${blitzPicked.length}`
   );
+});
+
+test('compareDocumentGroupsForPicker puts non-empty docs first and sorts newest first', () => {
+  const groups = [
+    { id: 'empty-new', totalQuestions: 0, doc: { createdAt: 5000, updatedAt: 6000 } },
+    { id: 'nonempty-old', totalQuestions: 10, doc: { createdAt: 1000 } },
+    { id: 'nonempty-mid', totalQuestions: 5, doc: { createdAt: 2000, updatedAt: 3500 } },
+    { id: 'empty-old', totalQuestions: 0, doc: { createdAt: 1500 } },
+    { id: 'nonempty-new', totalQuestions: 108, doc: { createdAt: 3000, updatedAt: 4000 } },
+  ];
+  const sortedIds = [...groups].sort(compareDocumentGroupsForPicker).map((g) => g.id);
+  assert.deepEqual(sortedIds, [
+    'nonempty-new',
+    'nonempty-mid',
+    'nonempty-old',
+    'empty-new',
+    'empty-old',
+  ]);
 });

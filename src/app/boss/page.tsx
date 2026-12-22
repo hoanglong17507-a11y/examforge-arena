@@ -116,7 +116,11 @@ function BossBattleContent() {
     [],
     undefined
   );
-  const allDocuments = useSafeLiveQuery(() => db.documents.toArray(), [], []);
+  const allDocuments = useSafeLiveQuery(
+    () => db.documents.orderBy('createdAt').reverse().toArray(),
+    [],
+    []
+  );
   const allQuestionsRaw = useSafeLiveQuery(() => db.questions.toArray(), [], []);
   const allQuestionsBase = useMemo(
     () => allQuestionsRaw.filter((q) => !q.parentQuestionId),
@@ -211,6 +215,14 @@ function BossBattleContent() {
   const questionStartRef = useRef<number>(0);
   const victoryTimerRef = useRef<number | null>(null);
   const bossSessionSavedRef = useRef(false);
+  const prevCourseRef = useRef(activeCourseId);
+
+  useEffect(() => {
+    if (prevCourseRef.current !== activeCourseId) {
+      prevCourseRef.current = activeCourseId;
+      setSelectedTopicIds((prev) => prev.filter((id) => validTopicIds.has(id)));
+    }
+  }, [activeCourseId, validTopicIds]);
 
   useEffect(() => {
     return () => {
@@ -638,6 +650,7 @@ function BossBattleContent() {
               onChangeSelected={setSelectedTopicIds}
               accent="coral"
               maxHeightClass="max-h-[400px]"
+              hideEmptyDocs
             />
           </section>
 

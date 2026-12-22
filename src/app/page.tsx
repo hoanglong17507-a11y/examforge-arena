@@ -57,7 +57,11 @@ export default function DashboardPage() {
   const router = useRouter();
   const { activeCourseId, hasApiKey, openSettingsModal } = useArena();
 
-  const allDocuments = useSafeLiveQuery(() => db.documents.toArray(), [], []);
+  const allDocuments = useSafeLiveQuery(
+    () => db.documents.orderBy('createdAt').reverse().toArray(),
+    [],
+    []
+  );
   const allTopics = useSafeLiveQuery(
     () => db.topics.orderBy('orderIndex').toArray(),
     [],
@@ -115,6 +119,11 @@ export default function DashboardPage() {
   const questions = scoped.questions;
   const activeMistakes = scoped.mistakes;
 
+  const topicIdSet = useMemo(
+    () => new Set(topics.map((t) => t.id)),
+    [topics]
+  );
+
   const recentSessions = useMemo(() => {
     const filtered =
       activeCourseId !== ALL_COURSES_ID &&
@@ -122,11 +131,11 @@ export default function DashboardPage() {
         ? sessionsRaw.filter(
             (s) =>
               s.courseId === activeCourseId ||
-              s.topicIds.some((tid) => topics.some((t) => t.id === tid))
+              s.topicIds.some((tid) => topicIdSet.has(tid))
           )
         : sessionsRaw;
     return [...filtered].sort((a, b) => b.startedAt - a.startedAt).slice(0, 6);
-  }, [sessionsRaw, activeCourseId, topics]);
+  }, [sessionsRaw, activeCourseId, topicIdSet]);
 
   const effectiveExamDate = useMemo(
     () =>

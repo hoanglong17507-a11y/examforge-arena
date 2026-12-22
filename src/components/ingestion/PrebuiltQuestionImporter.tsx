@@ -77,6 +77,9 @@ export function PrebuiltQuestionImporter({
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [installingPack, setInstallingPack] = useState(false);
+  const [lastImportedDocId, setLastImportedDocId] = useState<string | null>(
+    null
+  );
   const [saveFeedback, setSaveFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -159,6 +162,7 @@ export function PrebuiltQuestionImporter({
         courseId: effectiveCourseId || undefined,
       });
       soundEngine.playCorrect(3);
+      setLastImportedDocId(res.documentId);
       setSaveFeedback({
         type: 'success',
         message: `Đã cài xong ${res.questionCount} câu hỏi và ${res.topicCount} chương mới (Mạch Điện DC Ch.3 → Ch.8) vào Kho & kích hoạt đồng bộ Cloud.`,
@@ -242,6 +246,7 @@ export function PrebuiltQuestionImporter({
           targetMode === 'existing' ? selectedTopicId || undefined : undefined,
       });
       soundEngine.playCorrect(3);
+      setLastImportedDocId(res.documentId);
       setShowPreviewModal(false);
       setRawInput('');
       setNewDocumentTitle('');
@@ -360,7 +365,7 @@ export function PrebuiltQuestionImporter({
           </button>
           {existingDcPack ? (
             <Link
-              href="/lobby"
+              href={`/lobby?doc=${encodeURIComponent(existingDcPack.id)}`}
               className="inline-flex items-center gap-1 rounded-xl border-2 border-[#18181B] bg-[#2563EB] px-3 py-2 text-xs font-black text-white shadow-tactile-sm hover:brightness-105"
             >
               Vào Sảnh Đấu
@@ -636,7 +641,11 @@ export function PrebuiltQuestionImporter({
             <span>{saveFeedback.message}</span>
             {saveFeedback.type === 'success' ? (
               <Link
-                href="/lobby"
+                href={
+                  lastImportedDocId
+                    ? `/lobby?doc=${encodeURIComponent(lastImportedDocId)}`
+                    : '/lobby'
+                }
                 className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#18181B] bg-white px-2.5 py-1 text-[11px] font-black text-[#065F46] hover:bg-[#ECFDF5]"
               >
                 Vào Sảnh Đấu

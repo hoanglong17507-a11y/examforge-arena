@@ -98,7 +98,11 @@ function MockExamContent() {
     [],
     undefined
   );
-  const allDocuments = useSafeLiveQuery(() => db.documents.toArray(), [], []);
+  const allDocuments = useSafeLiveQuery(
+    () => db.documents.orderBy('createdAt').reverse().toArray(),
+    [],
+    []
+  );
   const allTopics = useSafeLiveQuery(
     () => db.topics.orderBy('orderIndex').toArray(),
     [],
@@ -468,6 +472,7 @@ function MockExamContent() {
                 questions={questions}
                 selectedTopicIds={selectedTopicIds}
                 onChangeSelected={setSelectedTopicIds}
+                hideEmptyDocs
               />
             </section>
 

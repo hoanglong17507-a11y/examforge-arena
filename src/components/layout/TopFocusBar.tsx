@@ -168,7 +168,7 @@ export function TopFocusBar() {
     cloudSyncState === 'syncing'
       ? 'Đang đồng bộ...'
       : cloudSyncState === 'synced'
-        ? 'Đã đồng bộ đám mây'
+        ? 'Đã đồng bộ'
         : cloudSyncState === 'error'
           ? 'Lỗi đồng bộ'
           : 'Local-First';
@@ -176,7 +176,7 @@ export function TopFocusBar() {
   return (
     <header className="no-print sticky top-0 z-40 border-b-2 border-[#18181B] bg-white">
       {/* Desktop Header (>= lg) */}
-      <div className="mx-auto hidden max-w-7xl items-center justify-between gap-2 px-3 py-2 lg:flex">
+      <div className="mx-auto hidden max-w-7xl items-center justify-between gap-2 px-3 py-2 lg:flex 2xl:max-w-[1520px] 2xl:px-4">
         <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
           <Link
             href="/"
@@ -209,7 +209,7 @@ export function TopFocusBar() {
                   data-xp-target={item.href === '/shop' ? 'fallback' : undefined}
                   href={item.href}
                   onClick={() => soundEngine.playClick()}
-                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border-2 px-2 py-1 text-xs font-extrabold transition 2xl:gap-1.5 2xl:px-3 2xl:py-1.5 ${
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border-2 px-2 py-1 text-xs font-extrabold transition 2xl:gap-1 2xl:px-2.5 2xl:py-1.5 ${
                     isActive
                       ? 'border-[#18181B] bg-[#2563EB] text-white shadow-tactile-sm'
                       : 'border-transparent text-[#18181B] hover:border-[#18181B] hover:bg-[#FFFDF7]'
@@ -223,7 +223,7 @@ export function TopFocusBar() {
             <Link
               href="/cheatsheet"
               onClick={() => soundEngine.playClick()}
-              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border-2 px-2 py-1 text-xs font-extrabold transition 2xl:px-3 2xl:py-1.5 ${
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border-2 px-2 py-1 text-xs font-extrabold transition 2xl:px-2.5 2xl:py-1.5 ${
                 pathname.startsWith('/cheatsheet')
                   ? 'border-[#18181B] bg-[#10B981] text-[#18181B] shadow-tactile-sm'
                   : 'border-transparent text-[#18181B] hover:border-[#18181B] hover:bg-[#FFFDF7]'
@@ -296,7 +296,7 @@ export function TopFocusBar() {
             }`}
           >
             <Waves className="h-3.5 w-3.5" />
-            <span className="hidden 2xl:inline">Brown Noise</span>
+            <span className="hidden min-[1600px]:inline">Brown Noise</span>
           </button>
 
           {/* XP Badge (links to Pet Shop) */}
@@ -309,7 +309,7 @@ export function TopFocusBar() {
             className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#18181B] bg-[#FEF9C3] px-3 py-1 text-xs font-black text-[#854D0E] transition hover:brightness-95 xl:inline-flex"
           >
             <Flame className="h-3.5 w-3.5 fill-current text-[#EA580C]" />
-            <span>{spendableXp.toLocaleString('vi-VN')} XP</span>
+            <span>{formatCompactXp(spendableXp)} XP</span>
           </Link>
 
           {/* Cloud Sync Pill */}

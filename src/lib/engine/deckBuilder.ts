@@ -1,4 +1,28 @@
-import type { QuestionRecord, QuestionType } from '@/types/arena';
+import type {
+  DocumentRecord,
+  QuestionRecord,
+  QuestionType,
+} from '@/types/arena';
+
+export function compareDocumentGroupsForPicker(
+  a: {
+    totalQuestions: number;
+    doc: Pick<DocumentRecord, 'createdAt' | 'updatedAt'>;
+  },
+  b: {
+    totalQuestions: number;
+    doc: Pick<DocumentRecord, 'createdAt' | 'updatedAt'>;
+  }
+): number {
+  const aHas = a.totalQuestions > 0;
+  const bHas = b.totalQuestions > 0;
+  if (aHas !== bHas) {
+    return aHas ? -1 : 1;
+  }
+  const aTime = a.doc.updatedAt ?? a.doc.createdAt ?? 0;
+  const bTime = b.doc.updatedAt ?? b.doc.createdAt ?? 0;
+  return bTime - aTime;
+}
 
 const UNASSIGNED_TOPIC_PREFIX = '__doc_unassigned__:';
 

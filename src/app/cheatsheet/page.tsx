@@ -86,10 +86,19 @@ export default function CheatSheetPage() {
   }, [questions]);
 
   const docGroups = useMemo(() => {
+    const topicsByDocId = new Map<string, typeof topics>();
+    for (const t of topics) {
+      const list = topicsByDocId.get(t.documentId);
+      if (list) {
+        list.push(t);
+      } else {
+        topicsByDocId.set(t.documentId, [t]);
+      }
+    }
     return documents
       .map((doc) => ({
         doc,
-        docTopics: topics.filter((t) => t.documentId === doc.id),
+        docTopics: topicsByDocId.get(doc.id) ?? [],
       }))
       .filter((g) => g.docTopics.length > 0);
   }, [documents, topics]);
@@ -102,10 +111,10 @@ export default function CheatSheetPage() {
     [selectedTopicIds, topics]
   );
 
-  const visibleTopics = useMemo(
-    () => topics.filter((t) => effectiveTopicIds.includes(t.id)),
-    [topics, effectiveTopicIds]
-  );
+  const visibleTopics = useMemo(() => {
+    const effectiveSet = new Set(effectiveTopicIds);
+    return topics.filter((t) => effectiveSet.has(t.id));
+  }, [topics, effectiveTopicIds]);
 
   const personalMistakeQuestionIds = useMemo(
     () => new Set(mistakes.map((m) => m.questionId)),

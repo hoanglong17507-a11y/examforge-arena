@@ -76,7 +76,11 @@ export function MistakeVaultList() {
     [],
     undefined
   );
-  const allDocuments = useSafeLiveQuery(() => db.documents.toArray(), [], []);
+  const allDocuments = useSafeLiveQuery(
+    () => db.documents.orderBy('createdAt').reverse().toArray(),
+    [],
+    []
+  );
   const mistakesRaw = useSafeLiveQuery(() => db.mistakes.toArray(), [], []);
   const allMistakesSorted = useMemo(
     () => [...mistakesRaw].sort((a, b) => b.lastMistakeAt - a.lastMistakeAt),
