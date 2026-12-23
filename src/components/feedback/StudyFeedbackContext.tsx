@@ -229,7 +229,7 @@ export function StudyFeedbackProvider({
       const safetyTimer = window.setTimeout(() => {
         cleanupTimersRef.current.delete(id);
         setXpFlights((prev) => prev.filter((item) => item.id !== id));
-      }, 900);
+      }, 1150);
       cleanupTimersRef.current.set(id, safetyTimer);
     },
     [showFlash]

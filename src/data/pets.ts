@@ -20,10 +20,10 @@ export interface PetRarityMeta {
 }
 
 export const PET_TIER_PRICE: Record<PetRarity, number> = {
-  common: 5000,
-  rare: 18000,
-  epic: 50000,
-  legendary: 100000,
+  common: 2500,
+  rare: 9000,
+  epic: 25000,
+  legendary: 50000,
 };
 
 export const PET_RARITY_META: Record<PetRarity, PetRarityMeta> = {
@@ -58,7 +58,7 @@ export const PET_RARITY_META: Record<PetRarity, PetRarityMeta> = {
 };
 
 export const PET_CATALOG: PetDefinition[] = [
-  // ================= COMMON (8 Pet — 5.000 XP) =================
+  // ================= COMMON (8 Pet — 2.500 XP) =================
   {
     id: '01-capybara',
     name: 'Capybara Thư Thái',
@@ -196,7 +196,7 @@ export const PET_CATALOG: PetDefinition[] = [
     ],
   },
 
-  // ================= RARE (6 Pet — 18.000 XP) =================
+  // ================= RARE (6 Pet — 9.000 XP) =================
   {
     id: '04-snowy-owl',
     name: 'Cú Tuyết Thông Thái',
@@ -300,7 +300,7 @@ export const PET_CATALOG: PetDefinition[] = [
     ],
   },
 
-  // ================= EPIC (5 Pet — 50.000 XP) =================
+  // ================= EPIC (5 Pet — 25.000 XP) =================
   {
     id: '07-pegasus',
     name: 'Kỳ Lân Tinh Tú',
@@ -387,7 +387,7 @@ export const PET_CATALOG: PetDefinition[] = [
     ],
   },
 
-  // ================= LEGENDARY (4 Pet — 100.000 XP) =================
+  // ================= LEGENDARY (4 Pet — 50.000 XP) =================
   {
     id: '09-celestial-dragon',
     name: 'Thiên Long Ngọc Lục Bảo',
