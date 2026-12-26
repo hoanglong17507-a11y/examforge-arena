@@ -223,7 +223,9 @@ const QUESTION_BATCH_JSON_HINT = `{
       "stepByStepSolutionLatex": "string",
       "socraticPrompts": ["string"],
       "sourcePage": number | null,
-      "sourceSection": string | null
+      "sourceSection": string | null,
+      "conceptStage": "origin" | "formula" | "intuition" | "boundary" | "trap" | "application",
+      "conceptTakeawayLatex": "string (1 dòng chốt bản chất ngắn gọn chuẩn SI)"
     }
   ]
 }`;
@@ -304,6 +306,7 @@ ${includeFeynmanChecks ? 'Hãy có ít nhất 1 câu isFeynmanCheck = true (câu
 QUAN TRỌNG:
 - Giữ nguyên ký hiệu, chiều quy ước và công thức đúng như giáo trình gốc.
 - Ghi rõ sourcePage (số trang nguồn 1-based) và sourceSection (tên mục/định lý) cho mỗi câu hỏi.
+- BẮT BUỘC gắn conceptStage (origin | formula | intuition | boundary | trap | application) và conceptTakeawayLatex (đúng 1 dòng chốt bản chất ngắn gọn 12–25 từ chuẩn SI, dùng $...$ nếu có công thức) cho mọi câu hỏi.
 - Mọi công thức phải chuẩn SI, bọc $...$ hoặc $$...$$ và escape kép LaTeX trong JSON (\\\\frac, \\\\theta, \\\\beta).
 - Mỗi phương án trong options PHẢI có trapDiagnosis giải thích cụ thể vì sao chọn phương án đó là đúng hoặc mắc bẫy gì.`;
 }

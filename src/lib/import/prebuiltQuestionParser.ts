@@ -7,6 +7,7 @@ import {
 } from '@/lib/ai/schemas';
 import { sanitizeLatexInJson } from '@/lib/math/latexSanitizer';
 import { createId } from '@/lib/utils/id';
+import { normalizeConceptStage } from '@/lib/engine/conceptArcEngine';
 import type {
   DocumentRecord,
   OptionId,
@@ -180,15 +181,18 @@ Hãy đọc tài liệu tôi cung cấp và xuất ra DUY NHẤT một khối JS
       "stepByStepSolutionLatex": "Lời giải từng bước bằng KaTeX chuẩn SI",
       "socraticPrompts": ["Câu hỏi đào sâu bản chất?"],
       "sourcePage": 1,
-      "sourceSection": "Tên mục trong giáo trình"
+      "sourceSection": "Tên mục trong giáo trình",
+      "conceptStage": "origin" | "formula" | "intuition" | "boundary" | "trap" | "application",
+      "conceptTakeawayLatex": "1 dòng chốt bản chất cực ngắn (12-25 từ, KaTeX chuẩn SI)"
     }
   ]
 }
 
 QUY TẮC BẮT BUỘC:
-1. Mọi dấu gạch chéo ngược LaTeX trong JSON phải escape kép: \\\\frac, \\\\theta, \\\\sqrt, \\\\int, \\\\Omega.
-2. Mọi đại lượng dùng chuẩn hệ SI (m, kg, s, N, J, rad, C, T, V, A, Ohm).
-3. Với "short_answer": đặt options = [], correctOptionIds = [], điền numericValue (số) và acceptedTexts.`;
+1. Ưu tiên ~70% câu xoáy sâu bản chất/khái niệm/công thức/điều kiện biên/bẫy tự luận (origin→trap), ~30% cuối là bài vận dụng bản chất gọn đẹp (application) — tránh tính toán số lẻ dài dòng.
+2. Mọi dấu gạch chéo ngược LaTeX trong JSON phải escape kép: \\\\frac, \\\\theta, \\\\sqrt, \\\\int, \\\\Omega.
+3. Mọi đại lượng dùng chuẩn hệ SI (m, kg, s, N, J, rad, C, T, V, A, Ohm).
+4. Với "short_answer": đặt options = [], correctOptionIds = [], điền numericValue (số) và acceptedTexts.`;
 
 const OPTION_LETTERS: OptionId[] = ['A', 'B', 'C', 'D'];
 
@@ -361,6 +365,12 @@ function normalizeCandidateQuestion(
     sourceSection:
       typeof raw.sourceSection === 'string' && raw.sourceSection.trim()
         ? raw.sourceSection.trim()
+        : null,
+    conceptStage: normalizeConceptStage(raw.conceptStage) ?? null,
+    conceptTakeawayLatex:
+      typeof raw.conceptTakeawayLatex === 'string' &&
+      raw.conceptTakeawayLatex.trim()
+        ? raw.conceptTakeawayLatex.trim()
         : null,
   };
 }
@@ -980,6 +990,154 @@ export async function saveImportedQuestionSet(params: {
     documentId: finalDocId,
     topicCount: createdTopicCount,
     questionCount: savedQuestionCount,
+    topicIds: resolvedTopicIds,
+  };
+}
+
+/**
+ * Updates an existing imported document IN PLACE:
+ * - Preserves existing topic IDs, masteryScore, totalAttempts, avgResponseMs
+ * - Preserves manually edited questions (`manuallyEdited === true`) and redemption variants (`parentQuestionId`)
+ * - Replaces non-edited questions cleanly so zero duplicate documents are created.
+ */
+export async function upsertPrebuiltDocumentInPlace(params: {
+  documentId: string;
+  parsed: ParsedPrebuiltResult;
+}): Promise<{
+  documentId: string;
+  topicCount: number;
+  questionCount: number;
+  preservedEditedCount: number;
+  topicIds: string[];
+}> {
+  const { documentId, parsed } = params;
+  if (parsed.validItems.length === 0) {
+    throw new Error('Không có câu hỏi hợp lệ để cập nhật.');
+  }
+
+  const now = Date.now();
+  let updatedTopicCount = 0;
+  let savedQuestionCount = 0;
+  let preservedEditedCount = 0;
+  let resolvedTopicIds: string[] = [];
+
+  await db.transaction(
+    'rw',
+    [db.documents, db.topics, db.questions],
+    async () => {
+      const existingDoc = await db.documents.get(documentId);
+      if (!existingDoc) {
+        throw new Error('Không tìm thấy bộ đề cũ trong kho để cập nhật.');
+      }
+
+      const existingTopics = await db.topics
+        .where('documentId')
+        .equals(documentId)
+        .sortBy('orderIndex');
+      const existingByKey = new Map<string, TopicRecord>();
+      for (const t of existingTopics) {
+        existingByKey.set(t.title.trim().toLowerCase(), t);
+      }
+
+      const topicMapByTitle = new Map<string, string>();
+      const topicsToPut: TopicRecord[] = [];
+      let nextIdx = existingTopics.length;
+
+      parsed.detectedTopics.forEach((title, idx) => {
+        const key = title.trim().toLowerCase();
+        const meta = parsed.topicMetaByTitle?.[key];
+        const existing = existingByKey.get(key);
+        if (existing) {
+          topicMapByTitle.set(key, existing.id);
+          topicsToPut.push({
+            ...existing,
+            title,
+            orderIndex: idx,
+            priorityTag: meta?.priorityTag ?? existing.priorityTag,
+            keyFormulasLatex:
+              meta?.keyFormulasLatex ?? existing.keyFormulasLatex,
+            summary: meta?.summary ?? existing.summary,
+            updatedAt: now,
+          });
+        } else {
+          const tId = createId('topic');
+          topicMapByTitle.set(key, tId);
+          topicsToPut.push({
+            id: tId,
+            documentId,
+            title,
+            orderIndex: nextIdx,
+            priorityTag: meta?.priorityTag ?? 'core',
+            keyFormulasLatex: meta?.keyFormulasLatex ?? [],
+            summary: meta?.summary ?? 'Chương nhập trực tiếp gồm câu hỏi chọn lọc.',
+            masteryScore: 0,
+            totalAttempts: 0,
+            avgResponseMs: 0,
+            updatedAt: now,
+          });
+          nextIdx += 1;
+        }
+      });
+
+      if (topicsToPut.length > 0) {
+        await db.topics.bulkPut(topicsToPut);
+        updatedTopicCount = topicsToPut.length;
+      }
+
+      const existingQuestions = await db.questions
+        .where('documentId')
+        .equals(documentId)
+        .toArray();
+      const preservedIds = new Set<string>();
+      const deletableIds: string[] = [];
+      for (const q of existingQuestions) {
+        if (q.manuallyEdited || q.parentQuestionId) {
+          preservedIds.add(q.id);
+          if (q.manuallyEdited) preservedEditedCount += 1;
+        } else {
+          deletableIds.push(q.id);
+        }
+      }
+
+      const fallbackTopicId =
+        topicsToPut[0]?.id ??
+        existingTopics[0]?.id ??
+        Array.from(topicMapByTitle.values())[0] ??
+        '';
+
+      const { validQuestions } = validateAndSanitizeAiQuestions(
+        parsed.validItems,
+        {
+          documentId,
+          topicMapByTitle,
+          fallbackTopicId,
+        }
+      );
+
+      if (deletableIds.length > 0) {
+        await db.questions.bulkDelete(deletableIds);
+      }
+      if (validQuestions.length > 0) {
+        await db.questions.bulkPut(validQuestions);
+        savedQuestionCount = validQuestions.length;
+      }
+
+      await db.documents.update(documentId, {
+        summary: parsed.detectedSummary ?? existingDoc.summary,
+        updatedAt: now,
+      });
+
+      resolvedTopicIds = Array.from(new Set(topicMapByTitle.values()));
+    }
+  );
+
+  scheduleBackgroundCloudSync();
+
+  return {
+    documentId,
+    topicCount: updatedTopicCount,
+    questionCount: savedQuestionCount,
+    preservedEditedCount,
     topicIds: resolvedTopicIds,
   };
 }

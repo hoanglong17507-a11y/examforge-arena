@@ -29,7 +29,17 @@ import {
   MASCOT_SLEEP_THRESHOLD_MS,
 } from '@/lib/engine/srsEngine';
 import { arenaBackupSchema } from '@/lib/db/backup';
-import { buildGenerationOrderPrompt } from '@/lib/ai/generationOrder';
+import {
+  buildGenerationOrderPrompt,
+} from '@/lib/ai/generationOrder';
+import {
+  CONCEPT_STAGE_ORDER,
+  deriveConceptTakeaway,
+  inferConceptStage,
+  selectBlitzChapterArc,
+  selectStandardChapterArcs,
+} from '@/lib/engine/conceptArcEngine';
+import { DEMO_QUESTIONS } from '@/lib/db/demoSeed';
 import { uint8ArrayToBase64 } from '@/lib/ai/pdfChunker';
 import {
   getNextUnownedPetGoal,
@@ -95,6 +105,8 @@ function makeQuestion(
     shortAnswerSpec: overrides.shortAnswerSpec,
     stepByStepSolutionLatex: overrides.stepByStepSolutionLatex ?? '$1+1=2$',
     socraticPrompts: overrides.socraticPrompts ?? ['Tại sao?'],
+    conceptStage: overrides.conceptStage,
+    conceptTakeawayLatex: overrides.conceptTakeawayLatex,
     updatedAt: overrides.updatedAt ?? 1000,
   };
 }
@@ -1061,4 +1073,123 @@ test('compareDocumentGroupsForPicker puts non-empty docs first and sorts newest 
     'empty-new',
     'empty-old',
   ]);
+});
+
+test('conceptArcEngine builds ordered Blitz (5-6, no application) & Standard (10/ch ending in application) arcs', () => {
+  const packPath = path.resolve(
+    process.cwd(),
+    'public/packs/dc-circuits-ch3-ch8.json'
+  );
+  const parsed = parsePrebuiltQuestionsInput(fs.readFileSync(packPath, 'utf8'));
+  assert.equal(parsed.errors.length, 0);
+  assert.equal(parsed.validItems.length, 108);
+
+  const topics: TopicRecord[] = parsed.detectedTopics.map((title, idx) => ({
+    id: `t-${idx}`,
+    documentId: 'doc-dc',
+    title,
+    orderIndex: idx,
+    priorityTag: 'core',
+    keyFormulasLatex: [],
+    summary: '',
+    masteryScore: 0,
+    totalAttempts: 0,
+    avgResponseMs: 0,
+  }));
+  const topicIdByTitle = new Map(topics.map((t) => [t.title, t.id]));
+
+  const dcQuestions: QuestionRecord[] = parsed.validItems.map((item, idx) =>
+    makeQuestion({
+      id: `dc-${idx}`,
+      documentId: 'doc-dc',
+      topicId: topicIdByTitle.get(item.topicTitle) ?? 't-0',
+      type: item.type,
+      difficulty: item.difficulty as 1 | 2 | 3,
+      isFeynmanCheck: item.isFeynmanCheck,
+      trapCategory: item.trapCategory,
+      stemLatex: item.stemLatex,
+      options: item.options,
+      correctOptionIds: item.correctOptionIds,
+      stepByStepSolutionLatex: item.stepByStepSolutionLatex,
+      conceptStage: item.conceptStage ?? undefined,
+      conceptTakeawayLatex: item.conceptTakeawayLatex ?? undefined,
+    })
+  );
+
+  // Every single one of 108 DC questions has explicit conceptStage & non-empty takeaway
+  for (const q of dcQuestions) {
+    assert.ok(q.conceptStage && CONCEPT_STAGE_ORDER.includes(q.conceptStage));
+    assert.ok(q.conceptTakeawayLatex && q.conceptTakeawayLatex.length >= 12);
+    assert.equal(hasLikelyUnbalancedLatex(q.conceptTakeawayLatex), false);
+  }
+
+  // Every DC chapter produces a 6-question Blitz arc ordered 1->5 with ZERO application items
+  for (const topic of topics) {
+    const blitzArc = selectBlitzChapterArc({
+      topicId: topic.id,
+      questions: dcQuestions,
+      targetCount: 6,
+    });
+    assert.equal(blitzArc.length, 6, `Expected 6 Blitz questions for ${topic.title}`);
+    const blitzRanks = blitzArc.map((q) =>
+      CONCEPT_STAGE_ORDER.indexOf(inferConceptStage(q))
+    );
+    assert.ok(
+      blitzArc.every((q) => inferConceptStage(q) !== 'application'),
+      'Blitz arc must exclude heavy application questions when >=5 concept items exist'
+    );
+    for (let i = 1; i < blitzRanks.length; i += 1) {
+      assert.ok(blitzRanks[i] >= blitzRanks[i - 1], 'Blitz stages must be ascending');
+    }
+
+    // Standard Arena (10/ch) returns 10 questions ending with >=2 non-trivial application items
+    const standardArc = selectStandardChapterArcs({
+      topics,
+      selectedTopicIds: [topic.id],
+      questions: dcQuestions,
+      perChapterCap: 10,
+    });
+    assert.equal(standardArc.length, 10);
+    const tail = standardArc.slice(-3);
+    assert.ok(
+      tail.every(
+        (q) => inferConceptStage(q) === 'application' && q.difficulty >= 2
+      ),
+      'Standard Arena tail must be non-trivial application questions'
+    );
+    const stdRanks = standardArc.map((q) =>
+      CONCEPT_STAGE_ORDER.indexOf(inferConceptStage(q))
+    );
+    for (let i = 1; i < stdRanks.length; i += 1) {
+      assert.ok(stdRanks[i] >= stdRanks[i - 1], 'Standard stages must be ascending');
+    }
+  }
+
+  // Verify ALL 24 Demo questions have explicit stage + valid takeaway + 0 unbalanced LaTeX
+  assert.equal(DEMO_QUESTIONS.length, 24);
+  for (const q of DEMO_QUESTIONS) {
+    assert.ok(q.conceptStage && CONCEPT_STAGE_ORDER.includes(q.conceptStage));
+    assert.ok(q.conceptTakeawayLatex && q.conceptTakeawayLatex.length >= 12);
+    assert.equal(hasLikelyUnbalancedLatex(q.conceptTakeawayLatex), false);
+  }
+
+  // Fallback inference & takeaway derivation work on legacy questions without metadata
+  const legacySpot = makeQuestion({
+    type: 'spot_the_error',
+    difficulty: 3,
+    options: [
+      { id: 'A', contentLatex: 'B1', trapDiagnosis: 'Đúng' },
+      { id: 'B', contentLatex: 'B2', trapDiagnosis: 'Sai dấu trừ ở Bước 2 khi chuyển vế.' },
+      { id: 'C', contentLatex: 'B3', trapDiagnosis: 'Sai' },
+      { id: 'D', contentLatex: 'B4', trapDiagnosis: 'Sai' },
+    ],
+    correctOptionIds: ['B'],
+  });
+  assert.equal(inferConceptStage(legacySpot), 'trap');
+  assert.match(deriveConceptTakeaway(legacySpot), /Sai dấu trừ/);
+
+  // New AI preset 'concept_core' prioritizes 6-stage conceptual order
+  const prompt = buildGenerationOrderPrompt('concept_core');
+  assert.match(prompt, /conceptStage/);
+  assert.match(prompt, /application/);
 });

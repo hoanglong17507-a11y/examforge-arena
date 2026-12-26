@@ -30,6 +30,7 @@ import {
   parsePrebuiltQuestionsInput,
   SAMPLE_PREBUILT_JSON,
   saveImportedQuestionSet,
+  upsertPrebuiltDocumentInPlace,
 } from '@/lib/import/prebuiltQuestionParser';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
@@ -155,19 +156,33 @@ export function PrebuiltQuestionImporter({
           packParsed.errors[0]?.message ?? 'Gói câu hỏi không có câu hợp lệ.'
         );
       }
-      const res = await saveImportedQuestionSet({
-        parsed: packParsed,
-        targetMode: 'new',
-        newDocumentTitle: packParsed.detectedTitle ?? DC_PACK_TITLE,
-        courseId: effectiveCourseId || undefined,
-      });
-      soundEngine.playCorrect(3);
-      setLastImportedDocId(res.documentId);
-      setSaveFeedback({
-        type: 'success',
-        message: `Đã cài xong ${res.questionCount} câu hỏi và ${res.topicCount} chương mới (Mạch Điện DC Ch.3 → Ch.8) vào Kho & kích hoạt đồng bộ Cloud.`,
-      });
-      onImportSuccess?.(res);
+      if (existingDcPack) {
+        const res = await upsertPrebuiltDocumentInPlace({
+          documentId: existingDcPack.id,
+          parsed: packParsed,
+        });
+        soundEngine.playCorrect(3);
+        setLastImportedDocId(res.documentId);
+        setSaveFeedback({
+          type: 'success',
+          message: `Đã cập nhật tại chỗ ${res.questionCount} câu Bản Chất (${res.topicCount} chương)${res.preservedEditedCount > 0 ? ` · giữ nguyên ${res.preservedEditedCount} câu bạn tự sửa` : ''} — giữ trọn tiến độ & kích hoạt đồng bộ Cloud.`,
+        });
+        onImportSuccess?.(res);
+      } else {
+        const res = await saveImportedQuestionSet({
+          parsed: packParsed,
+          targetMode: 'new',
+          newDocumentTitle: packParsed.detectedTitle ?? DC_PACK_TITLE,
+          courseId: effectiveCourseId || undefined,
+        });
+        soundEngine.playCorrect(3);
+        setLastImportedDocId(res.documentId);
+        setSaveFeedback({
+          type: 'success',
+          message: `Đã cài xong ${res.questionCount} câu hỏi Bản Chất và ${res.topicCount} chương mới (Mạch Điện DC Ch.3 → Ch.8) vào Kho & kích hoạt đồng bộ Cloud.`,
+        });
+        onImportSuccess?.(res);
+      }
     } catch (err) {
       soundEngine.playWrong();
       setSaveFeedback({
@@ -358,9 +373,9 @@ export function PrebuiltQuestionImporter({
               <CheckCircle2 className="h-3.5 w-3.5" />
             )}
             {installingPack
-              ? 'Đang cài 108 câu...'
+              ? 'Đang cập nhật 108 câu...'
               : existingDcPack
-                ? 'Cài lại (108 câu · 0 Token)'
+                ? 'Cập nhật 108 câu Bản Chất (giữ tiến độ)'
                 : 'Cài Ngay 6 Chương (108 Câu · 0 Token)'}
           </button>
           {existingDcPack ? (

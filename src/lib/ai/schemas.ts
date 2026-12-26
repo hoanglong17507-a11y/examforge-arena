@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { sanitizeLatexInJson } from '@/lib/math/latexSanitizer';
 import { createId } from '@/lib/utils/id';
 import type {
+  ConceptStage,
   DifficultyTier,
   OptionId,
   QuestionRecord,
@@ -137,6 +138,19 @@ const questionItemResponseSchema: Schema = {
       nullable: true,
       description: 'Tên mục / định lý cụ thể trong giáo trình (VD: §3.2 Định lý Green).',
     },
+    conceptStage: {
+      type: Type.STRING,
+      nullable: true,
+      enum: ['origin', 'formula', 'intuition', 'boundary', 'trap', 'application'],
+      description:
+        'Giai đoạn trong chuỗi bản chất chương: origin (Gốc rễ), formula (Công thức), intuition (Trực giác), boundary (Giới hạn), trap (Bẫy), application (Vận dụng bản chất).',
+    },
+    conceptTakeawayLatex: {
+      type: Type.STRING,
+      nullable: true,
+      description:
+        'Đúng 1 dòng chốt bản chất ngắn gọn (12-25 từ, KaTeX chuẩn SI) giúp nhớ ngay ý nghĩa sau khi trả lời.',
+    },
   },
   required: [
     'topicTitle',
@@ -223,6 +237,11 @@ export const aiQuestionItemSchema = z
     socraticPrompts: z.array(z.string().trim()).default([]),
     sourcePage: z.number().int().positive().nullable().optional(),
     sourceSection: z.string().trim().nullable().optional(),
+    conceptStage: z
+      .enum(['origin', 'formula', 'intuition', 'boundary', 'trap', 'application'])
+      .nullable()
+      .optional(),
+    conceptTakeawayLatex: z.string().trim().nullable().optional(),
   })
   .superRefine((item, ctx) => {
     if (item.type === 'single_choice' || item.type === 'spot_the_error') {
@@ -369,6 +388,12 @@ export function validateAndSanitizeAiQuestions(
             ],
       sourcePage: q.sourcePage ?? context.fallbackSourcePage,
       sourceSection: q.sourceSection?.trim() || undefined,
+      conceptStage: q.conceptStage
+        ? (q.conceptStage as ConceptStage)
+        : undefined,
+      conceptTakeawayLatex: q.conceptTakeawayLatex?.trim()
+        ? sanitizeLatexInJson(q.conceptTakeawayLatex.trim())
+        : undefined,
       parentQuestionId: context.parentQuestionId,
       updatedAt: Date.now(),
     };

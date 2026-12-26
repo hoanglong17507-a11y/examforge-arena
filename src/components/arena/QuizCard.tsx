@@ -12,7 +12,13 @@ import {
 } from 'lucide-react';
 import { AcademicMarkdown } from '@/components/academic/AcademicMarkdown';
 import { QuizizzOptionGrid } from '@/components/arena/QuizizzOptionGrid';
-import type { OptionId, QuestionRecord, QuestionType } from '@/types/arena';
+import { CONCEPT_STAGE_META } from '@/lib/engine/conceptArcEngine';
+import type {
+  ConceptStage,
+  OptionId,
+  QuestionRecord,
+  QuestionType,
+} from '@/types/arena';
 
 const TYPE_LABEL: Record<QuestionType, string> = {
   single_choice: 'Trắc nghiệm 1 đáp án',
@@ -35,6 +41,8 @@ interface QuizCardProps {
   pointsAwarded: number;
   xpRewardNote?: string | null;
   doubleActive: boolean;
+  conceptStage?: ConceptStage;
+  conceptTakeawayLatex?: string;
   onToggleOption: (id: OptionId) => void;
   onShortAnswerChange: (val: string) => void;
   onSubmitAnswer: () => void;
@@ -54,6 +62,8 @@ export function QuizCard({
   pointsAwarded,
   xpRewardNote,
   doubleActive,
+  conceptStage,
+  conceptTakeawayLatex,
   onToggleOption,
   onShortAnswerChange,
   onSubmitAnswer,
@@ -76,6 +86,15 @@ export function QuizCard({
           <span className="rounded-lg border border-[#18181B] bg-[#FFE4E6] px-2.5 py-1 text-[11px] font-black text-[#BE123C]">
             Mức {question.difficulty}
           </span>
+          {conceptStage ? (
+            <span
+              data-testid="card-concept-stage-badge"
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-black ${CONCEPT_STAGE_META[conceptStage].badgeClass}`}
+            >
+              {CONCEPT_STAGE_META[conceptStage].stepNum}.{' '}
+              {CONCEPT_STAGE_META[conceptStage].label}
+            </span>
+          ) : null}
           {question.isFeynmanCheck ? (
             <span className="inline-flex items-center gap-1 rounded-lg border border-[#18181B] bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-black text-[#065F46]">
               <Brain className="h-3.5 w-3.5" />
@@ -241,6 +260,28 @@ export function QuizCard({
                 {xpRewardNote}
               </span>
             ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {/* One-line Concept Takeaway */}
+      {submitted && isCorrect !== null && conceptTakeawayLatex ? (
+        <div
+          data-testid="concept-takeaway-banner"
+          className={`flex items-start gap-2 rounded-2xl border-2 border-[#18181B] px-4 py-3 text-xs leading-relaxed text-[#18181B] ${
+            isCorrect ? 'bg-[#ECFDF5]' : 'bg-[#FEF9C3]'
+          }`}
+        >
+          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+          <div className="min-w-0 flex-1">
+            <span className="mr-1.5 font-black uppercase tracking-wide text-[#18181B]">
+              Chốt bản chất:
+            </span>
+            <AcademicMarkdown
+              content={conceptTakeawayLatex}
+              showWarningBadge={false}
+              className="inline"
+            />
           </div>
         </div>
       ) : null}

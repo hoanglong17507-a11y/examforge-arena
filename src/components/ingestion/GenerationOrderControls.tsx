@@ -26,8 +26,11 @@ export function GenerationOrderControls({
   onChangePreset,
   onChangeCustomOrder,
 }: GenerationOrderControlsProps) {
+  const conceptCorePreset = DIFFICULTY_ORDER_PRESETS.find(
+    (p) => p.value === 'concept_core'
+  );
   const mainPresets = DIFFICULTY_ORDER_PRESETS.filter(
-    (p) => p.value !== 'balanced'
+    (p) => p.value !== 'balanced' && p.value !== 'concept_core'
   );
   const balancedPreset = DIFFICULTY_ORDER_PRESETS.find(
     (p) => p.value === 'balanced'
@@ -71,6 +74,39 @@ export function GenerationOrderControls({
           </button>
         ) : null}
       </div>
+
+      {/* Preset khuyên dùng cho thi tự luận: Bản chất -> Vận dụng */}
+      {conceptCorePreset ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            soundEngine.playClick();
+            onChangePreset('concept_core');
+          }}
+          className={`min-h-[46px] w-full rounded-2xl border-2 border-[#18181B] px-3 py-2.5 text-left transition disabled:opacity-50 ${
+            difficultyPreset === 'concept_core'
+              ? `${conceptCorePreset.activeClass} shadow-tactile-sm`
+              : 'bg-[#FFFDF7] text-[#18181B] hover:bg-[#EDE9FE]/50'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-black">
+              ★ {conceptCorePreset.shortLabel} — {conceptCorePreset.title}
+            </span>
+            {difficultyPreset === 'concept_core' ? (
+              <span className="rounded-md border border-[#18181B] bg-white px-1.5 py-0.5 text-[10px] font-black text-[#18181B]">
+                Đang chọn
+              </span>
+            ) : null}
+          </div>
+          {!compact ? (
+            <p className="mt-0.5 text-[11px] font-medium leading-snug opacity-85">
+              {conceptCorePreset.description}
+            </p>
+          ) : null}
+        </button>
+      ) : null}
 
       {/* 3 nút chọn nhanh mặc định */}
       <div

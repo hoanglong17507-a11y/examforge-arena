@@ -10,6 +10,7 @@ export interface ArenaLaunchConfig {
   difficulties: DifficultyTier[];
   questionTypes: QuestionType[];
   feynmanOnly: boolean;
+  questionsPerChapter?: number | 'all'; // Số câu/chương cho Standard Arena (mặc định 10)
   questionIds?: string[]; // Dùng cho Redemption Round hoặc custom drill
   createdAt: number;
 }

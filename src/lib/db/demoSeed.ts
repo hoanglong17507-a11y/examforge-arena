@@ -1,5 +1,6 @@
 import { db, ensureUserStats } from '@/lib/db/dexie';
 import type {
+  ConceptStage,
   DocumentRecord,
   QuestionRecord,
   TopicRecord,
@@ -1244,10 +1245,145 @@ const DEMO_GROUNDING: Record<string, { page: number; section: string }> = {
   'q-demo-24': { page: 23, section: '§4.3 Phương trình đặc trưng nghiệm phức' },
 };
 
+const DEMO_CONCEPT_META: Record<
+  string,
+  { stage: ConceptStage; takeaway: string }
+> = {
+  // Topic 1: Điện từ học (1 origin, 1 formula, 1 intuition, 1 boundary, 1 trap, 1 application)
+  'q-demo-01': {
+    stage: 'origin',
+    takeaway:
+      'Thông lượng Gauss $\\Phi_E = Q_{\\text{in}}/\\varepsilon_0$ chỉ phụ thuộc điện tích bên trong mặt kín, độc lập với bán kính.',
+  },
+  'q-demo-02': {
+    stage: 'application',
+    takeaway:
+      'Góc $\\theta$ trong $\\Phi_B = NBA\\cos\\theta$ luôn đo từ pháp tuyến $\\vec{n}$, và biên độ EMF là $NBA\\omega\\cos\\theta$.',
+  },
+  'q-demo-03': {
+    stage: 'boundary',
+    takeaway:
+      'Chỉ trường tĩnh điện mới có $\\oint \\vec{E}\\cdot d\\vec{l} = 0$; khi $\\vec{B}$ biến thiên, $\\vec{E}$ là trường xoáy không thế.',
+  },
+  'q-demo-04': {
+    stage: 'intuition',
+    takeaway:
+      'Tụ ngắt nguồn giữ $Q$ không đổi: kéo dãn $d$ gấp $2$ làm $C$ giảm $2$, còn $U$ và $W = Q^2/(2C)$ tăng gấp $2$.',
+  },
+  'q-demo-05': {
+    stage: 'formula',
+    takeaway:
+      'Độ lớn EMF tự cảm $|\\mathcal{E}_L| = L|\\Delta I/\\Delta t|$ — bắt buộc đổi $L, \\Delta t$ sang $\\text{H}$ và $\\text{s}$ chuẩn SI.',
+  },
+  'q-demo-06': {
+    stage: 'trap',
+    takeaway:
+      'Thanh quay trong từ trường đều có $v(r) = \\omega r$, tích phân cho hệ số $\\frac{1}{2}$: $\\mathcal{E} = \\frac{1}{2}B\\omega L^2$.',
+  },
+
+  // Topic 2: Cơ học lượng tử (6 nấc trọn vẹn)
+  'q-demo-07': {
+    stage: 'origin',
+    takeaway:
+      'Tăng cường độ sáng cùng tần số $f$ chỉ tăng số photon/giây ($I_{\\text{bh}}\\uparrow$), không làm tăng $K_{\\max} = hf - \\phi$.',
+  },
+  'q-demo-08': {
+    stage: 'formula',
+    takeaway:
+      'Giếng thế vô hạn 1D bắt đầu từ $n = 1$ (không có $n = 0$) và mức năng lượng tỉ lệ $E_n \\propto n^2$.',
+  },
+  'q-demo-09': {
+    stage: 'boundary',
+    takeaway:
+      'Chuẩn hóa $\\int_0^L |\\psi|^2 dx = 1$ cho biên độ $A = \\sqrt{2/L}$ (đừng quên lấy căn bậc hai!).',
+  },
+  'q-demo-10': {
+    stage: 'intuition',
+    takeaway:
+      'Bất định $\\Delta x\\Delta p_x \\ge \\hbar/2$ là bản chất sóng-hạt nội tại; Compton $\\Delta\\lambda$ độc lập bước sóng tới.',
+  },
+  'q-demo-11': {
+    stage: 'application',
+    takeaway:
+      'Quang điện dùng nhanh $hc \\approx 1240\\,\\text{eV}\\cdot\\text{nm}$: $eV_s = K_{\\max} = hc/\\lambda - \\phi$.',
+  },
+  'q-demo-12': {
+    stage: 'trap',
+    takeaway:
+      'Động năng phi tương đối tính là $K = \\frac{p^2}{2m_e}$ — lỗi kinh điển là quên số $2$ ở mẫu số.',
+  },
+
+  // Topic 3: Tích phân bội & Green (6 nấc trọn vẹn)
+  'q-demo-13': {
+    stage: 'formula',
+    takeaway:
+      'Tọa độ cực luôn phải nhân định thức Jacobian $r$: $dA = r\\,dr\\,d\\theta$ và đúng cận góc miền.',
+  },
+  'q-demo-14': {
+    stage: 'boundary',
+    takeaway:
+      'Định lý Green đòi hỏi $P, Q$ khả vi liên tục trên **toàn bộ miền đóng $D$**; nếu có điểm kỳ dị bên trong phải tham số hóa trực tiếp.',
+  },
+  'q-demo-15': {
+    stage: 'application',
+    takeaway:
+      'Đổi thứ tự tích phân giữ nguyên miền $0 \\le y \\le x \\le 1$ để xuất hiện nhân tử $x$ giúp lấy nguyên hàm $e^{x^2}$.',
+  },
+  'q-demo-16': {
+    stage: 'intuition',
+    takeaway:
+      'Hàm lẻ theo 1 biến trên miền đối xứng cho tích phân $= 0$; Jacobian trụ là $r$, cầu là $r^2\\sin\\varphi$.',
+  },
+  'q-demo-17': {
+    stage: 'origin',
+    takeaway:
+      'Green biến tích phân đường kín ngược chiều kim đồng hồ thành tích phân kép của $(\\partial Q/\\partial x - \\partial P/\\partial y)$.',
+  },
+  'q-demo-18': {
+    stage: 'trap',
+    takeaway:
+      'Định thức Jacobian elip là $|J| = abr$ (kiểm tra thứ nguyên diện tích $\\pi ab$ có đơn vị $\\text{m}^2$, không phải $\\pi(a+b)$!).',
+  },
+
+  // Topic 4: Chuỗi & PTVP cấp 2 (6 nấc trọn vẹn)
+  'q-demo-19': {
+    stage: 'boundary',
+    takeaway:
+      'Luôn thử riêng hai đầu mút khoảng hội tụ chuỗi lũy thừa — tiêu chuẩn D\'Alembert không kết luận được tại $L = 1$.',
+  },
+  'q-demo-20': {
+    stage: 'intuition',
+    takeaway:
+      'Khi số mũ vế phải trùng nghiệm bội $s$ của PT đặc trưng, phải nhân thêm $x^s$ vào nghiệm riêng cộng hưởng.',
+  },
+  'q-demo-21': {
+    stage: 'origin',
+    takeaway:
+      '$\\lim a_n = 0$ chỉ là điều kiện **cần** (phản ví dụ chuỗi điều hòa $\\sum 1/n$ phân kỳ); $p$-series hội tụ khi $p > 1$.',
+  },
+  'q-demo-22': {
+    stage: 'formula',
+    takeaway:
+      'Tổng cấp số nhân $S = \\frac{u_1}{1 - q}$ ($|q|<1$) — luôn kiểm tra chỉ số bắt đầu $n=1$ hay $n=0$.',
+  },
+  'q-demo-23': {
+    stage: 'application',
+    takeaway:
+      'Thế trực tiếp $u = 2x^2$ vào khai triển Maclaurin chuẩn $\\ln(1+u) = u - u^2/2 + \\cdots$ nhanh và ít nhầm dấu hơn đạo hàm bậc cao.',
+  },
+  'q-demo-24': {
+    stage: 'trap',
+    takeaway:
+      'Đạo hàm nghiệm $e^{-x}(C_1\\cos 2x + C_2\\sin 2x)$ bắt buộc dùng quy tắc tích $(uv)\' = u\'v + uv\'$.',
+  },
+};
+
 export const DEMO_QUESTIONS: QuestionRecord[] = DEMO_QUESTIONS_RAW.map((q) => ({
   ...q,
   sourcePage: DEMO_GROUNDING[q.id]?.page ?? 1,
   sourceSection: DEMO_GROUNDING[q.id]?.section ?? 'Tài liệu gốc',
+  conceptStage: DEMO_CONCEPT_META[q.id]?.stage,
+  conceptTakeawayLatex: DEMO_CONCEPT_META[q.id]?.takeaway,
 }));
 
 export async function ensureDemoDataSeeded(): Promise<{
@@ -1264,9 +1400,12 @@ export async function ensureDemoDataSeeded(): Promise<{
     const questionCount = await db.questions.count();
 
     if (docCount > 0 && questionCount > 0) {
-      // Nâng cấp nhẹ sourcePage/sourceSection cho người dùng đã seed bộ Demo từ Pha 1
+      // Nâng cấp nhẹ sourcePage/sourceSection và conceptStage/conceptTakeawayLatex cho người dùng đã seed bộ Demo cũ
       const q1 = await db.questions.get('q-demo-01');
-      if (q1 && q1.sourcePage === undefined) {
+      if (
+        q1 &&
+        (q1.sourcePage === undefined || q1.conceptTakeawayLatex === undefined)
+      ) {
         await Promise.all(
           DEMO_QUESTIONS.map((dq) =>
             db.questions
@@ -1276,6 +1415,14 @@ export async function ensureDemoDataSeeded(): Promise<{
                 if (rec.sourcePage === undefined) {
                   rec.sourcePage = dq.sourcePage;
                   rec.sourceSection = dq.sourceSection;
+                }
+                if (!rec.manuallyEdited) {
+                  if (rec.conceptStage === undefined) {
+                    rec.conceptStage = dq.conceptStage;
+                  }
+                  if (rec.conceptTakeawayLatex === undefined) {
+                    rec.conceptTakeawayLatex = dq.conceptTakeawayLatex;
+                  }
                 }
               })
           )

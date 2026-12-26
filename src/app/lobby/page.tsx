@@ -26,6 +26,7 @@ import {
   resolveEffectiveExamDate,
 } from '@/lib/engine/courseManager';
 import { matchesSelectedTopic } from '@/lib/engine/deckBuilder';
+import { selectStandardChapterArcs } from '@/lib/engine/conceptArcEngine';
 import {
   buildSrsRescueQueue,
   getDaysUntilExam,
@@ -143,6 +144,9 @@ function LobbyContent() {
   const [feynmanOnly, setFeynmanOnly] = useState(false);
   const [pace, setPace] = useState<ArenaPaceMode>('exam_pressure');
   const [secondsPerQuestion, setSecondsPerQuestion] = useState<number>(45);
+  const [standardPerChapter, setStandardPerChapter] = useState<number | 'all'>(
+    10
+  );
 
   const docParam = searchParams.get('doc');
   const prevCourseRef = useRef(activeCourseId);
@@ -238,6 +242,18 @@ function LobbyContent() {
     return topicScopedQuestions.filter((q) => selectedTypes.includes(q.type));
   }, [topicScopedQuestions, selectedTypes]);
 
+  const standardDeckPreview = useMemo(() => {
+    if (selectedTopicIds.length === 0 || matchedQuestions.length === 0) {
+      return [];
+    }
+    return selectStandardChapterArcs({
+      topics,
+      selectedTopicIds,
+      questions: matchedQuestions,
+      perChapterCap: standardPerChapter,
+    });
+  }, [topics, selectedTopicIds, matchedQuestions, standardPerChapter]);
+
   const bossQuestionsCount = useMemo(() => {
     if (selectedTopicIds.length === 0) return 0;
     return questions.filter(
@@ -268,6 +284,8 @@ function LobbyContent() {
       difficulties: mode === 'boss' ? [2, 3] : selectedDifficulties,
       questionTypes: selectedTypes,
       feynmanOnly,
+      questionsPerChapter:
+        mode === 'standard' ? standardPerChapter : undefined,
       questionIds:
         mode === 'redemption'
           ? srsRescueItems.map((i) => i.question.id)
@@ -511,20 +529,46 @@ function LobbyContent() {
                   Đấu Trường Tiêu Chuẩn
                 </h3>
                 <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#3F3F46]">
-                  Xen kẽ các định dạng bạn đã chọn, Combo Fire Aura nhân điểm
-                  x5, 4 Power-ups chiến thuật &amp; Sửa lỗi 2 chiều.
+                  Đi theo mạch <strong>Gốc → Công thức → Trực giác → Giới hạn → Bẫy → chốt cuối Vận dụng Bản chất</strong>, mở khóa Bản Đồ Bản Chất sau trận.
                 </p>
+                <div
+                  data-testid="standard-cap-selector"
+                  className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]"
+                >
+                  <span className="font-bold text-[#3F3F46]">Số câu/chương:</span>
+                  {([8, 10, 12, 'all'] as const).map((cap) => {
+                    const active = standardPerChapter === cap;
+                    return (
+                      <button
+                        key={String(cap)}
+                        type="button"
+                        data-testid={`standard-cap-${cap}`}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setStandardPerChapter(cap);
+                        }}
+                        className={`rounded-lg border-2 border-[#18181B] px-2 py-0.5 font-mono font-black transition ${
+                          active
+                            ? 'bg-[#2563EB] text-white'
+                            : 'bg-white text-[#18181B] hover:bg-[#DBEAFE]'
+                        }`}
+                      >
+                        {cap === 'all' ? 'Tất cả' : cap}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <button
                 type="button"
-                disabled={matchedQuestions.length === 0}
+                disabled={standardDeckPreview.length === 0}
                 onClick={() => launchMode('standard')}
                 data-testid="launch-standard-btn"
                 className="mt-4 w-full rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-3 text-sm font-black text-white shadow-tactile-sm transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {!hasSelection
                   ? 'Chọn chương để Đấu Trường'
-                  : `Bắt Đầu Đấu (${matchedQuestions.length} câu)`}
+                  : `Bắt Đầu Đấu (${standardDeckPreview.length} câu)`}
               </button>
             </div>
 

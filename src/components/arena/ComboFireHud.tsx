@@ -4,10 +4,18 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Flame, Pencil, Snowflake, Sparkles, Timer, Trophy, Zap } from 'lucide-react';
 import { getComboMultiplier } from '@/lib/engine/masteryCalculator';
+import { CONCEPT_STAGE_META } from '@/lib/engine/conceptArcEngine';
+import type { ConceptStage } from '@/types/arena';
 
 export interface TimeDeltaPopup {
   id: number;
   text: '+5s' | '-3s';
+}
+
+export interface ConceptLadderInfo {
+  stages: readonly ConceptStage[];
+  currentStage: ConceptStage;
+  mode: 'blitz' | 'standard';
 }
 
 interface ComboFireHudProps {
@@ -20,6 +28,7 @@ interface ComboFireHudProps {
   isSuddenDeath?: boolean;
   isBlitz?: boolean;
   timeDelta?: TimeDeltaPopup | null;
+  conceptLadder?: ConceptLadderInfo;
   onOpenEditor: () => void;
 }
 
@@ -33,6 +42,7 @@ export function ComboFireHud({
   isSuddenDeath = false,
   isBlitz = false,
   timeDelta = null,
+  conceptLadder,
   onOpenEditor,
 }: ComboFireHudProps) {
   const multiplier = getComboMultiplier(combo);
@@ -57,7 +67,7 @@ export function ComboFireHud({
         {/* Question Progress + Combo */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="rounded-xl border-2 border-[#18181B] bg-[#FFBE0B] px-3 py-1 font-mono text-xs font-black text-[#18181B]">
-            {isBlitz
+            {isBlitz && !conceptLadder
               ? `Câu ${currentIndex + 1}`
               : `Câu ${Math.min(currentIndex + 1, totalQuestions)}/${totalQuestions}`}
           </div>
@@ -214,6 +224,43 @@ export function ComboFireHud({
           }}
         />
       </div>
+
+      {/* 5-step (Blitz) or 6-step (Standard) Concept Essence Ladder */}
+      {conceptLadder ? (
+        <div
+          data-testid="concept-stage-ladder"
+          className="mt-2.5 flex flex-wrap items-center gap-1.5"
+        >
+          {conceptLadder.stages.map((stage) => {
+            const meta = CONCEPT_STAGE_META[stage];
+            const currentPos = conceptLadder.stages.indexOf(
+              conceptLadder.currentStage
+            );
+            const pos = conceptLadder.stages.indexOf(stage);
+            const isActive = pos === currentPos;
+            const isPassed = pos < currentPos;
+            return (
+              <span
+                key={stage}
+                title={`${meta.stepNum}. ${meta.label}: ${meta.description}`}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-black transition ${
+                  isActive
+                    ? `${meta.dotActiveClass} shadow-tactile-sm`
+                    : isPassed
+                      ? 'border-[#18181B] bg-[#D1FAE5] text-[#065F46]'
+                      : 'border-[#E4E4E7] bg-[#F4F4F5] text-[#71717A]'
+                }`}
+              >
+                <span className="font-mono">{meta.stepNum}.</span>
+                <span>{meta.shortLabel}</span>
+              </span>
+            );
+          })}
+          <span className="ml-auto hidden text-[11px] font-bold text-[#52525B] sm:inline">
+            {CONCEPT_STAGE_META[conceptLadder.currentStage].label}
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }

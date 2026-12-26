@@ -1,4 +1,4 @@
-export type GenerationDifficultyPreset = 'balanced' | 1 | 2 | 3;
+export type GenerationDifficultyPreset = 'concept_core' | 'balanced' | 1 | 2 | 3;
 
 export interface GenerationOrderConfig {
   difficultyPreset: GenerationDifficultyPreset;
@@ -15,6 +15,16 @@ export interface DifficultyPresetMeta {
 }
 
 export const DIFFICULTY_ORDER_PRESETS: DifficultyPresetMeta[] = [
+  {
+    value: 'concept_core',
+    shortLabel: 'Bản chất → Vận dụng',
+    title: 'Khuyên dùng thi tự luận',
+    description:
+      '70% câu xoáy sâu gốc rễ, công thức, trực giác, giới hạn & bẫy tự luận; 30% cuối là bài tính toán bản chất không dễ quá.',
+    promptRule:
+      'CHUỖI 6 NẤC BẢN CHẤT CHƯƠNG (BẮT BUỘC GẮN conceptStage & conceptTakeawayLatex 1 dòng cho mọi câu):\n- ~70% câu hỏi thuộc 5 nấc đầu (tránh bấm số lẻ dài dòng): "origin" (ý nghĩa/gốc rễ định lý), "formula" (hệ thức chuẩn SI), "intuition" (biến thiên định tính Feynman), "boundary" (điều kiện áp dụng/giới hạn/bão hòa/t=+0/t→∞), "trap" (ngược dấu/bước giải sai tự luận).\n- ~30% câu hỏi cuối thuộc "application" (difficulty 2–3): bài tính toán có chiều sâu nhưng gọn đẹp, ĐÒI HỎI hiểu bản chất trước mới giải nhanh được (không đố bấm máy tính số lẻ).',
+    activeClass: 'bg-[#EDE9FE] text-[#5B21B6]',
+  },
   {
     value: 1,
     shortLabel: 'Mức 1',
@@ -70,7 +80,7 @@ export function buildGenerationOrderPrompt(
 ): string {
   const presetMeta =
     DIFFICULTY_ORDER_PRESETS.find((item) => item.value === preset) ??
-    DIFFICULTY_ORDER_PRESETS[3];
+    DIFFICULTY_ORDER_PRESETS[0];
   const trimmedOrder = customOrder?.trim() ?? '';
 
   if (!trimmedOrder) {

@@ -93,7 +93,7 @@ export default function LibraryPage() {
   const [questionsPerChunk, setQuestionsPerChunk] = useState<number>(6);
   const [includeFeynmanChecks, setIncludeFeynmanChecks] = useState<boolean>(true);
   const [difficultyPreset, setDifficultyPreset] =
-    useState<GenerationDifficultyPreset>('balanced');
+    useState<GenerationDifficultyPreset>('concept_core');
   const [customOrder, setCustomOrder] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState<IngestionProgress | null>(null);

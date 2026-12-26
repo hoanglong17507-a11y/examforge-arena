@@ -68,6 +68,14 @@ export type QuestionType =
 export type DifficultyTier = 1 | 2 | 3; // 1: Bản chất, 2: Giải nhanh, 3: Bẫy đề thi cuối kì
 export type OptionId = 'A' | 'B' | 'C' | 'D';
 
+export type ConceptStage =
+  | 'origin' // 1. Gốc rễ & Ý nghĩa
+  | 'formula' // 2. Công thức Cốt lõi
+  | 'intuition' // 3. Trực giác Biến thiên (Feynman)
+  | 'boundary' // 4. Điều kiện & Giới hạn
+  | 'trap' // 5. Bẫy Tự luận Kinh điển
+  | 'application'; // 6. Vận dụng Bản chất (tính toán có chiều sâu)
+
 export interface QuestionOption {
   id: OptionId;
   contentLatex: string;
@@ -98,6 +106,8 @@ export interface QuestionRecord {
   socraticPrompts: string[];
   sourcePage?: number;
   sourceSection?: string;
+  conceptStage?: ConceptStage;
+  conceptTakeawayLatex?: string;
   manuallyEdited?: boolean;
   parentQuestionId?: string;
   updatedAt: number;
