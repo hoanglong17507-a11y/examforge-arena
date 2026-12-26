@@ -27,8 +27,7 @@ import {
   Waves,
   Zap,
 } from 'lucide-react';
-import { db, incrementPomodoroCount } from '@/lib/db/dexie';
-import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
+import { db } from '@/lib/db/dexie';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import {
@@ -36,6 +35,7 @@ import {
   getEffectiveSpendableXp,
 } from '@/lib/engine/petEconomy';
 import { useArena } from '@/components/providers/ArenaProvider';
+import { usePomodoro } from '@/components/providers/PomodoroContext';
 import { useStudyFeedbackActions } from '@/components/feedback/StudyFeedbackContext';
 
 const NAV_ITEMS = [
@@ -46,9 +46,6 @@ const NAV_ITEMS = [
   { href: '/vault', label: 'Kho Lỗi Sai', icon: ShieldAlert },
   { href: '/shop', label: 'Pet', icon: Sparkles },
 ];
-
-const FOCUS_DURATION_SEC = 25 * 60;
-const BREAK_DURATION_SEC = 5 * 60;
 
 function formatTimer(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
@@ -117,52 +114,15 @@ export function TopFocusBar() {
 
   const spendableXp = getEffectiveSpendableXp(userStats);
 
-  const [pomodoroPhase, setPomodoroPhase] = useState<'focus' | 'break'>(
-    'focus'
-  );
-  const [secondsLeft, setSecondsLeft] = useState(FOCUS_DURATION_SEC);
-  const [isRunning, setIsRunning] = useState(false);
+  const {
+    phase: pomodoroPhase,
+    secondsLeft,
+    isRunning,
+    toggleRunning,
+    switchPhase,
+    resetTimer,
+  } = usePomodoro();
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
-
-  useEffect(() => {
-    if (!isRunning) return;
-    const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => Math.max(0, prev - 1));
-    }, 1000);
-
-    return () => window.clearInterval(timer);
-  }, [isRunning]);
-
-  useEffect(() => {
-    if (!isRunning || secondsLeft > 0) return;
-    setIsRunning(false);
-    soundEngine.playPomodoroDone();
-    if (pomodoroPhase === 'focus') {
-      void incrementPomodoroCount().then(() => {
-        scheduleBackgroundCloudSync();
-      });
-    }
-    const nextPhase = pomodoroPhase === 'focus' ? 'break' : 'focus';
-    setPomodoroPhase(nextPhase);
-    setSecondsLeft(
-      nextPhase === 'focus' ? FOCUS_DURATION_SEC : BREAK_DURATION_SEC
-    );
-  }, [isRunning, secondsLeft, pomodoroPhase]);
-
-  const switchPhase = (phase: 'focus' | 'break') => {
-    soundEngine.playClick();
-    setIsRunning(false);
-    setPomodoroPhase(phase);
-    setSecondsLeft(phase === 'focus' ? FOCUS_DURATION_SEC : BREAK_DURATION_SEC);
-  };
-
-  const resetTimer = () => {
-    soundEngine.playClick();
-    setIsRunning(false);
-    setSecondsLeft(
-      pomodoroPhase === 'focus' ? FOCUS_DURATION_SEC : BREAK_DURATION_SEC
-    );
-  };
 
   const cloudLabel =
     cloudSyncState === 'syncing'
@@ -260,10 +220,7 @@ export function TopFocusBar() {
             </span>
             <button
               type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setIsRunning((prev) => !prev);
-              }}
+              onClick={toggleRunning}
               aria-label={isRunning ? 'Tạm dừng Pomodoro' : 'Bắt đầu Pomodoro'}
               className="rounded-md p-1 text-[#18181B] hover:bg-[#F4F4F5]"
             >
@@ -484,7 +441,7 @@ export function TopFocusBar() {
             </button>
             <button
               type="button"
-              onClick={() => setIsRunning((p) => !p)}
+              onClick={toggleRunning}
               className="p-1 text-[#059669]"
             >
               {isRunning ? (

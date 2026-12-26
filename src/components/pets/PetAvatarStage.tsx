@@ -2,15 +2,20 @@
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, Star } from 'lucide-react';
+import { Heart, Sparkles, Star } from 'lucide-react';
 import { PET_RARITY_META, type PetDefinition } from '@/data/pets';
+import type { BondTierIndex } from '@/lib/engine/petDepth';
 import { soundEngine } from '@/lib/audio/soundEngine';
 
 interface PetAvatarStageProps {
   pet: PetDefinition;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'hero' | 'lg' | 'xl';
   celebrating?: boolean;
   interactive?: boolean;
+  bondTier?: BondTierIndex;
+  isFocusing?: boolean;
+  isSleepy?: boolean;
+  patPulseKey?: number;
   onInteract?: () => void;
   className?: string;
 }
@@ -18,9 +23,22 @@ interface PetAvatarStageProps {
 const SIZE_CLASSES: Record<NonNullable<PetAvatarStageProps['size']>, string> = {
   sm: 'h-20 w-20',
   md: 'h-28 w-28 sm:h-32 sm:w-32',
+  hero: 'h-32 w-32 sm:h-40 sm:w-40',
   lg: 'h-40 w-40 sm:h-48 sm:w-48',
   xl: 'h-48 w-48 sm:h-56 sm:w-56',
 };
+
+const SOULMATE_HEARTS = [
+  { top: '8%', left: '8%', delay: 0 },
+  { top: '12%', right: '8%', delay: 0.7 },
+  { bottom: '12%', right: '10%', delay: 1.4 },
+];
+
+const PAT_HEART_VECTORS = [
+  { x: -24, y: -48, delay: 0 },
+  { x: 0, y: -62, delay: 0.08 },
+  { x: 26, y: -46, delay: 0.14 },
+];
 
 const EPIC_PARTICLES = [
   { top: '10%', left: '12%', delay: 0 },
@@ -59,6 +77,10 @@ export function PetAvatarStage({
   size = 'md',
   celebrating = false,
   interactive = false,
+  bondTier = 0,
+  isFocusing = false,
+  isSleepy = false,
+  patPulseKey = 0,
   onInteract,
   className = '',
 }: PetAvatarStageProps) {
@@ -244,6 +266,83 @@ export function PetAvatarStage({
             </motion.span>
           ))}
         </>
+      ) : null}
+
+      {/* Soulmate (Tri Kỷ A+) Ambient Hearts */}
+      {bondTier >= 3 && !isSleepy ? (
+        <>
+          <motion.div
+            aria-hidden="true"
+            animate={{ opacity: [0.2, 0.45, 0.2], scale: [0.95, 1.05, 0.95] }}
+            transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+            className="pointer-events-none absolute inset-0 rounded-full bg-[#FB7185]/18 blur-xl"
+          />
+          {SOULMATE_HEARTS.map((pos, idx) => (
+            <motion.span
+              key={`soul-${idx}`}
+              aria-hidden="true"
+              style={pos}
+              animate={{
+                y: [0, -8, 0],
+                opacity: [0.35, 1, 0.35],
+                scale: [0.8, 1.15, 0.8],
+              }}
+              transition={{
+                duration: 2.2,
+                delay: pos.delay,
+                repeat: Infinity,
+                ease: 'easeInOut',
+              }}
+              className="pointer-events-none absolute z-20 text-[#FB7185]"
+            >
+              <Heart className="h-3.5 w-3.5 fill-current drop-shadow-[0_0_6px_rgba(251,113,133,0.75)]" />
+            </motion.span>
+          ))}
+        </>
+      ) : null}
+
+      {/* Focus / Sleepy Corner Status Pill */}
+      {isFocusing ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-1 right-0 z-30 rounded-full border border-white/30 bg-[#2563EB] px-1.5 py-0.5 text-xs shadow-md"
+        >
+          🎧
+        </span>
+      ) : isSleepy ? (
+        <motion.span
+          aria-hidden="true"
+          animate={{ y: [0, -5, 0], opacity: [0.7, 1, 0.7] }}
+          transition={{ duration: 2.1, repeat: Infinity, ease: 'easeInOut' }}
+          className="pointer-events-none absolute -top-1 right-0 z-30 rounded-full border border-[#18181B] bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E] shadow-sm"
+        >
+          Zzz
+        </motion.span>
+      ) : null}
+
+      {/* Pat Heart Burst */}
+      {patPulseKey > 0 ? (
+        <div
+          key={`pat-${patPulseKey}`}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+        >
+          {PAT_HEART_VECTORS.map((vec, idx) => (
+            <motion.span
+              key={idx}
+              initial={{ x: 0, y: 0, opacity: 1, scale: 0.6 }}
+              animate={{ x: vec.x, y: vec.y, opacity: 0, scale: 1.3 }}
+              transition={{
+                duration: 0.68,
+                delay: vec.delay,
+                ease: 'easeOut',
+              }}
+              className="absolute text-[#FB7185]"
+            >
+              <Heart className="h-4 w-4 fill-current" />
+            </motion.span>
+          ))}
+        </div>
       ) : null}
 
       {/* Interactive Tap Star Burst */}

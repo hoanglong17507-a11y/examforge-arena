@@ -201,6 +201,15 @@ const customFlashcardSchema = z
   })
   .passthrough();
 
+const petBondRecordSchema = z
+  .object({
+    points: z.number().nonnegative(),
+    sessionsTogether: z.number().int().nonnegative(),
+    lastPatDate: z.string().optional(),
+    updatedAt: z.number(),
+  })
+  .passthrough();
+
 const userStatsRecordSchema = z
   .object({
     id: z.literal('singleton'),
@@ -208,6 +217,7 @@ const userStatsRecordSchema = z
     spendableXp: z.number().nonnegative().optional(),
     ownedPetIds: z.array(z.string()).optional(),
     equippedPetId: z.string().nullable().optional(),
+    petBonds: z.record(z.string(), petBondRecordSchema).optional(),
     bestCombo: z.number().int().nonnegative(),
     bossesDefeated: z.number().int().nonnegative(),
     currentDailyStreak: z.number().int().nonnegative(),

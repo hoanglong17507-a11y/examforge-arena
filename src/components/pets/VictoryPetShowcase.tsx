@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Flame, ShoppingBag, Sparkles } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
 import {
@@ -11,14 +10,24 @@ import {
   PET_CATALOG,
   PET_RARITY_META,
 } from '@/data/pets';
+import { getPetBondInfo } from '@/lib/engine/petDepth';
 import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
 import { PetAvatarStage } from '@/components/pets/PetAvatarStage';
 import { launchPetCelebrationConfetti } from '@/components/pets/petConfetti';
+import { Heart, Flame, ShoppingBag, Sparkles, Zap } from 'lucide-react';
 
 export function VictoryPetShowcase({
   suppressConfetti = false,
+  bondEarned = 0,
+  bondLeveledUpTo = null,
+  bonusXpContributed = 0,
+  contextHeadline,
 }: {
   suppressConfetti?: boolean;
+  bondEarned?: number;
+  bondLeveledUpTo?: string | null;
+  bonusXpContributed?: number;
+  contextHeadline?: string;
 } = {}) {
   const userStats = useSafeLiveQuery(
     () => db.userStats.get('singleton'),
@@ -77,9 +86,13 @@ export function VictoryPetShowcase({
   }
 
   const meta = PET_RARITY_META[equippedPet.rarity];
+  const bondInfo = getPetBondInfo(userStats, equippedPet.id, null);
+  const victoryPool =
+    bondInfo.tier >= 3 && equippedPet.soulmateLines.length > 0
+      ? [...equippedPet.soulmateLines, ...equippedPet.victoryLines]
+      : equippedPet.victoryLines;
   const victoryLine =
-    equippedPet.victoryLines[lineIdx % equippedPet.victoryLines.length] ??
-    equippedPet.tagline;
+    victoryPool[lineIdx % victoryPool.length] ?? equippedPet.tagline;
   const progressPct = nextGoal
     ? Math.min(100, Math.round((spendableXp / nextGoal.nextPet.price) * 100))
     : 100;
@@ -97,6 +110,7 @@ export function VictoryPetShowcase({
         <PetAvatarStage
           pet={equippedPet}
           size="lg"
+          bondTier={bondInfo.tier}
           celebrating
           interactive
           onInteract={() => setLineIdx((i) => i + 1)}
@@ -107,14 +121,38 @@ export function VictoryPetShowcase({
           <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
             <span className="inline-flex items-center gap-1 rounded-full bg-[#FFBE0B] px-2.5 py-0.5 text-[10px] font-black text-[#18181B]">
               <Sparkles className="h-3 w-3" />
-              ĂN MỪNG CHIẾN THẮNG!
+              {contextHeadline ?? 'ĂN MỪNG CHIẾN THẮNG!'}
             </span>
             <span
               className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${meta.badgeClass}`}
             >
               {meta.label}
             </span>
+            {bondEarned > 0 ? (
+              <span
+                data-testid="victory-bond-pill"
+                className="inline-flex items-center gap-1 rounded-full border border-[#FB7185]/60 bg-[#FB7185]/25 px-2.5 py-0.5 text-[10px] font-black text-[#FFE4E6]"
+              >
+                <Heart className="h-3 w-3 fill-current text-[#FB7185]" />+
+                {bondEarned} Gắn kết
+              </span>
+            ) : null}
+            {bonusXpContributed > 0 ? (
+              <span
+                data-testid="victory-bonus-xp-pill"
+                className="inline-flex items-center gap-1 rounded-full border border-[#FDE047]/50 bg-[#FDE047]/15 px-2.5 py-0.5 text-[10px] font-black text-[#FDE047]"
+              >
+                <Zap className="h-3 w-3" />
+                Pet &amp; BST +{bonusXpContributed.toLocaleString('vi-VN')} XP
+              </span>
+            ) : null}
           </div>
+
+          {bondLeveledUpTo ? (
+            <div className="inline-flex items-center gap-1 rounded-xl border border-[#FB7185] bg-[#FB7185]/20 px-3 py-1 text-[11px] font-black text-[#FFE4E6]">
+              🎉 Gắn kết thăng bậc: {bondLeveledUpTo}!
+            </div>
+          ) : null}
 
           <div className="text-base font-black text-white">
             {equippedPet.name}

@@ -266,6 +266,11 @@ class ArenaSoundEngine {
     this.playTone(739.99, 739.99, 0.22, 'sine', 0.14, 0.18);
     this.playTone(880, 880, 0.36, 'sine', 0.15, 0.36);
   }
+
+  public playPetPat(): void {
+    this.playTone(783.99, 783.99, 0.1, 'sine', 0.11, 0);
+    this.playTone(1046.5, 1174.66, 0.14, 'triangle', 0.09, 0.07);
+  }
 }
 
 export const soundEngine = new ArenaSoundEngine();

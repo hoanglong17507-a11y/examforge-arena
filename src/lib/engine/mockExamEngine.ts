@@ -1,7 +1,11 @@
 import { db, ensureUserStats } from '@/lib/db/dexie';
 import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
 import { recordAttemptAndUpdateStats } from '@/lib/engine/masteryCalculator';
-import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
+import {
+  awardSessionCompletionBond,
+  getEffectiveSpendableXp,
+} from '@/lib/engine/petEconomy';
+import { computePetAndCollectionBonus } from '@/lib/engine/petDepth';
 import { evaluateAnswer } from '@/lib/math/answerEvaluator';
 import { createId } from '@/lib/utils/id';
 import type {
@@ -197,7 +201,13 @@ export async function persistMockExamResult(params: {
   courseId?: string;
   durationMs: number;
   startedAt: number;
-}): Promise<{ sessionId: string; totalXpEarned: number }> {
+}): Promise<{
+  sessionId: string;
+  totalXpEarned: number;
+  totalPetBonusXp: number;
+  totalBondEarned: number;
+  bondLeveledUpTo: string | null;
+}> {
   const { report, topicIds, courseId, durationMs, startedAt } = params;
   const sessionId = createId('mock');
   const avgQuestionMs = Math.max(
@@ -206,6 +216,9 @@ export async function persistMockExamResult(params: {
   );
 
   let totalXpEarned = 0;
+  let totalPetBonusXp = 0;
+  let totalBondEarned = 0;
+  let bondLeveledUpTo: string | null = null;
   let totalPoints = 0;
 
   for (const item of report.items) {
@@ -227,23 +240,40 @@ export async function persistMockExamResult(params: {
       powerUpsUsed: [],
     });
     totalXpEarned += res.xpEarned;
+    totalPetBonusXp += res.bonusXpFromPet;
+    totalBondEarned += res.bondDelta;
+    if (res.bondLeveledUpTo) bondLeveledUpTo = res.bondLeveledUpTo;
     totalPoints += res.pointsEarned;
   }
 
-  // Honors bonus >= B+ (8.0)
-  const honorsBonusXp = report.gpa.isHonors ? 120 : 0;
-  if (honorsBonusXp > 0) {
+  // Honors bonus >= B+ (8.0) boosted by equipped Pet & Collection Bonus
+  let finalHonorsBonusXp = 0;
+  if (report.gpa.isHonors) {
     await ensureUserStats();
     const now = Date.now();
-    await db.userStats
-      .where('id')
-      .equals('singleton')
-      .modify((stats) => {
-        stats.totalXp += honorsBonusXp;
-        stats.spendableXp = getEffectiveSpendableXp(stats) + honorsBonusXp;
-        stats.updatedAt = now;
+    await db.transaction('rw', db.userStats, async () => {
+      const stats = await db.userStats.get('singleton');
+      if (!stats) return;
+      const petBonus = computePetAndCollectionBonus(stats, {
+        activity: 'mock_honors',
+        mode: 'mock_exam',
       });
-    totalXpEarned += honorsBonusXp;
+      const { finalXp, bonusXp } = petBonus.apply(120);
+      finalHonorsBonusXp = finalXp;
+      totalPetBonusXp += bonusXp;
+      await db.userStats.update('singleton', {
+        totalXp: stats.totalXp + finalXp,
+        spendableXp: getEffectiveSpendableXp(stats) + finalXp,
+        updatedAt: now,
+      });
+    });
+    totalXpEarned += finalHonorsBonusXp;
+  }
+
+  const sessionBond = await awardSessionCompletionBond(10);
+  totalBondEarned += sessionBond.bondDelta;
+  if (sessionBond.nextTierLabel) {
+    bondLeveledUpTo = sessionBond.nextTierLabel;
   }
 
   const sessionRecord: StudySessionRecord = {
@@ -253,7 +283,7 @@ export async function persistMockExamResult(params: {
     totalQuestions: report.totalQuestions,
     correctCount: report.correctCount,
     maxCombo: report.correctCount,
-    score: totalPoints + honorsBonusXp,
+    score: totalPoints + finalHonorsBonusXp,
     scoreOutOf10: report.scoreOutOf10,
     letterGrade: report.gpa.letter,
     courseId: courseId || undefined,
@@ -265,5 +295,11 @@ export async function persistMockExamResult(params: {
   await db.studySessions.put(sessionRecord);
   scheduleBackgroundCloudSync();
 
-  return { sessionId, totalXpEarned };
+  return {
+    sessionId,
+    totalXpEarned,
+    totalPetBonusXp,
+    totalBondEarned,
+    bondLeveledUpTo,
+  };
 }

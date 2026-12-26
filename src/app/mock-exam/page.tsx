@@ -159,6 +159,11 @@ function MockExamContent() {
     null
   );
   const [earnedXp, setEarnedXp] = useState(0);
+  const [earnedPetBonusXp, setEarnedPetBonusXp] = useState(0);
+  const [earnedBond, setEarnedBond] = useState(0);
+  const [earnedBondLevelUp, setEarnedBondLevelUp] = useState<string | null>(
+    null
+  );
   const [elapsedMs, setElapsedMs] = useState(0);
 
   const [editingQuestion, setEditingQuestion] = useState<QuestionRecord | null>(
@@ -262,6 +267,9 @@ function MockExamContent() {
         startedAt: examStartedAt,
       });
       setEarnedXp(res.totalXpEarned);
+      setEarnedPetBonusXp(res.totalPetBonusXp);
+      setEarnedBond(res.totalBondEarned);
+      setEarnedBondLevelUp(res.bondLeveledUpTo);
       if (res.totalXpEarned > 0) {
         triggerCorrectFeedback(res.totalXpEarned);
       }
@@ -312,6 +320,9 @@ function MockExamContent() {
     setExamStartedAt(Date.now());
     setGradeReport(null);
     setEarnedXp(0);
+    setEarnedPetBonusXp(0);
+    setEarnedBond(0);
+    setEarnedBondLevelUp(null);
     setConfirmSubmitOpen(false);
     setPhase('exam');
   };
@@ -854,7 +865,15 @@ function MockExamContent() {
               subtitle={`Điểm ${gradeReport.scoreOutOf10.toFixed(1)}/10 (${gradeReport.gpa.letter}) · Đúng ${gradeReport.correctCount}/${gradeReport.totalQuestions} câu`}
             />
 
-            {gradeReport.gpa.isHonors ? <VictoryPetShowcase suppressConfetti /> : null}
+            {gradeReport.gpa.isHonors ? (
+              <VictoryPetShowcase
+                suppressConfetti
+                bondEarned={earnedBond}
+                bondLeveledUpTo={earnedBondLevelUp}
+                bonusXpContributed={earnedPetBonusXp}
+                contextHeadline={`Chinh phục Thi Thử ${gradeReport.scoreOutOf10.toFixed(1)}/10 (${gradeReport.gpa.letter})!`}
+              />
+            ) : null}
 
             <div className="flex flex-wrap gap-2.5 pt-1">
               {gradeReport.wrongItems.length > 0 ? (

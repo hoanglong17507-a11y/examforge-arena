@@ -46,7 +46,10 @@ import {
   selectStandardChapterArcs,
 } from '@/lib/engine/conceptArcEngine';
 import { evaluateAnswer } from '@/lib/math/answerEvaluator';
-import { formatXpRewardBadge } from '@/lib/engine/petEconomy';
+import {
+  awardSessionCompletionBond,
+  formatXpRewardBadge,
+} from '@/lib/engine/petEconomy';
 import { recordAttemptAndUpdateStats } from '@/lib/engine/masteryCalculator';
 import {
   loadArenaLaunchConfig,
@@ -201,6 +204,11 @@ function ArenaContent() {
 
   const [score, setScore] = useState(0);
   const [sessionXpEarned, setSessionXpEarned] = useState(0);
+  const [sessionPetBonusXp, setSessionPetBonusXp] = useState(0);
+  const [sessionBondEarned, setSessionBondEarned] = useState(0);
+  const [sessionBondLevelUp, setSessionBondLevelUp] = useState<string | null>(
+    null
+  );
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -374,6 +382,9 @@ function ArenaContent() {
     setIsSourceOpen(false);
     setScore(0);
     setSessionXpEarned(0);
+    setSessionPetBonusXp(0);
+    setSessionBondEarned(0);
+    setSessionBondLevelUp(null);
     setCombo(0);
     setMaxCombo(0);
     setCorrectCount(0);
@@ -462,6 +473,16 @@ function ArenaContent() {
         }
       }
 
+      if (finalTotal > 0) {
+        const bondRes = await awardSessionCompletionBond(10);
+        if (bondRes.bondDelta > 0) {
+          setSessionBondEarned((b) => b + bondRes.bondDelta);
+        }
+        if (bondRes.nextTierLabel) {
+          setSessionBondLevelUp(bondRes.nextTierLabel);
+        }
+      }
+
       scheduleBackgroundCloudSync();
     },
     [launchConfig, sessionId, sessionStartedAt, clearBlitzTimers]
@@ -495,28 +516,45 @@ function ArenaContent() {
       const nextCombo = evalResult.isCorrect ? combo + 1 : 0;
       const nextMaxCombo = Math.max(maxCombo, nextCombo);
 
-      const { pointsEarned, xpEarned, xpReason } =
-        await recordAttemptAndUpdateStats({
-          sessionId,
-          question: currentQuestion,
-          mode: launchConfig.mode,
-          submittedOptionIds:
-            currentQuestion.type === 'short_answer' ? undefined : chosenOptions,
-          submittedText:
-            currentQuestion.type === 'short_answer'
-              ? shortAnswerText
-              : undefined,
-          isCorrect: evalResult.isCorrect,
-          timeSpentMs,
-          comboAfterAnswer: nextCombo,
-          powerUpsUsed: activePowerUps,
-        });
+      const {
+        pointsEarned,
+        xpEarned,
+        bonusXpFromPet,
+        totalPetBonusPct,
+        xpReason,
+        bondDelta,
+        bondLeveledUpTo,
+      } = await recordAttemptAndUpdateStats({
+        sessionId,
+        question: currentQuestion,
+        mode: launchConfig.mode,
+        submittedOptionIds:
+          currentQuestion.type === 'short_answer' ? undefined : chosenOptions,
+        submittedText:
+          currentQuestion.type === 'short_answer' ? shortAnswerText : undefined,
+        isCorrect: evalResult.isCorrect,
+        timeSpentMs,
+        comboAfterAnswer: nextCombo,
+        powerUpsUsed: activePowerUps,
+      });
+
+      if (bondDelta > 0) {
+        setSessionBondEarned((b) => b + bondDelta);
+      }
+      if (bondLeveledUpTo) {
+        setSessionBondLevelUp(bondLeveledUpTo);
+      }
+      if (bonusXpFromPet > 0) {
+        setSessionPetBonusXp((x) => x + bonusXpFromPet);
+      }
 
       setSubmitted(true);
       setLastIsCorrect(evalResult.isCorrect);
       setLastPoints(pointsEarned);
       setLastXpBadge(
-        evalResult.isCorrect ? formatXpRewardBadge(xpEarned, xpReason) : null
+        evalResult.isCorrect
+          ? formatXpRewardBadge(xpEarned, xpReason, totalPetBonusPct)
+          : null
       );
       const nextAnswered = answeredCount + 1;
       setAnsweredCount(nextAnswered);
@@ -1018,6 +1056,9 @@ function ArenaContent() {
     setHasOpenedDiagnostic(false);
     setScore(0);
     setSessionXpEarned(0);
+    setSessionPetBonusXp(0);
+    setSessionBondEarned(0);
+    setSessionBondLevelUp(null);
     setCombo(0);
     setMaxCombo(0);
     setCorrectCount(0);
@@ -1160,7 +1201,19 @@ function ArenaContent() {
           subtitle={`Đã làm ${answeredCount} câu · Đúng ${correctCount} câu (${accuracy}%)`}
         />
 
-        {shouldCelebratePet ? <VictoryPetShowcase suppressConfetti /> : null}
+        {shouldCelebratePet ? (
+          <VictoryPetShowcase
+            suppressConfetti
+            bondEarned={sessionBondEarned}
+            bondLeveledUpTo={sessionBondLevelUp}
+            bonusXpContributed={sessionPetBonusXp}
+            contextHeadline={
+              isBlitzSummary && isNewBlitzRecord
+                ? 'Vừa phá kỷ lục 60s Cấp Tốc!'
+                : undefined
+            }
+          />
+        ) : null}
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-2xl border-2 border-[#18181B] bg-[#FEF9C3] p-3 text-center">

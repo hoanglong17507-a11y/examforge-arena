@@ -3,6 +3,10 @@ import { db, ensureUserStats, getTodayIsoDate } from '@/lib/db/dexie';
 import { matchesSelectedTopic } from '@/lib/engine/deckBuilder';
 import { computeNextDailyStreak } from '@/lib/engine/masteryCalculator';
 import { getEffectiveSpendableXp } from '@/lib/engine/petEconomy';
+import {
+  applyBondDeltaToStats,
+  computePetAndCollectionBonus,
+} from '@/lib/engine/petDepth';
 import { sanitizeLatexInJson } from '@/lib/math/latexSanitizer';
 import { createId } from '@/lib/utils/id';
 import type {
@@ -299,14 +303,21 @@ export async function recordFlashcardReview(
     const stats = await db.userStats.get('singleton');
     if (!stats) return;
     const prevMap = stats.flashcardReviews ?? {};
-    const { nextState, xpAwarded } = computeNextFlashcardReview(
+    const { nextState, xpAwarded: baseXp } = computeNextFlashcardReview(
       prevMap[cardId],
       rating,
       cardId,
       nowMs,
       todayIso
     );
-    finalXp = xpAwarded;
+    const petBonus = computePetAndCollectionBonus(stats, {
+      activity: 'flashcard',
+    });
+    const { finalXp: boostedXp } = petBonus.apply(baseXp);
+    const bondRes = applyBondDeltaToStats(stats, boostedXp > 0 ? 2 : 1, {
+      now: nowMs,
+    });
+    finalXp = boostedXp;
     finalState = nextState;
 
     const nextStreak = computeNextDailyStreak(
@@ -317,8 +328,9 @@ export async function recordFlashcardReview(
 
     await db.userStats.put({
       ...stats,
-      totalXp: stats.totalXp + xpAwarded,
-      spendableXp: getEffectiveSpendableXp(stats) + xpAwarded,
+      totalXp: stats.totalXp + boostedXp,
+      spendableXp: getEffectiveSpendableXp(stats) + boostedXp,
+      petBonds: bondRes.nextPetBonds,
       currentDailyStreak: nextStreak,
       lastStudyDate: todayIso,
       lastStudyAt: nowMs,

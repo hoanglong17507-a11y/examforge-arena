@@ -1,14 +1,18 @@
+import type { PetRole } from '@/types/arena';
+
 export type PetRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 export interface PetDefinition {
   id: string;
   name: string;
   rarity: PetRarity;
+  role: PetRole;
   price: number;
   image: string;
   tagline: string;
   idleLines: string[];
   victoryLines: string[];
+  soulmateLines: string[];
 }
 
 export interface PetRarityMeta {
@@ -63,6 +67,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '01-capybara',
     name: 'Capybara Thư Thái',
     rarity: 'common',
+    role: 'resilience',
     price: PET_TIER_PRICE.common,
     image: '/pets/01-capybara.webp',
     tagline: 'Bình tĩnh trước mọi đề thi cuối kì dài 6 trang.',
@@ -75,11 +80,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Quá chill mà vẫn ăn điểm tuyệt đối — đỉnh thật sự!',
       'Bình tĩnh giải quyết gọn đẹp từng câu, xứng đáng một tràng pháo tay!',
     ],
+    soulmateLines: [
+      'Tri kỷ đây rồi! Cứ thong thả mà chắc, cả mùa thi này mình giữ nhịp cùng bạn.',
+      'Bạn càng kiên nhẫn sửa từng câu sai, hào quang bình tĩnh của mình càng ấm áp!',
+    ],
   },
   {
     id: '02-tabby-cat',
     name: 'Mèo Mướp Học Bá',
     rarity: 'common',
+    role: 'essence',
     price: PET_TIER_PRICE.common,
     image: '/pets/02-tabby-cat.webp',
     tagline: 'Soi kỹ từng bước biến đổi toán học không trượt nét nào.',
@@ -92,11 +102,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Meow! Lập luận sắc bén từng bước, không dính một cái bẫy nào!',
       'Đọc đề chuẩn từng chữ — phong độ này đi thi là hốt điểm!',
     ],
+    soulmateLines: [
+      'Meow~ Đồng hành tới tận Tri Kỷ A+, giờ bẫy nào cũng không qua mắt được tụi mình!',
+      'Cặp kính học bá sáng rực rồi: hiểu tận gốc bản chất thì đề biến kiểu gì cũng xong!',
+    ],
   },
   {
     id: '03-shiba',
     name: 'Shiba Khăn Len',
     rarity: 'common',
+    role: 'speed',
     price: PET_TIER_PRICE.common,
     image: '/pets/03-shiba.webp',
     tagline: 'Nhiệt huyết cày đêm giữ lửa chuỗi Combo bất bại.',
@@ -109,11 +124,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Gâu gâu! Đuôi vẫy tít mù mừng bạn vừa cân sạch vòng thi!',
       'Năng lượng quá cháy — chuỗi trả lời đúng đẹp như mơ!',
     ],
+    soulmateLines: [
+      'Gâu! Cạ cứng số một của mình đây rồi, bật tốc độ Blitz càn quét bảng kỷ lục thôi!',
+      'Dù cày khuya hay ôn sáng, khăn len này luôn tiếp lửa chuỗi Combo cho bạn!',
+    ],
   },
   {
     id: '11-flame-dragon',
     name: 'Rồng Lửa Nhỏ Bờm Cháy',
     rarity: 'common',
+    role: 'boss_slayer',
     price: PET_TIER_PRICE.common,
     image: '/pets/11-flame-dragon.webp',
     tagline: 'Bờm lửa rực sáng xua tan cơn buồn ngủ lúc 1 giờ sáng.',
@@ -126,11 +146,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Khà khà! Đuôi lửa phừng phừng mừng chiến thắng giòn giã!',
       'Nhiệt huyết cháy hết mình — đề khó mấy cũng tan chảy!',
     ],
+    soulmateLines: [
+      'Bờm lửa Tri Kỷ bùng rực rồi! Cứ để mình sát cánh thiêu rụi mọi Trùm Cuối Kì!',
+      'Từ ngày quen tới giờ, ngọn lửa này chưa từng tắt — tiến thẳng A+ thôi bạn tôi!',
+    ],
   },
   {
     id: '12-wind-dragon',
     name: 'Rồng Gió Xanh Da Trời',
     rarity: 'common',
+    role: 'speed',
     price: PET_TIER_PRICE.common,
     image: '/pets/12-wind-dragon.webp',
     tagline: 'Uyển chuyển lướt nhanh qua từng bài biến đổi phương trình.',
@@ -143,11 +168,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Vi vu lướt gió về đích — quá nhẹ nhàng và chuẩn xác!',
       'Nhịp giải mượt như mây bay, không vướng một lỗi nhỏ nào!',
     ],
+    soulmateLines: [
+      'Gió Tri Kỷ đang thổi thuận chiều rồi — mọi vòng 60s Blitz đều nhẹ tựa mây bay!',
+      'Nhịp tư duy của tụi mình ăn ý như lốc xoáy, chốt đáp án nhanh mà cực chuẩn!',
+    ],
   },
   {
     id: '13-smoke-dragon',
     name: 'Rồng Khói Đen Sừng Mũi',
     rarity: 'common',
+    role: 'essence',
     price: PET_TIER_PRICE.common,
     image: '/pets/13-smoke-dragon.webp',
     tagline: 'Lặng lẽ đánh hơi những chiếc bẫy ngược dấu tinh vi nhất.',
@@ -160,11 +190,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Hừm! Mọi màn sương đánh lạc hướng đều bị thổi bay sạch!',
       'Phản xạ né bẫy cực gắt — đúng chuẩn cao thủ phòng thi!',
     ],
+    soulmateLines: [
+      'Mũi Tri Kỷ nhạy gấp đôi rồi — bẫy dấu trừ hay điều kiện biên lộ mặt ngay từ giây đầu!',
+      'Cứ vững tay đọc bản chất, mọi màn sương đề thi đều bị tụi mình thổi tan!',
+    ],
   },
   {
     id: '14-earth-dragon',
     name: 'Rồng Đất Đá Nâu',
     rarity: 'common',
+    role: 'resilience',
     price: PET_TIER_PRICE.common,
     image: '/pets/14-earth-dragon.webp',
     tagline: 'Vững như bàn thạch trên mọi nền tảng định lý cơ bản.',
@@ -177,11 +212,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Vững chắc như đá tảng! Kết quả này hoàn toàn xứng đáng!',
       'Nền tảng vững vàng đã đè bẹp mọi câu hỏi hóc búa!',
     ],
+    soulmateLines: [
+      'Gắn bó bền như núi đá — từng viên gạch kiến thức tụi mình xây không gì lay chuyển nổi!',
+      'Tri Kỷ A+ đây rồi: ôn đều SRS và dọn sạch điểm mù là chắc suất điểm cao!',
+    ],
   },
   {
     id: '15-dust-dragon',
     name: 'Rồng Bụi Mây Cát',
     rarity: 'common',
+    role: 'resilience',
     price: PET_TIER_PRICE.common,
     image: '/pets/15-dust-dragon.webp',
     tagline: 'Bé rồng xù bông luôn cổ vũ mỗi khi bạn mở sách ôn lại.',
@@ -194,6 +234,10 @@ export const PET_CATALOG: PetDefinition[] = [
       'Tung bụi phép ăn mừng nào! Bạn làm tốt ngoài mong đợi luôn!',
       'Vẫy đôi cánh nhỏ chúc mừng pha ghi điểm cực cháy!',
     ],
+    soulmateLines: [
+      'Bụi sao Tri Kỷ lấp lánh khắp nơi! Cảm ơn bạn đã luôn chọn mình đồng hành qua mọi mùa thi!',
+      'Không có điểm mù nào tồn tại lâu trước cặp đôi kiên trì nhất Đấu Trường!',
+    ],
   },
 
   // ================= RARE (6 Pet — 9.000 XP) =================
@@ -201,6 +245,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '04-snowy-owl',
     name: 'Cú Tuyết Thông Thái',
     rarity: 'rare',
+    role: 'essence',
     price: PET_TIER_PRICE.rare,
     image: '/pets/04-snowy-owl.webp',
     tagline: 'Nhìn thấu bản chất vật lý và định lý ẩn sau cuộn giấy cổ.',
@@ -213,11 +258,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Tư duy mạch lạc, nắm trọn gốc rễ định lý — xuất sắc!',
       'Cuộn tri thức lại dày thêm một bậc rồi đó!',
     ],
+    soulmateLines: [
+      'Tri Kỷ của trí tuệ! Đôi cánh tuyết này chỉ bay cao nhất khi bạn hiểu sâu từng dòng công thức.',
+      'Không gì sáng bằng ánh mắt của bạn lúc này — bản chất chương nào cũng nằm gọn trong tay!',
+    ],
   },
   {
     id: '05-arctic-fox',
     name: 'Cáo Bắc Cực Pha Lê',
     rarity: 'rare',
+    role: 'speed',
     price: PET_TIER_PRICE.rare,
     image: '/pets/05-arctic-fox.webp',
     tagline: 'Phản xạ chớp nhoáng trong các vòng Đấu Trường áp lực giờ.',
@@ -230,11 +280,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Tốc độ đáng nể! Phản xạ phòng thi của bạn sắc như pha lê!',
       'Nhanh gọn không một vết xước — chiến thắng hoàn hảo!',
     ],
+    soulmateLines: [
+      'Tri Kỷ pha lê đồng điệu 100%! Tốc độ và sự lạnh lùng của tụi mình giờ đạt mức tuyệt đối!',
+      'Sẵn sàng đóng băng đồng hồ và bứt phá kỷ lục mới bất cứ lúc nào bạn muốn!',
+    ],
   },
   {
     id: '06-cyber-turtle',
     name: 'Rùa Công Nghệ',
     rarity: 'rare',
+    role: 'boss_slayer',
     price: PET_TIER_PRICE.rare,
     image: '/pets/06-cyber-turtle.webp',
     tagline: 'Mai giáp chuẩn xác cơ học — chậm mà chắc từng con số SI.',
@@ -247,11 +302,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Tính toán chuẩn từng bánh răng — hệ thống xác nhận chiến thắng!',
       'Giáp vững điểm cao, không gì xuyên thủng được bài làm này!',
     ],
+    soulmateLines: [
+      'Module Tri Kỷ A+ đã kích hoạt 100%! Mọi trận Boss đều được hệ thống tính toán tối ưu!',
+      'Cạ cứng chuẩn xác nhất mọi thời đại: giữ vững 3 Khiên và quét sạch Trùm!',
+    ],
   },
   {
     id: '16-tribal-dragon',
     name: 'Rồng Thổ Dân Lông Vũ',
     rarity: 'rare',
+    role: 'boss_slayer',
     price: PET_TIER_PRICE.rare,
     image: '/pets/16-tribal-dragon.webp',
     tagline: 'Chiến binh bộ lạc mang mũ lông vũ dẫn đường qua mọi đề khó.',
@@ -264,11 +324,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'HOAN HÔ CHIẾN BINH! Vũ điệu thắng trận vang dậy cả đấu trường!',
       'Chiến công lẫy lừng — bộ lạc tri thức tự hào về bạn!',
     ],
+    soulmateLines: [
+      'Mũ lông Tri Kỷ tỏa sáng vàng rực! Bộ lạc chúng ta không biết sợ bất kỳ Trùm Cuối Kì nào!',
+      'Chiến hữu trọn mùa thi: cứ xung trận là mang chiến công về!',
+    ],
   },
   {
     id: '17-frostfire-dragon',
     name: 'Rồng Sừng Đỏ Lửa Xanh',
     rarity: 'rare',
+    role: 'speed',
     price: PET_TIER_PRICE.rare,
     image: '/pets/17-frostfire-dragon.webp',
     tagline: 'Ngọn lửa xanh song hành cùng cặp sừng đỏ rực đầy bản lĩnh.',
@@ -281,11 +346,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Lửa xanh bùng cháy! Pha bứt tốc cuối trận quá mãn nhãn!',
       'Cân bằng hoàn hảo giữa tốc độ và độ chính xác!',
     ],
+    soulmateLines: [
+      'Lửa xanh Tri Kỷ cháy không khói — tốc độ phản xạ của tụi mình giờ đạt cảnh giới mới!',
+      'Cặp đôi băng-lửa bất khả chiến bại: vừa nhanh chớp nhoáng vừa chuẩn từng dấu!',
+    ],
   },
   {
     id: '18-clownfish-dragon',
     name: 'Rồng Cá Hề San Hô',
     rarity: 'rare',
+    role: 'resilience',
     price: PET_TIER_PRICE.rare,
     image: '/pets/18-clownfish-dragon.webp',
     tagline: 'Linh hoạt như rồng biển sọc cam lội ngược dòng mọi bài khó.',
@@ -298,6 +368,10 @@ export const PET_CATALOG: PetDefinition[] = [
       'Cú lội ngược dòng ngoạn mục! Đuôi vây vẫy nước ăn mừng rồi!',
       'Linh hoạt hết nấc — không bài toán nào làm khó nổi bạn!',
     ],
+    soulmateLines: [
+      'Bạn Tri Kỷ lội ngược dòng đỉnh nhất đại dương! Sai bao nhiêu tụi mình cũng gỡ gấp đôi!',
+      'Đuôi vây lấp lánh hào quang rồi — cùng giữ chuỗi Pomodoro & SRS xanh mướt nào!',
+    ],
   },
 
   // ================= EPIC (5 Pet — 25.000 XP) =================
@@ -305,6 +379,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '07-pegasus',
     name: 'Kỳ Lân Tinh Tú',
     rarity: 'epic',
+    role: 'all_rounder',
     price: PET_TIER_PRICE.epic,
     image: '/pets/07-pegasus.webp',
     tagline: 'Sải cánh ánh sao nâng điểm Sẵn sàng thi vượt mốc 85%.',
@@ -317,11 +392,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Tung cánh bay qua mọi bẫy đề thi! Quá rực rỡ!',
       'Ánh sao vinh quang đang tỏa sáng trên bảng điểm của bạn!',
     ],
+    soulmateLines: [
+      'Bầu trời sao Tri Kỷ mở ra rồi! Dù Blitz, Boss hay Thi Thử, đôi cánh này luôn nâng bạn bay cao!',
+      'Bạn đã phủ xanh cả chòm sao kiến thức — giờ là lúc tận hưởng trái ngọt A+!',
+    ],
   },
   {
     id: '08-spirit-fox',
     name: 'Cáo Tinh Linh Đa Vĩ',
     rarity: 'epic',
+    role: 'essence',
     price: PET_TIER_PRICE.epic,
     image: '/pets/08-spirit-fox.webp',
     tagline: 'Bậc thầy đọc vị mọi bẫy nhiễu và ngụy biện trong đề AI.',
@@ -334,11 +414,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'Mọi ảo ảnh đánh lừa đều bị nhìn thấu! Chiến thắng quá mượt!',
       'Đa vĩ rực sáng mừng pha xử lý đỉnh cao không tì vết!',
     ],
+    soulmateLines: [
+      'Cửu vĩ Tri Kỷ hòa nhịp! Mọi câu bẫy Mức 3 giờ hiện rõ như pha lê trước mắt tụi mình!',
+      'Sự tinh tế của bạn làm cả hồ ly tinh linh cũng phải thán phục — A+ không còn xa!',
+    ],
   },
   {
     id: '19-royal-amethyst-dragon',
     name: 'Rồng Hoàng Gia Vương Miện',
     rarity: 'epic',
+    role: 'all_rounder',
     price: PET_TIER_PRICE.epic,
     image: '/pets/19-royal-amethyst-dragon.webp',
     tagline: 'Vương miện vàng tím biểu trưng cho phong thái thủ khoa.',
@@ -351,11 +436,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'CHÀO ĐÓN THỦ KHOA! Vương miện hoàng gia tỏa sáng rực rỡ!',
       'Đẳng cấp vượt trội — chiến thắng đẹp không một vết gợn!',
     ],
+    soulmateLines: [
+      'Khế ước Hoàng Gia Tri Kỷ đã trọn vẹn! Mọi chế độ ôn tập đều mang dấu ấn Thủ Khoa!',
+      'Vương miện này sáng rực nhờ chính sự bền bỉ từng ngày của hai ta!',
+    ],
   },
   {
     id: '20-steel-armor-dragon',
     name: 'Rồng Giáp Thép Đen',
     rarity: 'epic',
+    role: 'boss_slayer',
     price: PET_TIER_PRICE.epic,
     image: '/pets/20-steel-armor-dragon.webp',
     tagline: 'Áo giáp thép bất khả xâm phạm bảo vệ trọn 3 Khiên Đấu Trùm.',
@@ -368,11 +458,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'GIÁP THÉP BẤT BẠI! Nghiền nát toàn bộ đề khó không sứt một khiên!',
       'Sức mạnh kỷ luật tuyệt đối đã đem về chiến thắng áp đảo!',
     ],
+    soulmateLines: [
+      'Kỷ luật thép & tình Tri Kỷ rèn nên cặp đôi Săn Trùm bất bại nhất Đấu Trường!',
+      'Hiệu lệnh của bạn là khiên và kiếm của ta — Trùm nào cũng không đứng vững!',
+    ],
   },
   {
     id: '21-coral-reef-dragon',
     name: 'Rồng Rạn San Hô Biển',
     rarity: 'epic',
+    role: 'resilience',
     price: PET_TIER_PRICE.epic,
     image: '/pets/21-coral-reef-dragon.webp',
     tagline: 'Nuôi dưỡng hệ sinh thái kiến thức vững chắc qua từng chương.',
@@ -385,6 +480,10 @@ export const PET_CATALOG: PetDefinition[] = [
       'ĐẠI DƯƠNG TRI THỨC RỰC SÁNG! Cả rạn san hô đang nhảy múa mừng bạn!',
       'Kiến thức kết nối mạch lạc — thắng lợi giòn giã!',
     ],
+    soulmateLines: [
+      'Cả rạn san hô Tri Kỷ đã nở hoa! Ký ức SRS của bạn giờ bền vững hơn bao giờ hết!',
+      'Mỗi lần ôn lại cùng nhau là thêm một sắc màu rực rỡ trong đại dương tri thức!',
+    ],
   },
 
   // ================= LEGENDARY (4 Pet — 50.000 XP) =================
@@ -392,6 +491,7 @@ export const PET_CATALOG: PetDefinition[] = [
     id: '09-celestial-dragon',
     name: 'Thiên Long Ngọc Lục Bảo',
     rarity: 'legendary',
+    role: 'boss_slayer',
     price: PET_TIER_PRICE.legendary,
     image: '/pets/09-celestial-dragon.webp',
     tagline: 'Hộ thần tối thượng của Đấu Trùm Cuối Kì hệ Vận dụng cao.',
@@ -404,11 +504,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'UY LỰC THIÊN LONG! Đỉnh cao tri thức — A+ gọi tên bạn!',
       'Khí thế rồng thiêng áp đảo toàn đấu trường! Quá xứng tầm Huyền thoại!',
     ],
+    soulmateLines: [
+      'Long ấn Tri Kỷ A+ đã khắc sâu! Uy lực tối thượng của Thiên Long thuộc trọn về bạn!',
+      'Cả đấu trường cúi chào trước cặp đôi Săn Trùm huyền thoại nhất mùa thi!',
+    ],
   },
   {
     id: '10-solar-phoenix',
     name: 'Phượng Hoàng Thái Dương',
     rarity: 'legendary',
+    role: 'resilience',
     price: PET_TIER_PRICE.legendary,
     image: '/pets/10-solar-phoenix.webp',
     tagline: 'Tái sinh rực rỡ từ Kho Lỗi Sai — biểu tượng bất bại mọi kỳ thi.',
@@ -421,11 +526,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'PHƯỢNG HOÀNG TÁI SINH RỰC RỠ! Chiến thắng chói lòa nhất đấu trường!',
       'Hào quang Thái Dương tỏa sáng rực rỡ mừng nhà vô địch!',
     ],
+    soulmateLines: [
+      'Hào quang Thái Dương Tri Kỷ bất diệt! Mỗi lần đứng dậy sau lỗi sai là bạn lại rực rỡ hơn!',
+      'Cùng nhau biến mọi điểm mù thành bệ phóng A+ chói lòa nhất!',
+    ],
   },
   {
     id: '22-tidal-wave-dragon',
     name: 'Rồng Hải Triều Sóng Biển',
     rarity: 'legendary',
+    role: 'all_rounder',
     price: PET_TIER_PRICE.legendary,
     image: '/pets/22-tidal-wave-dragon.webp',
     tagline: 'Cưỡi ngọn sóng thần cuốn phăng mọi đề thi cuối kì khốc liệt.',
@@ -438,11 +548,16 @@ export const PET_CATALOG: PetDefinition[] = [
       'SÓNG THẦN HẢI TRIỀU! Cuốn bay toàn bộ đề thi với điểm số áp đảo!',
       'Uy nghi chúa tể biển sâu — chiến thắng vang dội bậc Huyền thoại!',
     ],
+    soulmateLines: [
+      'Hải Triều Tri Kỷ dâng trào khắp đại dương! Mọi kỳ thi đều chỉ là con sóng nhỏ trước đôi ta!',
+      'Vững như biển sâu, mạnh như sóng thần — toàn diện mọi mặt trận hướng thẳng A+!',
+    ],
   },
   {
     id: '23-inferno-lava-dragon',
     name: 'Rồng Nham Thạch Hỏa Ngục',
     rarity: 'legendary',
+    role: 'speed',
     price: PET_TIER_PRICE.legendary,
     image: '/pets/23-inferno-lava-dragon.webp',
     tagline: 'Chúa tể dung nham rực cháy — sức mạnh tối thượng chạm đỉnh A+.',
@@ -454,6 +569,10 @@ export const PET_CATALOG: PetDefinition[] = [
     victoryLines: [
       'DUNG NHAM BÙNG NỔ! Chiến thắng rực lửa nhất lịch sử Đấu Trường!',
       'Uy quyền Hỏa Long tối thượng — không đối thủ nào cản nổi bước bạn!',
+    ],
+    soulmateLines: [
+      'Dung nham Tri Kỷ A+ bùng cháy đỉnh điểm! Mỗi cú Blitz của tụi mình đều làm rung chuyển bảng xếp hạng!',
+      'Đồng hành từ lúc khởi động tới ngày chạm đỉnh — không ngọn lửa nào rực bằng đôi ta!',
     ],
   },
 ];

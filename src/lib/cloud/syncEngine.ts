@@ -6,6 +6,7 @@ import {
   mergeCustomFlashcards,
   mergeFlashcardReviews,
 } from '@/lib/engine/courseManager';
+import { mergePetBonds } from '@/lib/engine/petDepth';
 import type {
   AttemptRecord,
   DocumentRecord,
@@ -869,8 +870,16 @@ async function executeSyncAllWithSupabase(userId: string): Promise<{
           ...(remoteStats.ownedPetIds ?? []),
         ])
       );
+      const mergedPetBonds = mergePetBonds(
+        localStats?.petBonds,
+        remoteStats.petBonds
+      );
       const hasNewRemotePet =
         mergedOwnedPets.length > (localStats?.ownedPetIds?.length ?? 0);
+      const hasNewRemotePetBonds =
+        Object.keys(remoteStats.petBonds ?? {}).length > 0 &&
+        JSON.stringify(mergedPetBonds) !==
+          JSON.stringify(localStats?.petBonds ?? {});
       const mergedCourses = mergeCourseLists(
         localStats?.courses,
         remoteStats.courses
@@ -901,6 +910,7 @@ async function executeSyncAllWithSupabase(userId: string): Promise<{
         remoteStats.totalXp > localStats.totalXp ||
         (remoteStats.blitzHighScore ?? 0) > (localStats.blitzHighScore ?? 0) ||
         hasNewRemotePet ||
+        hasNewRemotePetBonds ||
         hasNewRemoteCourses ||
         hasNewRemoteFlashcards
       ) {
@@ -926,6 +936,7 @@ async function executeSyncAllWithSupabase(userId: string): Promise<{
           totalXp: maxTotalXp,
           spendableXp: Math.max(0, resolvedSpendableXp),
           ownedPetIds: mergedOwnedPets,
+          petBonds: mergedPetBonds,
           equippedPetId:
             resolvedEquippedPetId &&
             mergedOwnedPets.includes(resolvedEquippedPetId)

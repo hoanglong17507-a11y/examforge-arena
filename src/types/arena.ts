@@ -209,12 +209,27 @@ export interface CustomFlashcardRecord {
   deletedAt?: number;
 }
 
+export type PetRole =
+  | 'speed'
+  | 'essence'
+  | 'resilience'
+  | 'boss_slayer'
+  | 'all_rounder';
+
+export interface PetBondRecord {
+  points: number;
+  sessionsTogether: number;
+  lastPatDate?: string; // YYYY-MM-DD
+  updatedAt: number;
+}
+
 export interface UserStatsRecord {
   id: 'singleton';
   totalXp: number;
   spendableXp?: number;
   ownedPetIds?: string[];
   equippedPetId?: string | null;
+  petBonds?: Record<string, PetBondRecord>;
   bestCombo: number;
   bossesDefeated: number;
   currentDailyStreak: number;

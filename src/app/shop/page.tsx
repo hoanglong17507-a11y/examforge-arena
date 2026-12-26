@@ -7,12 +7,15 @@ import {
   Backpack,
   Check,
   Flame,
+  Heart,
   Lock,
   Search,
   ShoppingBag,
   Sparkles,
   Swords,
+  Trophy,
   X,
+  Zap,
 } from 'lucide-react';
 import { db } from '@/lib/db/dexie';
 import { useSafeLiveQuery } from '@/lib/db/hooks';
@@ -24,6 +27,14 @@ import {
   type PetRarity,
 } from '@/data/pets';
 import {
+  COLLECTION_MILESTONES,
+  getCollectionBonusInfo,
+  getPetBasePerkPct,
+  getPetBondInfo,
+  PET_ROLE_META,
+  PET_ROLE_ORDER,
+} from '@/lib/engine/petDepth';
+import {
   buyPet,
   equipPet,
   getEffectiveSpendableXp,
@@ -32,6 +43,7 @@ import { PetAvatarStage } from '@/components/pets/PetAvatarStage';
 import { launchPetCelebrationConfetti } from '@/components/pets/petConfetti';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import type { PetRole } from '@/types/arena';
 
 const RARITY_FILTERS: Array<{ id: 'all' | PetRarity; label: string }> = [
   { id: 'all', label: `Tất cả (${PET_CATALOG.length})` },
@@ -62,6 +74,7 @@ export default function PetShopPage() {
 
   const [activeTab, setActiveTab] = useState<'shop' | 'bag'>('shop');
   const [rarityFilter, setRarityFilter] = useState<'all' | PetRarity>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | PetRole>('all');
   const [petSearch, setPetSearch] = useState('');
   const [onlyAffordable, setOnlyAffordable] = useState(false);
   const [selectedPetId, setSelectedPetId] = useState<string>(PET_CATALOG[0].id);
@@ -69,6 +82,9 @@ export default function PetShopPage() {
   const [previewCelebrating, setPreviewCelebrating] = useState(false);
   const [confirmBuyPetId, setConfirmBuyPetId] = useState<string | null>(null);
   const [purchasedPet, setPurchasedPet] = useState<PetDefinition | null>(null);
+  const [unlockedMilestoneBonus, setUnlockedMilestoneBonus] = useState<
+    number | null
+  >(null);
   const [busyAction, setBusyAction] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
@@ -91,6 +107,11 @@ export default function PetShopPage() {
   const ownedSet = useMemo(() => new Set(ownedIds), [ownedIds]);
   const equippedPetId = userStats?.equippedPetId ?? null;
 
+  const collectionInfo = useMemo(
+    () => getCollectionBonusInfo(ownedIds),
+    [ownedIds]
+  );
+
   const displayedPets = useMemo(() => {
     const q = petSearch.trim().toLowerCase();
     const base =
@@ -99,6 +120,7 @@ export default function PetShopPage() {
         : PET_CATALOG;
     return base.filter((p) => {
       if (rarityFilter !== 'all' && p.rarity !== rarityFilter) return false;
+      if (roleFilter !== 'all' && p.role !== roleFilter) return false;
       if (
         activeTab === 'shop' &&
         onlyAffordable &&
@@ -115,7 +137,7 @@ export default function PetShopPage() {
       }
       return true;
     });
-  }, [activeTab, ownedSet, rarityFilter, onlyAffordable, spendableXp, petSearch]);
+  }, [activeTab, ownedSet, rarityFilter, roleFilter, onlyAffordable, spendableXp, petSearch]);
 
   const activePet = useMemo(() => {
     return (
@@ -126,6 +148,12 @@ export default function PetShopPage() {
   }, [selectedPetId, displayedPets]);
 
   const activeMeta = PET_RARITY_META[activePet.rarity];
+  const activeRoleMeta = PET_ROLE_META[activePet.role];
+  const activeBasePerk = getPetBasePerkPct(activePet);
+  const activeBondInfo = useMemo(
+    () => getPetBondInfo(userStats, activePet.id, null),
+    [userStats, activePet.id]
+  );
   const isActiveOwned = ownedSet.has(activePet.id);
   const isActiveEquipped = equippedPetId === activePet.id;
   const canAffordActive = spendableXp >= activePet.price;
@@ -142,6 +170,7 @@ export default function PetShopPage() {
       return;
     }
 
+    const prevCollectionBonus = collectionInfo.bonusPct;
     setBusyAction(true);
     setConfirmBuyPetId(null);
     setFeedback(null);
@@ -157,6 +186,12 @@ export default function PetShopPage() {
       return;
     }
 
+    const nextCollectionBonus = getCollectionBonusInfo(
+      res.stats?.ownedPetIds
+    ).bonusPct;
+    setUnlockedMilestoneBonus(
+      nextCollectionBonus > prevCollectionBonus ? nextCollectionBonus : null
+    );
     soundEngine.playNewRecord();
     confettiCleanupRef.current?.();
     confettiCleanupRef.current = launchPetCelebrationConfetti(activeMeta.hex);
@@ -249,6 +284,50 @@ export default function PetShopPage() {
             </div>
           </div>
         </div>
+
+        {/* Collection Set Bonus Milestone Strip */}
+        <div
+          data-testid="collection-milestones-bar"
+          className="mt-4 flex flex-col gap-2 rounded-2xl border-2 border-[#18181B] bg-white p-3.5 shadow-tactile-sm lg:flex-row lg:items-center lg:justify-between"
+        >
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#FEF3C7] text-[#B45309]">
+              <Trophy className="h-4 w-4" />
+            </div>
+            <div className="leading-tight">
+              <div className="text-xs font-black text-[#18181B]">
+                Bộ Sưu Tập Vĩnh Viễn:{' '}
+                <span className="font-mono text-[#EA580C]">
+                  +{collectionInfo.bonusPct}% XP toàn hệ thống
+                </span>
+              </div>
+              <div className="text-[11px] font-medium text-[#52525B]">
+                {collectionInfo.nextMilestone
+                  ? `Đang có ${collectionInfo.ownedCount}/${collectionInfo.totalCatalog} pet · thêm ${collectionInfo.remainingToNext} pet nữa mở +${collectionInfo.nextMilestone.bonusPct}% XP`
+                  : `Đã mở khóa trọn bộ ${collectionInfo.totalCatalog}/${collectionInfo.totalCatalog} pet — tối đa +25% XP!`}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {COLLECTION_MILESTONES.map((ms) => {
+              const unlocked = collectionInfo.ownedCount >= ms.count;
+              return (
+                <span
+                  key={ms.count}
+                  className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-[10px] font-black ${
+                    unlocked
+                      ? 'border-[#18181B] bg-[#10B981] text-[#18181B]'
+                      : 'border-[#D4D4D8] bg-[#FFFDF7] text-[#71717A]'
+                  }`}
+                >
+                  {unlocked ? <Check className="h-3 w-3" /> : null}
+                  {ms.count} pet → +{ms.bonusPct}%
+                </span>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
       {/* Main Split Layout: Showcase Stage (Left) + Collection Grid (Right) */}
@@ -260,12 +339,19 @@ export default function PetShopPage() {
         >
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <span
-                className={`rounded-full border-2 px-3 py-0.5 text-xs font-black ${activeMeta.badgeClass}`}
-              >
-                {activeMeta.label}
-              </span>
-              <span className="font-mono text-xs font-black text-[#FDE047]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`rounded-full border-2 px-3 py-0.5 text-xs font-black ${activeMeta.badgeClass}`}
+                >
+                  {activeMeta.label}
+                </span>
+                <span
+                  className={`rounded-full border-2 px-2.5 py-0.5 text-[11px] font-black ${activeRoleMeta.badgeClass}`}
+                >
+                  {activeRoleMeta.shortLabel}
+                </span>
+              </div>
+              <span className="shrink-0 font-mono text-xs font-black text-[#FDE047]">
                 {isActiveOwned
                   ? isActiveEquipped
                     ? 'ĐANG TRANG BỊ'
@@ -279,6 +365,7 @@ export default function PetShopPage() {
               <PetAvatarStage
                 pet={activePet}
                 size="xl"
+                bondTier={isActiveOwned ? activeBondInfo.tier : 0}
                 celebrating={previewCelebrating}
                 interactive
                 onInteract={() => setLineIdx((i) => i + 1)}
@@ -317,6 +404,52 @@ export default function PetShopPage() {
                 {activePet.idleLines[lineIdx % activePet.idleLines.length]}
                 &rdquo;
               </div>
+
+              {/* Role & XP Passive Perk Box */}
+              <div className="space-y-1.5 rounded-2xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 p-3">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-black text-[#FDE047]">
+                  <span className="inline-flex items-center gap-1">
+                    <Zap className="h-3.5 w-3.5" />
+                    Hệ: {activeRoleMeta.label}
+                  </span>
+                  <span className="font-mono">
+                    +{activeBasePerk.specialtyPct + (isActiveOwned ? activeBondInfo.tierMeta.extraPerkPct : 0)}% XP
+                  </span>
+                </div>
+                <p className="text-[11px] font-medium text-amber-100/90">
+                  Sở trường: {activeRoleMeta.specialtyDesc}
+                  {activePet.role !== 'all_rounder'
+                    ? ` · +${activeBasePerk.offSpecialtyPct + (isActiveOwned ? activeBondInfo.tierMeta.extraPerkPct : 0)}% chế độ khác.`
+                    : '.'}
+                </p>
+              </div>
+
+              {/* Owned Pet Bond Meter */}
+              {isActiveOwned ? (
+                <div className="space-y-1.5 rounded-2xl border border-[#FB7185]/35 bg-[#FB7185]/10 p-3">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-black text-[#FFE4E6]">
+                    <span className="inline-flex items-center gap-1">
+                      <Heart className="h-3.5 w-3.5 fill-current text-[#FB7185]" />
+                      Gắn kết: {activeBondInfo.tierMeta.label}
+                    </span>
+                    <span className="font-mono">
+                      {activeBondInfo.tierMeta.nextPoints !== null
+                        ? `${activeBondInfo.points}/${activeBondInfo.tierMeta.nextPoints}`
+                        : `${activeBondInfo.points} (MAX)`}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
+                    <div
+                      style={{ width: `${activeBondInfo.progressPct}%` }}
+                      className="h-full rounded-full bg-gradient-to-r from-[#FB7185] to-[#F59E0B]"
+                    />
+                  </div>
+                  <p className="text-[10px] font-medium text-rose-100/85">
+                    {activeBondInfo.sessionsTogether} phiên học cùng ·{' '}
+                    {activeBondInfo.tierMeta.rewardHint}
+                  </p>
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -501,6 +634,47 @@ export default function PetShopPage() {
                 );
               })}
             </div>
+
+            {/* Role Filter Chips */}
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                data-testid="role-filter-all"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setRoleFilter('all');
+                }}
+                className={`rounded-xl border-2 px-2.5 py-1 text-[10px] font-black transition ${
+                  roleFilter === 'all'
+                    ? 'border-[#18181B] bg-[#0F172A] text-white shadow-tactile-sm'
+                    : 'border-[#D4D4D8] bg-white text-[#52525B] hover:border-[#18181B]'
+                }`}
+              >
+                Tất cả hệ
+              </button>
+              {PET_ROLE_ORDER.map((r) => {
+                const rm = PET_ROLE_META[r];
+                const active = roleFilter === r;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    data-testid={`role-filter-${r}`}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setRoleFilter(r);
+                    }}
+                    className={`rounded-xl border-2 px-2.5 py-1 text-[10px] font-black transition ${
+                      active
+                        ? `${rm.badgeClass} shadow-tactile-sm`
+                        : 'border-[#D4D4D8] bg-white text-[#52525B] hover:border-[#18181B]'
+                    }`}
+                  >
+                    {rm.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Grid */}
@@ -536,6 +710,7 @@ export default function PetShopPage() {
                   onClick={() => {
                     soundEngine.playClick();
                     setRarityFilter('all');
+                    setRoleFilter('all');
                     setPetSearch('');
                     setOnlyAffordable(false);
                   }}
@@ -549,6 +724,9 @@ export default function PetShopPage() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {displayedPets.map((pet) => {
                 const meta = PET_RARITY_META[pet.rarity];
+                const roleMeta = PET_ROLE_META[pet.role];
+                const basePerk = getPetBasePerkPct(pet);
+                const bondInfo = getPetBondInfo(userStats, pet.id, null);
                 const isSelected = activePet.id === pet.id;
                 const isOwned = ownedSet.has(pet.id);
                 const isEquipped = equippedPetId === pet.id;
@@ -614,6 +792,19 @@ export default function PetShopPage() {
 
                     <div className="line-clamp-2 min-h-[2rem] text-xs font-black leading-tight">
                       {pet.name}
+                    </div>
+                    <div
+                      className={`mt-0.5 text-[10px] font-bold ${
+                        isSelected ? 'text-slate-300' : 'text-[#52525B]'
+                      }`}
+                    >
+                      {roleMeta.shortLabel} · +
+                      {basePerk.specialtyPct +
+                        (isOwned ? bondInfo.tierMeta.extraPerkPct : 0)}
+                      %
+                      {isOwned && bondInfo.points > 0
+                        ? ` · ♥${bondInfo.points}`
+                        : ''}
                     </div>
                     <div
                       className={`mt-1 font-mono text-[11px] font-black ${
@@ -695,6 +886,12 @@ export default function PetShopPage() {
                     {purchasedPet.victoryLines[0] ?? purchasedPet.tagline}
                     &rdquo;
                   </p>
+                  {unlockedMilestoneBonus !== null ? (
+                    <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#10B981] bg-[#065F46]/60 px-3 py-1.5 text-xs font-black text-[#D1FAE5]">
+                      <Trophy className="h-4 w-4 text-[#FDE047]" />
+                      Mở khóa mốc Bộ Sưu Tập: +{unlockedMilestoneBonus}% XP vĩnh viễn!
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="flex flex-col gap-2 pt-2 sm:flex-row">

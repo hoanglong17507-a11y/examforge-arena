@@ -149,6 +149,16 @@ export default function DashboardPage() {
   );
 
   const daysUntilExam = mounted ? getDaysUntilExam(effectiveExamDate) : null;
+  const weakestTopic = useMemo(() => {
+    if (topics.length === 0) return null;
+    const sorted = [...topics].sort((a, b) => a.masteryScore - b.masteryScore);
+    const first = sorted[0];
+    return {
+      id: first.id,
+      title: first.title,
+      masteryScore: first.masteryScore,
+    };
+  }, [topics]);
   const srsRescueQueue = useMemo(
     () => buildSrsRescueQueue(questions, attempts, mistakes, topics, 10),
     [questions, attempts, mistakes, topics]
@@ -201,9 +211,9 @@ export default function DashboardPage() {
 
       {/* Tactile Pop Hero Banner */}
       <section className="rounded-3xl border-2 border-[#18181B] bg-[#EFF6FF] p-5 shadow-tactile-lg sm:p-6">
-        <div className="flex flex-col gap-5">
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-            <div className="space-y-2">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-stretch lg:justify-between lg:gap-6">
+          <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
+            <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#18181B] bg-[#FFBE0B] px-3 py-0.5 text-xs font-black text-[#18181B]">
                   <Zap className="h-3.5 w-3.5" />
@@ -225,64 +235,70 @@ export default function DashboardPage() {
               <h1 className="text-2xl font-black tracking-tight text-[#18181B] sm:text-3xl">
                 Trung Tâm Chỉ Huy Ôn Thi Cuối Kì
               </h1>
-              <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3F3F46]">
+              <p className="max-w-xl text-sm font-medium leading-relaxed text-[#3F3F46]">
                 Theo dõi chương yếu, lật Flashcard công thức, luyện 60s Blitz,
                 thi thử chấm thang 10 và Đấu Trùm Cuối Kì theo từng môn học.
               </p>
             </div>
 
-            <DashboardPetWidget userStats={userStats} />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/arena?mode=blitz"
+                data-testid="launch-blitz-btn"
+                title="60s · 5–6 câu Gốc → Công thức → Giới hạn → Bẫy mở khóa Bản đồ Bản chất"
+                className="inline-flex w-full items-center justify-between gap-2.5 rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:w-auto"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Zap className="h-4 w-4 fill-current text-[#FFBE0B]" />
+                  Chơi Nhanh 60 Giây
+                </span>
+                <span
+                  data-testid="blitz-high-score"
+                  className="rounded-lg border border-[#18181B] bg-white px-2 py-0.5 font-mono text-[11px] font-black text-[#18181B]"
+                >
+                  Kỷ lục: {userStats?.blitzHighScore ?? 0}
+                </span>
+              </Link>
+              <Link
+                href="/flashcards"
+                data-testid="launch-flashcards-btn"
+                className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#EDE9FE] px-4 py-2.5 text-xs font-black text-[#5B21B6] shadow-tactile transition hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
+              >
+                <Sparkles className="h-4 w-4" />
+                Flashcard 3D
+              </Link>
+              <Link
+                href="/mock-exam"
+                data-testid="launch-mock-exam-btn"
+                className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile transition hover:bg-[#FEF3C7] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
+              >
+                <ClipboardCheck className="h-4 w-4 text-[#2563EB]" />
+                Thi Thử
+              </Link>
+              <Link
+                href="/lobby"
+                className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
+              >
+                <Swords className="h-4 w-4" />
+                Vào Sảnh Đấu
+              </Link>
+              <Link
+                href="/boss"
+                className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#F43F5E] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
+              >
+                <Skull className="h-4 w-4" />
+                Đấu Trùm
+              </Link>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/arena?mode=blitz"
-              data-testid="launch-blitz-btn"
-              title="60s · 5–6 câu Gốc → Công thức → Giới hạn → Bẫy mở khóa Bản đồ Bản chất"
-              className="inline-flex w-full items-center justify-between gap-2.5 rounded-2xl border-2 border-[#18181B] bg-[#10B981] px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:w-auto"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <Zap className="h-4 w-4 fill-current text-[#FFBE0B]" />
-                Chơi Nhanh 60 Giây
-              </span>
-              <span
-                data-testid="blitz-high-score"
-                className="rounded-lg border border-[#18181B] bg-white px-2 py-0.5 font-mono text-[11px] font-black text-[#18181B]"
-              >
-                Kỷ lục: {userStats?.blitzHighScore ?? 0}
-              </span>
-            </Link>
-            <Link
-              href="/flashcards"
-              data-testid="launch-flashcards-btn"
-              className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#EDE9FE] px-4 py-2.5 text-xs font-black text-[#5B21B6] shadow-tactile transition hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
-            >
-              <Sparkles className="h-4 w-4" />
-              Flashcard 3D
-            </Link>
-            <Link
-              href="/mock-exam"
-              data-testid="launch-mock-exam-btn"
-              className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-tactile transition hover:bg-[#FEF3C7] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
-            >
-              <ClipboardCheck className="h-4 w-4 text-[#2563EB]" />
-              Thi Thử
-            </Link>
-            <Link
-              href="/lobby"
-              className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#2563EB] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
-            >
-              <Swords className="h-4 w-4" />
-              Vào Sảnh Đấu
-            </Link>
-            <Link
-              href="/boss"
-              className="inline-flex min-w-[130px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[#18181B] bg-[#F43F5E] px-4 py-2.5 text-xs font-black text-white shadow-tactile transition hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:flex-none"
-            >
-              <Skull className="h-4 w-4" />
-              Đấu Trùm
-            </Link>
-          </div>
+          <DashboardPetWidget
+            userStats={userStats}
+            courseName={selectedCourse?.name}
+            weakestTopic={weakestTopic}
+            activeMistakeCount={activeMistakes.length}
+            daysUntilExam={daysUntilExam}
+          />
         </div>
       </section>
 

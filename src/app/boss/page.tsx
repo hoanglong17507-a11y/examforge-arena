@@ -61,6 +61,10 @@ import {
   formatXpRewardBadge,
   getEffectiveSpendableXp,
 } from '@/lib/engine/petEconomy';
+import {
+  applyBondDeltaToStats,
+  computePetAndCollectionBonus,
+} from '@/lib/engine/petDepth';
 import { DocumentChapterPicker } from '@/components/lobby/DocumentChapterPicker';
 import { QuestionFormatSelector } from '@/components/lobby/QuestionFormatSelector';
 
@@ -209,6 +213,11 @@ function BossBattleContent() {
   const [maxCombo, setMaxCombo] = useState(0);
   const [score, setScore] = useState(0);
   const [sessionXpEarned, setSessionXpEarned] = useState(0);
+  const [sessionPetBonusXp, setSessionPetBonusXp] = useState(0);
+  const [sessionBondEarned, setSessionBondEarned] = useState(0);
+  const [sessionBondLevelUp, setSessionBondLevelUp] = useState<string | null>(
+    null
+  );
   const [correctCount, setCorrectCount] = useState(0);
   const [answeredCount, setAnsweredCount] = useState(0);
 
@@ -329,6 +338,9 @@ function BossBattleContent() {
     setMaxCombo(0);
     setScore(0);
     setSessionXpEarned(0);
+    setSessionPetBonusXp(0);
+    setSessionBondEarned(0);
+    setSessionBondLevelUp(null);
     setCorrectCount(0);
     setAnsweredCount(0);
     questionStartRef.current = Date.now();
@@ -367,17 +379,83 @@ function BossBattleContent() {
 
       if (outcome === 'victory') {
         await ensureUserStats();
-        await db.userStats
-          .where('id')
-          .equals('singleton')
-          .modify((stats) => {
-            stats.bossesDefeated += 1;
-            stats.totalXp += 375;
-            stats.spendableXp = getEffectiveSpendableXp(stats) + 375;
-            stats.updatedAt = Date.now();
+        let victoryXp = 375;
+        let victoryBonusXp = 0;
+        let victoryBondDelta = 0;
+        let victoryLevelUp: string | null = null;
+        let victoryBonusPct = 0;
+
+        await db.transaction('rw', db.userStats, async () => {
+          const stats = await db.userStats.get('singleton');
+          if (!stats) return;
+          const now = Date.now();
+          const petBonus = computePetAndCollectionBonus(stats, {
+            activity: 'boss_victory',
+            mode: 'boss',
           });
-        setSessionXpEarned((x) => x + 375);
-        triggerCorrectFeedback(375);
+          const { finalXp, bonusXp } = petBonus.apply(375);
+          const bondRes = applyBondDeltaToStats(stats, 15, {
+            incrementSession: true,
+            now,
+          });
+          victoryXp = finalXp;
+          victoryBonusXp = bonusXp;
+          victoryBonusPct = petBonus.totalBonusPct;
+          victoryBondDelta = bondRes.bondDelta;
+          victoryLevelUp = bondRes.nextTierLabel;
+
+          await db.userStats.update('singleton', {
+            bossesDefeated: stats.bossesDefeated + 1,
+            totalXp: stats.totalXp + finalXp,
+            spendableXp: getEffectiveSpendableXp(stats) + finalXp,
+            petBonds: bondRes.nextPetBonds,
+            lastStudyAt: now,
+            updatedAt: now,
+          });
+        });
+
+        setSessionXpEarned((x) => x + victoryXp);
+        if (victoryBonusXp > 0) {
+          setSessionPetBonusXp((x) => x + victoryBonusXp);
+        }
+        if (victoryBondDelta > 0) {
+          setSessionBondEarned((b) => b + victoryBondDelta);
+        }
+        if (victoryLevelUp) {
+          setSessionBondLevelUp(victoryLevelUp);
+        }
+        triggerCorrectFeedback(victoryXp, {
+          label:
+            victoryBonusPct > 0
+              ? `+${victoryXp} XP (Hạ Boss) · 🐾 +${victoryBonusPct}%`
+              : `+${victoryXp} XP (Hạ Boss)`,
+        });
+      } else if (finalAnswered > 0) {
+        await ensureUserStats();
+        let defeatBondDelta = 0;
+        let defeatLevelUp: string | null = null;
+        await db.transaction('rw', db.userStats, async () => {
+          const stats = await db.userStats.get('singleton');
+          if (!stats) return;
+          const bondRes = applyBondDeltaToStats(stats, 6, {
+            incrementSession: true,
+            now: Date.now(),
+          });
+          defeatBondDelta = bondRes.bondDelta;
+          defeatLevelUp = bondRes.nextTierLabel;
+          if (defeatBondDelta > 0) {
+            await db.userStats.update('singleton', {
+              petBonds: bondRes.nextPetBonds,
+              updatedAt: Date.now(),
+            });
+          }
+        });
+        if (defeatBondDelta > 0) {
+          setSessionBondEarned((b) => b + defeatBondDelta);
+        }
+        if (defeatLevelUp) {
+          setSessionBondLevelUp(defeatLevelUp);
+        }
       }
       scheduleBackgroundCloudSync();
       setPhase(outcome);
@@ -399,28 +477,45 @@ function BossBattleContent() {
       const nextCombo = evalRes.isCorrect ? combo + 1 : 0;
       const nextMaxCombo = Math.max(maxCombo, nextCombo);
 
-      const { pointsEarned, xpEarned, xpReason } =
-        await recordAttemptAndUpdateStats({
-          sessionId,
-          question: currentQuestion,
-          mode: 'boss',
-          submittedOptionIds:
-            currentQuestion.type === 'short_answer' ? undefined : chosen,
-          submittedText:
-            currentQuestion.type === 'short_answer'
-              ? shortAnswerText
-              : undefined,
-          isCorrect: evalRes.isCorrect,
-          timeSpentMs,
-          comboAfterAnswer: nextCombo,
-          powerUpsUsed: activePowerUps,
-        });
+      const {
+        pointsEarned,
+        xpEarned,
+        bonusXpFromPet,
+        totalPetBonusPct,
+        xpReason,
+        bondDelta,
+        bondLeveledUpTo,
+      } = await recordAttemptAndUpdateStats({
+        sessionId,
+        question: currentQuestion,
+        mode: 'boss',
+        submittedOptionIds:
+          currentQuestion.type === 'short_answer' ? undefined : chosen,
+        submittedText:
+          currentQuestion.type === 'short_answer' ? shortAnswerText : undefined,
+        isCorrect: evalRes.isCorrect,
+        timeSpentMs,
+        comboAfterAnswer: nextCombo,
+        powerUpsUsed: activePowerUps,
+      });
+
+      if (bondDelta > 0) {
+        setSessionBondEarned((b) => b + bondDelta);
+      }
+      if (bondLeveledUpTo) {
+        setSessionBondLevelUp(bondLeveledUpTo);
+      }
+      if (bonusXpFromPet > 0) {
+        setSessionPetBonusXp((x) => x + bonusXpFromPet);
+      }
 
       setSubmitted(true);
       setLastIsCorrect(evalRes.isCorrect);
       setLastPoints(pointsEarned);
       setLastXpBadge(
-        evalRes.isCorrect ? formatXpRewardBadge(xpEarned, xpReason) : null
+        evalRes.isCorrect
+          ? formatXpRewardBadge(xpEarned, xpReason, totalPetBonusPct)
+          : null
       );
       const nextAnswered = answeredCount + 1;
       setAnsweredCount(nextAnswered);
@@ -766,7 +861,19 @@ function BossBattleContent() {
           }
         />
 
-        {isVictory ? <VictoryPetShowcase suppressConfetti /> : null}
+        {isVictory ? (
+          <VictoryPetShowcase
+            suppressConfetti
+            bondEarned={sessionBondEarned}
+            bondLeveledUpTo={sessionBondLevelUp}
+            bonusXpContributed={sessionPetBonusXp}
+            contextHeadline={
+              shields === MAX_SHIELDS
+                ? 'Hạ gục Trùm còn nguyên 3 Khiên!'
+                : undefined
+            }
+          />
+        ) : null}
 
         <div className="grid grid-cols-3 gap-3">
           <div className="rounded-2xl border-2 border-[#18181B] bg-[#ECFDF5] p-3">

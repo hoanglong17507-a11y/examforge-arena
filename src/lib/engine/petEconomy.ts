@@ -1,6 +1,7 @@
 import { getPetById } from '@/data/pets';
 import { scheduleBackgroundCloudSync } from '@/lib/cloud/syncEngine';
-import { db, ensureUserStats } from '@/lib/db/dexie';
+import { db, ensureUserStats, getTodayIsoDate } from '@/lib/db/dexie';
+import { applyBondDeltaToStats } from '@/lib/engine/petDepth';
 import type { ArenaMode, UserStatsRecord } from '@/types/arena';
 
 export type XpBalanceReason =
@@ -11,13 +12,18 @@ export type XpBalanceReason =
 
 export function formatXpRewardBadge(
   xpEarned: number,
-  reason: XpBalanceReason
+  reason: XpBalanceReason,
+  totalPetBonusPct = 0
 ): string | null {
   if (xpEarned <= 0) return null;
-  if (reason === 'boss_x2_5') return `+${xpEarned} XP (x2.5 Boss)`;
-  if (reason === 'srs_x2') return `+${xpEarned} XP (x2 SRS)`;
-  if (reason === 'farm_dampened') return `+${xpEarned} XP (câu lặp)`;
-  return `+${xpEarned} XP`;
+  const bonusSuffix =
+    totalPetBonusPct > 0 ? ` · 🐾 +${totalPetBonusPct}%` : '';
+  if (reason === 'boss_x2_5')
+    return `+${xpEarned} XP (x2.5 Boss)${bonusSuffix}`;
+  if (reason === 'srs_x2') return `+${xpEarned} XP (x2 SRS)${bonusSuffix}`;
+  if (reason === 'farm_dampened')
+    return `+${xpEarned} XP (câu lặp)${bonusSuffix}`;
+  return `+${xpEarned} XP${bonusSuffix}`;
 }
 
 export function getEffectiveSpendableXp(
@@ -191,4 +197,109 @@ export async function equipPet(
   });
   scheduleBackgroundCloudSync();
   return { ok: true };
+}
+
+export async function patEquippedPet(): Promise<{
+  ok: boolean;
+  awardedBond: number;
+  alreadyPattedToday: boolean;
+  leveledUp: boolean;
+  nextTierLabel: string | null;
+  newPoints: number;
+}> {
+  await ensureUserStats();
+  const todayIso = getTodayIsoDate();
+  const now = Date.now();
+
+  let outcome = {
+    ok: false,
+    awardedBond: 0,
+    alreadyPattedToday: false,
+    leveledUp: false,
+    nextTierLabel: null as string | null,
+    newPoints: 0,
+  };
+
+  await db.transaction('rw', db.userStats, async () => {
+    const stats = await db.userStats.get('singleton');
+    if (!stats || !stats.equippedPetId) return;
+
+    const currentRecord = stats.petBonds?.[stats.equippedPetId];
+    if (currentRecord?.lastPatDate === todayIso) {
+      outcome = {
+        ok: true,
+        awardedBond: 0,
+        alreadyPattedToday: true,
+        leveledUp: false,
+        nextTierLabel: null,
+        newPoints: currentRecord.points,
+      };
+      return;
+    }
+
+    const res = applyBondDeltaToStats(stats, 5, {
+      now,
+      markPatDate: todayIso,
+    });
+    await db.userStats.update('singleton', {
+      petBonds: res.nextPetBonds,
+      updatedAt: now,
+    });
+    outcome = {
+      ok: true,
+      awardedBond: res.bondDelta,
+      alreadyPattedToday: false,
+      leveledUp: res.leveledUp,
+      nextTierLabel: res.nextTierLabel,
+      newPoints: res.newPoints,
+    };
+  });
+
+  if (outcome.awardedBond > 0) {
+    scheduleBackgroundCloudSync();
+  }
+  return outcome;
+}
+
+export async function awardSessionCompletionBond(
+  deltaPoints: number
+): Promise<{
+  bondDelta: number;
+  leveledUp: boolean;
+  nextTierLabel: string | null;
+  newPoints: number;
+}> {
+  await ensureUserStats();
+  const now = Date.now();
+  let outcome = {
+    bondDelta: 0,
+    leveledUp: false,
+    nextTierLabel: null as string | null,
+    newPoints: 0,
+  };
+
+  await db.transaction('rw', db.userStats, async () => {
+    const stats = await db.userStats.get('singleton');
+    if (!stats || !stats.equippedPetId) return;
+    const res = applyBondDeltaToStats(stats, deltaPoints, {
+      incrementSession: true,
+      now,
+    });
+    if (res.bondDelta === 0 && !res.leveledUp) return;
+    await db.userStats.update('singleton', {
+      petBonds: res.nextPetBonds,
+      updatedAt: now,
+    });
+    outcome = {
+      bondDelta: res.bondDelta,
+      leveledUp: res.leveledUp,
+      nextTierLabel: res.nextTierLabel,
+      newPoints: res.newPoints,
+    };
+  });
+
+  if (outcome.bondDelta > 0) {
+    scheduleBackgroundCloudSync();
+  }
+  return outcome;
 }

@@ -5,6 +5,10 @@ import {
   getEffectiveSpendableXp,
   type XpBalanceReason,
 } from '@/lib/engine/petEconomy';
+import {
+  applyBondDeltaToStats,
+  computePetAndCollectionBonus,
+} from '@/lib/engine/petDepth';
 import { createId } from '@/lib/utils/id';
 import type {
   ArenaMode,
@@ -93,7 +97,11 @@ export async function recordAttemptAndUpdateStats(params: {
 }): Promise<{
   pointsEarned: number;
   xpEarned: number;
+  bonusXpFromPet: number;
+  totalPetBonusPct: number;
   xpReason: XpBalanceReason;
+  bondDelta: number;
+  bondLeveledUpTo: string | null;
   attempt: AttemptRecord;
 }> {
   const {
@@ -136,7 +144,11 @@ export async function recordAttemptAndUpdateStats(params: {
 
   await ensureUserStats();
   let awardedXp = 0;
+  let awardedBonusXpFromPet = 0;
+  let awardedTotalPetBonusPct = 0;
   let awardedReason: XpBalanceReason = 'standard';
+  let awardedBondDelta = 0;
+  let awardedBondLevelUp: string | null = null;
 
   await db.transaction(
     'rw',
@@ -212,22 +224,41 @@ export async function recordAttemptAndUpdateStats(params: {
           stats.currentDailyStreak,
           today
         );
-        const { xpEarned, reason } = calculateBalancedXpGain({
+        const { xpEarned: baseXp, reason } = calculateBalancedXpGain({
           rawPoints: Math.max(0, pointsEarned),
           mode,
           isMistakeOrSrs,
           recentCorrectCountForQuestion: priorCorrectCount,
           topicMasteryScore: topic?.masteryScore ?? 0,
         });
-        awardedXp = xpEarned;
+        const petBonus = computePetAndCollectionBonus(stats, {
+          activity: 'attempt',
+          mode,
+          isMistakeOrSrs,
+          difficulty: question.difficulty,
+          questionType: question.type,
+          isFeynmanCheck: question.isFeynmanCheck,
+          combo: comboAfterAnswer,
+        });
+        const { finalXp, bonusXp } = petBonus.apply(baseXp);
+        const bondRes = applyBondDeltaToStats(stats, isCorrect ? 2 : 1, {
+          now,
+        });
+
+        awardedXp = finalXp;
+        awardedBonusXpFromPet = bonusXp;
+        awardedTotalPetBonusPct = petBonus.totalBonusPct;
         awardedReason = reason;
+        awardedBondDelta = bondRes.bondDelta;
+        awardedBondLevelUp = bondRes.nextTierLabel;
         const currentSpendable = getEffectiveSpendableXp(stats);
 
         await db.userStats.update('singleton', {
-          totalXp: Math.max(0, stats.totalXp + xpEarned),
-          spendableXp: Math.max(0, currentSpendable + xpEarned),
+          totalXp: Math.max(0, stats.totalXp + finalXp),
+          spendableXp: Math.max(0, currentSpendable + finalXp),
           ownedPetIds: stats.ownedPetIds ?? [],
           equippedPetId: stats.equippedPetId ?? null,
+          petBonds: bondRes.nextPetBonds,
           bestCombo: Math.max(stats.bestCombo, comboAfterAnswer),
           currentDailyStreak: nextDailyStreak,
           lastStudyDate: today,
@@ -300,7 +331,11 @@ export async function recordAttemptAndUpdateStats(params: {
   return {
     pointsEarned,
     xpEarned: awardedXp,
+    bonusXpFromPet: awardedBonusXpFromPet,
+    totalPetBonusPct: awardedTotalPetBonusPct,
     xpReason: awardedReason,
+    bondDelta: awardedBondDelta,
+    bondLeveledUpTo: awardedBondLevelUp,
     attempt,
   };
 }
